@@ -184,7 +184,7 @@ func Boot(ctx context.Context, cfg config.Config, log *slog.Logger, opts ...Opti
 	if nh != nil {
 		sup.Register(nh)
 	}
-	sup.Register(buildOutboxWorker(svcs, cfg.Outbox, log))
+	sup.Register(buildOutboxWorker(svcs, cfg, log))
 	sup.Register(buildMailWorker(svcs, cfg.Mail, log))
 	sup.Register(svcs.KeyUsage)
 	sup.Register(svcs.RunTurns)

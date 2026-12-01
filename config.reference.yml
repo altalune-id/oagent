@@ -178,6 +178,8 @@ oidc:
   scopes: openid,profile,email
 
 outbox:
+  # env: OAGENT_OUTBOX_ALLOW_PRIVATE_HOSTS
+  allowPrivateHosts: false
   # env: OAGENT_OUTBOX_IDLE_POLL
   idlePoll: 5s
 

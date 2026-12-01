@@ -3,6 +3,7 @@ package boot
 import (
 	"context"
 	"log/slog"
+	"net/http"
 	"time"
 
 	"altalune.id/oagent/config"
@@ -15,13 +16,19 @@ import (
 
 const webhookDeliveryTimeout = 10 * time.Second
 
-func buildOutboxWorker(svcs *Services, cfg config.OutboxConfig, log *slog.Logger) *outbox.Worker {
-	// Webhook endpoints are frequently internal in self-hosted deployments, so the SSRF filter is off here.
-	client := httpclient.New(httpclient.WithAllowPrivateHosts(true), httpclient.WithTimeout(webhookDeliveryTimeout))
-	deliverer := webhook.NewDeliverer(svcs.WebhookStore, svcs.Sealer, client, log)
-	w := outbox.NewWorker(svcs.Outbox, deliverer, outboxTenants{orgs: svcs.Orgs}, log, outbox.WorkerOpts{IdlePoll: cfg.IdlePoll})
+func buildOutboxWorker(svcs *Services, cfg config.Config, log *slog.Logger) *outbox.Worker {
+	deliverer := webhook.NewDeliverer(svcs.WebhookStore, svcs.Sealer, webhookClient(cfg), log)
+	w := outbox.NewWorker(svcs.Outbox, deliverer, outboxTenants{orgs: svcs.Orgs}, log, outbox.WorkerOpts{IdlePoll: cfg.Outbox.IdlePoll})
 	wakeOnEnqueue(svcs.Outbox, w.Wake)
 	return w
+}
+
+// SECURITY: a redirect or a private address would let any org read internal services through the stored delivery response.
+func webhookClient(cfg config.Config) *http.Client {
+	return httpclient.New(
+		httpclient.WithTimeout(webhookDeliveryTimeout), httpclient.WithoutRedirects(),
+		httpclient.WithAllowPrivateHosts(cfg.Outbox.AllowPrivateHosts || !cfg.Env.IsProduction()),
+	)
 }
 
 type enqueueNotifier interface {

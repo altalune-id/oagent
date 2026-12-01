@@ -168,6 +168,7 @@ func (c *Config) Validate() error {
 		c.validateAuth,
 		c.validateCompliance,
 		c.validateMail,
+		c.validateOutbox,
 		c.validateRateLimit,
 		c.validateRuntime,
 		c.validateRun,

@@ -6,12 +6,14 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"altalune.id/oagent/httpclient"
 	"altalune.id/oagent/internal/kernel/events"
 	"altalune.id/oagent/internal/kernel/outbox"
 	"altalune.id/oagent/sealer"
@@ -160,4 +162,50 @@ func TestDelivererSecondarySecret(t *testing.T) {
 func TestRedactedError(t *testing.T) {
 	assert.Contains(t, redactedError(&DeliveryFailedError{StatusCode: 500}), "status=500")
 	assert.Equal(t, "boom", redactedError(errors.New("boom")))
+}
+
+func TestDelivererPrivateAddressHidesIP(t *testing.T) {
+	org, project := uuid.New(), uuid.New()
+	sl := testSealer(t)
+	ep := sealedEndpoint(t, sl, org, project, "whsec_test")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
+	defer srv.Close()
+	ep.URL = srv.URL
+
+	store := &fakeStore{endpoints: []*Endpoint{ep}}
+	d := NewDeliverer(store, sl, httpclient.New(httpclient.WithOtel(false)), nil)
+
+	err := d.Deliver(context.Background(), entryFor(ep, `{"type":"invite.created"}`))
+	require.Error(t, err)
+	assert.True(t, httpclient.IsPrivateAddressError(err))
+	assert.NotContains(t, err.Error(), "127.0.0.1", "the returned error becomes the delivery's last error")
+	require.Len(t, store.attempts, 1)
+	assert.Contains(t, store.attempts[0].Error, "destination not allowed")
+	assert.NotContains(t, store.attempts[0].Error, "127.0.0.1")
+}
+
+func TestDelivererRedirectIsFailedAttempt(t *testing.T) {
+	org, project := uuid.New(), uuid.New()
+	sl := testSealer(t)
+	ep := sealedEndpoint(t, sl, org, project, "whsec_test")
+	var hits atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer target.Close()
+	redirector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL, http.StatusFound)
+	}))
+	defer redirector.Close()
+	ep.URL = redirector.URL
+
+	store := &fakeStore{endpoints: []*Endpoint{ep}}
+	d := NewDeliverer(store, sl, redirector.Client(), nil)
+
+	err := d.Deliver(context.Background(), entryFor(ep, `{"type":"invite.created"}`))
+	assert.True(t, IsDeliveryFailedError(err))
+	require.Len(t, store.attempts, 1)
+	assert.Equal(t, http.StatusFound, store.attempts[0].StatusCode)
+	assert.Zero(t, hits.Load(), "the redirect target must never be reached")
 }

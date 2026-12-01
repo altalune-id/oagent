@@ -3,6 +3,10 @@ package boot
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/google/uuid"
@@ -11,6 +15,7 @@ import (
 
 	"altalune.id/oagent/apperror"
 	"altalune.id/oagent/config"
+	"altalune.id/oagent/httpclient"
 	"altalune.id/oagent/internal/kernel/db"
 	"altalune.id/oagent/internal/kernel/outbox"
 	"altalune.id/oagent/internal/kernel/tenant"
@@ -71,7 +76,7 @@ func TestBuildOutboxWorker(t *testing.T) {
 		Sealer:       sealer.Disabled(),
 		Orgs:         org.NewService(&fakes.OrgStore{}, fakes.Transactor{}, testUnexpected()),
 	}
-	w := buildOutboxWorker(svcs, config.OutboxConfig{}, nil)
+	w := buildOutboxWorker(svcs, config.Config{}, nil)
 	require.NotNil(t, w)
 	assert.Equal(t, outbox.WorkerName, w.Name())
 }
@@ -88,4 +93,57 @@ func TestWakeOnEnqueue(t *testing.T) {
 	n.wake()
 	assert.True(t, woke)
 	assert.NotPanics(t, func() { wakeOnEnqueue(struct{}{}, func() {}) })
+}
+
+func webhookTestConfig(env config.Env, mode config.Mode, allowPrivate bool) config.Config {
+	return config.Config{Env: env, Mode: mode, Outbox: config.OutboxConfig{AllowPrivateHosts: allowPrivate}}
+}
+
+func TestWebhookClientDoesNotFollowRedirects(t *testing.T) {
+	var hits atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer target.Close()
+	redirector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL, http.StatusFound)
+	}))
+	defer redirector.Close()
+
+	client := webhookClient(webhookTestConfig(config.EnvDevelopment, config.ModeSelfhosted, false))
+	resp, err := client.Post(redirector.URL, "application/json", strings.NewReader(`{}`))
+	require.NoError(t, err)
+	_ = resp.Body.Close()
+
+	assert.Equal(t, http.StatusFound, resp.StatusCode)
+	assert.Zero(t, hits.Load(), "the redirect target must never be reached")
+}
+
+func TestWebhookClientPrivateHosts(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
+	defer srv.Close()
+
+	for name, tc := range map[string]struct {
+		cfg     config.Config
+		allowed bool
+	}{
+		"development selfhosted":         {cfg: webhookTestConfig(config.EnvDevelopment, config.ModeSelfhosted, false), allowed: true},
+		"development cloud":              {cfg: webhookTestConfig(config.EnvDevelopment, config.ModeCloud, false), allowed: true},
+		"production cloud":               {cfg: webhookTestConfig(config.EnvProduction, config.ModeCloud, false), allowed: false},
+		"production selfhosted":          {cfg: webhookTestConfig(config.EnvProduction, config.ModeSelfhosted, false), allowed: false},
+		"production selfhosted opted in": {cfg: webhookTestConfig(config.EnvProduction, config.ModeSelfhosted, true), allowed: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			resp, err := webhookClient(tc.cfg).Post(srv.URL, "application/json", strings.NewReader(`{}`))
+			if !tc.allowed {
+				require.Error(t, err)
+				assert.True(t, httpclient.IsPrivateAddressError(err), "want a dial-time refusal, got %v", err)
+				return
+			}
+			require.NoError(t, err)
+			_ = resp.Body.Close()
+			assert.Equal(t, http.StatusOK, resp.StatusCode)
+		})
+	}
 }
