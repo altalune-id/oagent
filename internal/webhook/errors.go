@@ -297,3 +297,10 @@ func IsDeliveryNotRetryableError(err error) bool {
 	_, ok := errors.AsType[*DeliveryNotRetryableError](err)
 	return ok
 }
+
+// DestinationNotAllowedError reports a delivery the SSRF filter refused; its text never names the resolved address.
+type DestinationNotAllowedError struct{ Cause error }
+
+func (e *DestinationNotAllowedError) Error() string { return "webhook: destination not allowed" }
+
+func (e *DestinationNotAllowedError) Unwrap() error { return e.Cause }

@@ -153,6 +153,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("mail.smtp.timeout", "10s")
 	v.SetDefault("mail.idlePoll", "5s")
 	v.SetDefault("outbox.idlePoll", "5s")
+	v.SetDefault("outbox.allowPrivateHosts", false)
 	v.SetDefault("knowledge.pgvector.enabled", false)
 	v.SetDefault("storage.app", "oagent")
 	v.SetDefault("storage.upload.urlTTL", "15m")
