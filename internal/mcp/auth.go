@@ -11,6 +11,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strconv"
 
 	"altalune.id/oagent/apperror"
 	"altalune.id/oagent/internal/kernel/authn"
@@ -35,6 +36,7 @@ type AuthOptions struct {
 	Required   bool
 	Resource   tokens.Resource
 	ToolScopes func(tool string) []string
+	Throttle   authn.Throttle
 	Logger     *slog.Logger
 }
 
@@ -68,6 +70,10 @@ func Authenticate(o AuthOptions) func(http.Handler) http.Handler {
 				writeUnauthorized(w, r, o.Resource.InvalidToken())
 				return
 			}
+			if err := o.Throttle.Admit(r.Context(), p); err != nil {
+				writeAdmitFailed(w, r, err)
+				return
+			}
 			if p.Source == session.SourceToken {
 				if missing := missingToolScope(r, p.TokenScopes, o.ToolScopes); missing != "" {
 					writeInsufficientScope(w, r, o.Resource.InsufficientScope(missing), missing)
@@ -93,7 +99,23 @@ func principalFor(ctx context.Context, chain authn.Chain, cred authn.Credential)
 
 // NOTE: RFC 6750 Section 3.1 step-up: a tools/call needing a grantable scope the token lacks is refused before dispatch.
 func missingToolScope(r *http.Request, granted []string, toolScopes func(string) []string) string {
-	if toolScopes == nil || r.Method != http.MethodPost || r.Body == nil {
+	if toolScopes == nil {
+		return ""
+	}
+	tool := peekToolCall(r)
+	if tool == "" {
+		return ""
+	}
+	for _, need := range toolScopes(tool) {
+		if scope.Valid(need) && scope.Holds(need, scope.HolderPerson) && !scope.Grants(granted, need) {
+			return need
+		}
+	}
+	return ""
+}
+
+func peekToolCall(r *http.Request) string {
+	if r.Method != http.MethodPost || r.Body == nil {
 		return ""
 	}
 	head, err := io.ReadAll(io.LimitReader(r.Body, maxPeekBytes+1))
@@ -113,12 +135,18 @@ func missingToolScope(r *http.Request, granted []string, toolScopes func(string)
 	if json.Unmarshal(head, &call) != nil || call.Method != "tools/call" {
 		return ""
 	}
-	for _, need := range toolScopes(call.Params.Name) {
-		if scope.Valid(need) && scope.Holds(need, scope.HolderPerson) && !scope.Grants(granted, need) {
-			return need
-		}
+	return call.Params.Name
+}
+
+func writeAdmitFailed(w http.ResponseWriter, r *http.Request, err error) {
+	le, ok := errors.AsType[*authn.LimitedError](err)
+	if !ok {
+		writeUnavailable(w, r)
+		return
 	}
-	return ""
+	ae := le.ToAppError()
+	w.Header().Set("Retry-After", strconv.Itoa(le.RetryAfterSeconds()))
+	writePayload(w, r, http.StatusTooManyRequests, rootmcp.ErrorPayload{Code: string(ae.Code()), Message: ae.Message(), Meta: ae.Meta()})
 }
 
 // NOTE: the body is rootmcp.ErrorPayload, the shape a failed tool call carries, so one client parser reads both.

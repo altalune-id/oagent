@@ -22,6 +22,7 @@ type InterceptorOptions struct {
 	CookieSecret []byte
 	Permissions  PermissionTable
 	Required     bool
+	Throttle     Throttle
 	Logger       *slog.Logger
 }
 
@@ -52,6 +53,9 @@ func Interceptor(o InterceptorOptions) connect.UnaryInterceptorFunc {
 				}
 				log.DebugContext(ctx, "authn: credential rejected", "request_id", reqid.FromContext(ctx), "cause", cause)
 				return nil, &UnauthorizedError{}
+			}
+			if err := o.Throttle.Admit(ctx, p); err != nil {
+				return nil, err
 			}
 			perms := o.Permissions[req.Spec().Procedure]
 			if len(perms) == 0 {

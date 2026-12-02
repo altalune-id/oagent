@@ -2,6 +2,7 @@ package controlplane
 
 import (
 	"context"
+	"errors"
 
 	"connectrpc.com/connect"
 
@@ -25,6 +26,9 @@ func Wrap(unexpected apperror.UnexpectedFunc) connect.UnaryInterceptorFunc {
 
 // Translate maps err onto a connect.Error carrying the typed ErrorDetail.
 func Translate(ctx context.Context, err error, unexpected apperror.UnexpectedFunc) error {
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return connect.NewError(connect.CodeDeadlineExceeded, errDeadline)
+	}
 	ae, ok := apperror.AsAppError(err)
 	if !ok {
 		if unexpected != nil {

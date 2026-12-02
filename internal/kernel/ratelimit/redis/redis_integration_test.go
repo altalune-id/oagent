@@ -22,6 +22,10 @@ func TestStore_Contract(t *testing.T) {
 		h := redistest.New(t)
 		return ratelimitredis.New(h.Client(t), h.Prefix+"rl:", ratelimitredis.WithClock(clock.Now))
 	})
+	ratelimittest.RunRefund(t, func(t *testing.T, clock *ratelimittest.Clock) ratelimit.Refunder {
+		h := redistest.New(t)
+		return ratelimitredis.New(h.Client(t), h.Prefix+"rl:", ratelimitredis.WithClock(clock.Now))
+	})
 }
 
 func TestStore_RedisClock(t *testing.T) {

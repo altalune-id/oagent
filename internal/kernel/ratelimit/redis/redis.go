@@ -15,12 +15,18 @@ import (
 //go:embed gcra.lua
 var gcraSource string
 
+//go:embed refund.lua
+var refundSource string
+
 //nolint:gochecknoglobals // the script is immutable; go-redis caches its SHA.
 var gcra = goredis.NewScript(gcraSource)
 
+//nolint:gochecknoglobals // the script is immutable; go-redis caches its SHA.
+var refund = goredis.NewScript(refundSource)
+
 const redisClock = -1
 
-var _ ratelimit.Limiter = (*Store)(nil)
+var _ ratelimit.Refunder = (*Store)(nil)
 
 // Store keeps one theoretical arrival time per key in Redis, in milliseconds, under its prefix.
 type Store struct {
@@ -70,6 +76,21 @@ func (s *Store) Allow(ctx context.Context, key string, r ratelimit.Rule) (rateli
 		RetryAfter: time.Duration(out[1]) * time.Millisecond,
 		Remaining:  int(out[2]),
 	}, nil
+}
+
+// Refund implements ratelimit.Refunder.
+func (s *Store) Refund(ctx context.Context, key string, r ratelimit.Rule) error {
+	if err := r.Validate(); err != nil {
+		return err
+	}
+	now := int64(redisClock)
+	if s.now != nil {
+		now = s.now().UnixMilli()
+	}
+	if err := refund.Run(ctx, s.client, []string{s.prefix + key}, r.Interval().Milliseconds(), now).Err(); err != nil {
+		return fmt.Errorf("ratelimit/redis: refund: %w", err)
+	}
+	return nil
 }
 
 // Reset implements ratelimit.Limiter.

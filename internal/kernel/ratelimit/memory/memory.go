@@ -19,7 +19,7 @@ const (
 	fullRetry      = time.Minute
 )
 
-var _ ratelimit.Limiter = (*Store)(nil)
+var _ ratelimit.Refunder = (*Store)(nil)
 
 // Store keeps one theoretical arrival time per key; it is also the worker that sweeps refilled keys.
 type Store struct {
@@ -89,6 +89,27 @@ func (s *Store) Allow(ctx context.Context, key string, r ratelimit.Rule) (rateli
 	next := tat.Add(interval)
 	s.tat[key] = next
 	return ratelimit.Result{Allowed: true, Remaining: int((now.Add(tolerance + interval).Sub(next)) / interval)}, nil
+}
+
+// Refund implements ratelimit.Refunder.
+func (s *Store) Refund(_ context.Context, key string, r ratelimit.Rule) error {
+	if err := r.Validate(); err != nil {
+		return err
+	}
+	now := s.now()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	tat, ok := s.tat[key]
+	if !ok {
+		return nil
+	}
+	tat = tat.Add(-r.Interval())
+	if !tat.After(now) {
+		delete(s.tat, key)
+		return nil
+	}
+	s.tat[key] = tat
+	return nil
 }
 
 // Reset implements ratelimit.Limiter.

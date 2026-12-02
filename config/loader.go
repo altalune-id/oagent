@@ -170,6 +170,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("rateLimit.ingest.perConnectionPerMinute", 120)
 	v.SetDefault("rateLimit.ingest.burst", 30)
 	v.SetDefault("rateLimit.ingest.perIPPerMinute", 600)
+	v.SetDefault("rateLimit.api.enabled", true)
 	v.SetDefault("channel.maxMessageAge", "30m")
 	v.SetDefault("channel.replyIdlePoll", "15s")
 	v.SetDefault("http.trustedProxyHops", 0)

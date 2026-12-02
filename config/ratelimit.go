@@ -16,6 +16,7 @@ type RateLimitConfig struct {
 	Auth      RateLimitGroupConfig `yaml:"auth"      mapstructure:"auth"`
 	DataPlane DataPlaneLimitConfig `yaml:"dataPlane" mapstructure:"dataPlane"`
 	Ingest    IngestLimitConfig    `yaml:"ingest"    mapstructure:"ingest"`
+	API       RateLimitGroupConfig `yaml:"api"       mapstructure:"api"`
 }
 
 // IngestLimitConfig switches the inbound-delivery limits on: per channel connection (a minute, with a burst) and per client IP.
@@ -40,7 +41,7 @@ type DataPlaneLimitConfig struct {
 
 // AnyEnabled reports whether any group is on, so a driver is needed.
 func (c RateLimitConfig) AnyEnabled() bool {
-	return c.Auth.Enabled || c.DataPlane.Enabled || c.Ingest.Enabled
+	return c.Auth.Enabled || c.DataPlane.Enabled || c.Ingest.Enabled || c.API.Enabled
 }
 
 func (c *Config) validateRateLimit() error {

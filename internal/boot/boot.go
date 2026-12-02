@@ -114,7 +114,7 @@ func Boot(ctx context.Context, cfg config.Config, log *slog.Logger, opts ...Opti
 	if err != nil {
 		return nil, err
 	}
-	svcs.AuthLimiter = lims.auth
+	svcs.AuthLimiter, svcs.APILimiter = lims.auth, lims.api
 	runs, err := buildRun(k, cfg, svcs, lims.shared, log)
 	if err != nil {
 		return nil, err
@@ -140,6 +140,7 @@ func Boot(ctx context.Context, cfg config.Config, log *slog.Logger, opts ...Opti
 	warnSampleLegal(cfg, log, logsInstallURL(o))
 	dbHealth := buildDBHealth(ctx, k, cfg, log)
 	apiHandler := buildAPIHandler(svcs, k.Reporter.Unexpected, cfg.API, cfg.HTTP.BasePath, log)
+	apiHandler = guardCredentials(apiHandler, cfg, lims, apiLimitedCode, log)
 	crossOrigin, err := buildCrossOrigin(cfg.HTTP.BaseURL)
 	if err != nil {
 		return nil, err
@@ -164,7 +165,7 @@ func Boot(ctx context.Context, cfg config.Config, log *slog.Logger, opts ...Opti
 			consoleTry: buildConsoleTry(cfg, svcs, lims, k.Reporter.Unexpected, log),
 			ingest:     buildIngest(cfg, svcs, db.NewTransactor(k.Pool), lims, log),
 			console:    consoleHandler,
-			mcp:        buildMCPHandler(mcpServer, svcs, mcpResource, log),
+			mcp:        guardCredentials(buildMCPHandler(mcpServer, svcs, mcpResource, log), cfg, lims, mcpLimitedCode, log),
 			mcpDocs:    mcpDocs,
 			routes:     buildRoutes(cfg, svcs, log, k.Reporter.Unexpected),
 

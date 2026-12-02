@@ -112,6 +112,7 @@ type Services struct {
 	InstallRequired *atomic.Bool
 	Caps            capabilities.Capabilities
 	AuthLimiter     ratelimit.Limiter
+	APILimiter      ratelimit.Refunder
 	StateSecret     []byte
 	Validator       *controlplane.Validator
 }

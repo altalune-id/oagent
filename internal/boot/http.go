@@ -11,6 +11,11 @@ import (
 
 	"altalune.id/oagent/apperror"
 	"altalune.id/oagent/config"
+	"altalune.id/oagent/gen/go/knowledge/v1/knowledgev1connect"
+	"altalune.id/oagent/gen/go/knowledge/v1/knowledgev1mcp"
+	"altalune.id/oagent/gen/go/mcpserver/v1/mcpserverv1connect"
+	"altalune.id/oagent/gen/go/mcpserver/v1/mcpserverv1mcp"
+	"altalune.id/oagent/gen/go/webhook/v1/webhookv1connect"
 	"altalune.id/oagent/httpserver"
 	"altalune.id/oagent/internal/auth"
 	"altalune.id/oagent/internal/controlplane"
@@ -27,6 +32,18 @@ import (
 	"altalune.id/oagent/internal/web/middleware"
 	rootmcp "altalune.id/oagent/mcp"
 )
+
+const requestDeadline = 10 * time.Second
+
+// NOTE: these wait on a third party (webhook receiver, remote MCP server, embedding model, object storage), so no deadline.
+func deadlineExemptRPCs() []string {
+	return []string{
+		webhookv1connect.WebhookServicePingWebhookProcedure,
+		mcpserverv1connect.McpServerServiceListMcpServerToolsProcedure,
+		knowledgev1connect.KnowledgeServiceTestSearchProcedure,
+		knowledgev1connect.KnowledgeServiceCompleteUploadProcedure,
+	}
+}
 
 // SECURITY: the lockdown switch; /api, /mcp and the console refuse a request without a credential. Revert its commit to undo.
 const requireCredentials = true
@@ -53,9 +70,12 @@ func buildAPIHandler(
 			CookieSecret: svcs.StateSecret,
 			Permissions:  permission.Table(),
 			Required:     requireCredentials,
+			Throttle:     apiThrottle(svcs),
 			Logger:       log,
 		},
-		Validator: svcs.Validator,
+		Validator:       svcs.Validator,
+		RequestDeadline: requestDeadline,
+		DeadlineExempt:  deadlineExemptRPCs(),
 	}
 	if cfg.OpenAPI.RequireBasicAuth {
 		opts.OpenAPIBasicAuth = &controlplane.BasicAuth{User: cfg.OpenAPI.BasicAuthUser, Password: cfg.OpenAPI.BasicAuthPassword}
@@ -121,14 +141,16 @@ func buildMCPHandler(srv *rootmcp.Server, svcs *Services, resource tokens.Resour
 	if h == nil {
 		return nil
 	}
-	return mcpinternal.Authenticate(mcpinternal.AuthOptions{
+	h = mcpinternal.Authenticate(mcpinternal.AuthOptions{
 		Chain:      mcpChain(svcs),
 		KeyPrefix:  svcs.KeyScheme.Prefix(),
 		Required:   requireCredentials,
 		Resource:   resource,
 		ToolScopes: toolScopes(srv.Registry()),
+		Throttle:   apiThrottle(svcs),
 		Logger:     log,
 	})(h)
+	return mcpinternal.Deadline(requestDeadline, knowledgev1mcp.KnowledgeTestSearchToolName, mcpserverv1mcp.McpServerToolsToolName)(h)
 }
 
 // SECURITY: no session authenticator — /mcp has no CSRF guard, so a browser cookie must never act on it.

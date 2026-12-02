@@ -3,6 +3,8 @@ package boot
 import (
 	"context"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/redis/go-redis/v9"
@@ -10,10 +12,14 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"altalune.id/oagent/config"
+	"altalune.id/oagent/internal/apikey"
 	"altalune.id/oagent/internal/kernel/db"
 	"altalune.id/oagent/internal/kernel/ratelimit"
 	"altalune.id/oagent/internal/kernel/ratelimit/memory"
 	ratelimitredis "altalune.id/oagent/internal/kernel/ratelimit/redis"
+	"altalune.id/oagent/internal/kernel/tokens"
+	"altalune.id/oagent/internal/org"
+	"altalune.id/oagent/internal/testutil/fakes"
 )
 
 func TestBuildLimiters_AuthOnWithMemory(t *testing.T) {
@@ -140,4 +146,42 @@ func TestBuildLimiters_RunCapIsAlwaysCounted(t *testing.T) {
 	assert.NotNil(t, lims.shared, "the run rate cap counts even with every other group off")
 	assert.Equal(t, ratelimit.Disabled(), lims.auth, "auth limits stay off")
 	assert.NotNil(t, lims.janitor, "the in-process store gets its janitor")
+}
+
+func TestBuildLimiters_APIGroup(t *testing.T) {
+	off, err := buildLimiters(config.Config{RateLimit: config.RateLimitConfig{MaxKeys: 7}}, nil, testLogger())
+	require.NoError(t, err)
+	assert.Nil(t, off.api, "off limits nothing")
+	on, err := buildLimiters(config.Config{RateLimit: config.RateLimitConfig{MaxKeys: 7, API: config.RateLimitGroupConfig{Enabled: true}}}, nil, testLogger())
+	require.NoError(t, err)
+	assert.Same(t, on.shared, on.api, "the group counts in the shared store")
+	assert.Equal(t, ratelimit.Disabled(), on.auth, "each group has its own switch")
+}
+
+func TestGuardCredentials_ForgedFloodOnMCPIsRefusedBeforeAuthentication(t *testing.T) {
+	cfg := config.Config{RateLimit: config.RateLimitConfig{MaxKeys: 100, API: config.RateLimitGroupConfig{Enabled: true}}}
+	lims, err := buildLimiters(cfg, nil, testLogger())
+	require.NoError(t, err)
+	svcs := &Services{Orgs: org.NewService(&fakes.OrgStore{}, fakes.Transactor{}, nil), KeyScheme: apikey.NewScheme(""), KeyAuthn: &apikey.Authenticator{}, APILimiter: lims.api}
+	h := guardCredentials(buildMCPHandler(buildMCPServer(config.MCPConfig{Enabled: true}, svcs, nil), svcs, tokens.Resource{}, nil), cfg, lims, mcpLimitedCode, nil)
+
+	burst := apiFailedCredentialRule().Burst
+	for i := range burst + 5 {
+		req := httptest.NewRequest(http.MethodPost, "/mcp", nil)
+		req.Header.Set("Authorization", "Token forged")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if i < burst {
+			require.Equal(t, http.StatusUnauthorized, rec.Code, "call %d", i+1)
+			continue
+		}
+		require.Equal(t, http.StatusTooManyRequests, rec.Code, "call %d", i+1)
+	}
+}
+
+func TestGuardCredentials_OffPassesThrough(t *testing.T) {
+	next := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})
+	h := guardCredentials(next, config.Config{}, limiters{}, mcpLimitedCode, nil)
+	assert.NotNil(t, h)
+	assert.Nil(t, guardCredentials(nil, config.Config{}, limiters{api: memory.New(1)}, mcpLimitedCode, nil), "an unmounted surface stays unmounted")
 }

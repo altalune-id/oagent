@@ -431,7 +431,7 @@ listener (`k.Queue.Listener`, which starts at the stream's next message) wheneve
 
 oagent's own rate limiter has one switch per group, and all groups share one store. The groups are
 `auth` (`rateLimit.auth.enabled`), **on by default** with the `memory` driver, so a default deploy limits the
-sign-in, password reset and invite forms, `dataPlane` (`rateLimit.dataPlane.enabled`, also **on by default**) and `ingest` (`rateLimit.ingest.enabled`, also **on by default**: `/hooks` deliveries per client IP and per channel connection). A deployment that limits at the edge (a CDN, nginx, an API gateway)
+sign-in, password reset and invite forms, `dataPlane` (`rateLimit.dataPlane.enabled`, also **on by default**), `ingest` (`rateLimit.ingest.enabled`, also **on by default**: `/hooks` deliveries per client IP and per channel connection) and `api` (`rateLimit.api.enabled`, also **on by default**: `/api` and `/mcp` credentials per client IP and calls per principal). A deployment that limits at the edge (a CDN, nginx, an API gateway)
 may turn it off. Behind a reverse proxy, set `http.trustedProxyHops`, or every visitor shares the proxy's IP
 bucket. With every group off, no store and no janitor exist and every
 group gets `ratelimit.Disabled()`, which allows every call.
@@ -467,6 +467,18 @@ group gets `ratelimit.Disabled()`, which allows every call.
   answers 503 (fail closed). Separately, every `POST …/runs` that would start a turn pays the project's
   `run.maxPerMinutePerProject` once, in the shared store whether or not the group is on; the held run it
   starts is not charged again. An idempotent retry of a stored message is not charged. A POST refused after the charge (no free slot, the project at its concurrency cap, or the runner refusing the held turn) still uses one quota unit. An unpublished agent (409 `AGT006`), a missing runtime, the project cap and a full runner are all refused before the end user or thread is written; a retried `Idempotency-Key` is looked up read-only first, so it needs no slot, runtime or quota.
+- **Where (api group):** `guardCredentials` charges every `/api` (Connect) and `/mcp` request that carries a
+  credential (an `Authorization` header or a session cookie) to `api-auth-fail-ip` (20 a minute, 60 at once,
+  per client IP) before any key lookup, token verification or database work. Authentication refunds the charge
+  once the credential is good, so only failed or still-running checks stay counted. Then `api-principal`
+  (600 a minute, 120 at once, per API key or person) counts each authenticated call; a refused principal keeps
+  its IP charge. A refusal answers 429: Connect `resource_exhausted`, MCP `AUT003` with `Retry-After`. A failing
+  store answers 503 (fail closed).
+- **Request deadline:** every Connect call and every `/mcp` request is cut after 10 s (`requestDeadline`):
+  Connect answers `deadline_exceeded`, MCP answers 503 `DEADLINE_EXCEEDED`. Calls that wait on a third party
+  run without it: `PingWebhook`, `ListMcpServerTools`, `TestSearch`, `CompleteUpload` and the MCP tools
+  `knowledge_test_search` and `mcp_server_tools`. `/api/v1/` runs, SSE and the console try routes are separate
+  surfaces and have no deadline.
 - **Client IP:** `layout.ClientIP` keys on `RemoteAddr`, or, when `http.trustedProxyHops` (env
   `OAGENT_HTTP_TRUSTED_PROXY_HOPS`) is n >= 1, on the n-th `X-Forwarded-For` entry counted from the
   right. Each trusted proxy appends the address it saw, so entries further left are whatever the
