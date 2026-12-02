@@ -296,6 +296,8 @@ func (s *Server) Handler(basePath string) http.Handler {
 	return outer
 }
 
+const rpcReadMaxBytes = 4 << 20
+
 func (s *Server) handlerOptions() []connect.HandlerOption {
 	ics := []connect.Interceptor{
 		RequestID(),
@@ -307,6 +309,7 @@ func (s *Server) handlerOptions() []connect.HandlerOption {
 	return []connect.HandlerOption{
 		connect.WithRecover(s.recoverPanic),
 		connect.WithInterceptors(ics...),
+		connect.WithReadMaxBytes(rpcReadMaxBytes),
 	}
 }
 
