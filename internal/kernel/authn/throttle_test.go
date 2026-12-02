@@ -21,21 +21,24 @@ func principalRule() ratelimit.Rule {
 	return ratelimit.Rule{Name: "test-principal", Rate: 1, Per: time.Minute, Burst: 2}
 }
 
-func TestThrottle_RefundsTheEdgeChargeAndLimitsPerPrincipal(t *testing.T) {
+func TestThrottle_LimitsPerPrincipalAndNotesTheRefusal(t *testing.T) {
 	th := Throttle{Limiter: memory.New(100), Rule: principalRule()}
 	key := session.Principal{Source: session.SourceAPIKey, KeyID: uuid.New()}
-	refunds := 0
-	ctx := ratelimit.WithAttempt(t.Context(), func() { refunds++ })
+	admit := func() (bool, error) {
+		ctx, failed := ratelimit.WithFailureNote(t.Context())
+		err := th.Admit(ctx, key)
+		return failed(), err
+	}
 
-	require.NoError(t, th.Admit(ctx, key))
-	assert.Equal(t, 1, refunds)
-
-	require.NoError(t, th.Admit(ratelimit.WithAttempt(t.Context(), func() { refunds++ }), key))
-	err := th.Admit(ratelimit.WithAttempt(t.Context(), func() { refunds++ }), key)
+	failed, err := admit()
+	require.NoError(t, err)
+	assert.False(t, failed, "an admitted call notes nothing")
+	require.NoError(t, th.Admit(t.Context(), key))
+	failed, err = admit()
 	le, ok := errors.AsType[*LimitedError](err)
 	require.True(t, ok, "got %v", err)
 	assert.Positive(t, le.RetryAfter)
-	assert.Equal(t, 2, refunds, "a refused principal keeps its edge charge")
+	assert.True(t, failed, "a refused principal keeps its per-IP charge")
 	ae := le.ToAppError()
 	assert.Equal(t, apperror.CodeAuthRateLimited, ae.Code())
 	assert.NotEmpty(t, ae.Meta()["retry_after"])
@@ -44,12 +47,12 @@ func TestThrottle_RefundsTheEdgeChargeAndLimitsPerPrincipal(t *testing.T) {
 	assert.NoError(t, th.Admit(t.Context(), other), "another principal has its own budget")
 }
 
-func TestThrottle_ZeroValueOnlyRefunds(t *testing.T) {
-	refunds := 0
+func TestThrottle_ZeroValueAdmitsEveryCall(t *testing.T) {
 	for range 10 {
-		require.NoError(t, Throttle{}.Admit(ratelimit.WithAttempt(t.Context(), func() { refunds++ }), session.Principal{}))
+		ctx, failed := ratelimit.WithFailureNote(t.Context())
+		require.NoError(t, Throttle{}.Admit(ctx, session.Principal{}))
+		assert.False(t, failed())
 	}
-	assert.Equal(t, 10, refunds)
 }
 
 type brokenStore struct{}
@@ -60,8 +63,10 @@ func (brokenStore) Allow(context.Context, string, ratelimit.Rule) (ratelimit.Res
 func (brokenStore) Reset(context.Context, string) error { return nil }
 
 func TestThrottle_StoreDownIsUnavailable(t *testing.T) {
-	err := Throttle{Limiter: brokenStore{}, Rule: principalRule()}.Admit(t.Context(), session.Principal{UserID: uuid.New()})
+	ctx, failed := ratelimit.WithFailureNote(t.Context())
+	err := Throttle{Limiter: brokenStore{}, Rule: principalRule()}.Admit(ctx, session.Principal{UserID: uuid.New()})
 	assert.True(t, IsUnavailableError(err), "got %v", err)
+	assert.True(t, failed(), "an uncounted call keeps its per-IP charge")
 }
 
 func TestInterceptor_AdmitsThroughTheThrottle(t *testing.T) {

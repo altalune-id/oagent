@@ -16,6 +16,7 @@ import (
 	"altalune.id/oagent/apperror"
 	"altalune.id/oagent/internal/kernel/authn"
 	"altalune.id/oagent/internal/kernel/authz"
+	"altalune.id/oagent/internal/kernel/ratelimit"
 	"altalune.id/oagent/internal/kernel/session"
 	"altalune.id/oagent/internal/kernel/tokens"
 	"altalune.id/oagent/internal/permission"
@@ -60,6 +61,9 @@ func Authenticate(o AuthOptions) func(http.Handler) http.Handler {
 				return
 			}
 			p, err := principalFor(r.Context(), o.Chain, cred)
+			if err != nil {
+				ratelimit.NoteFailedCredential(r.Context())
+			}
 			if authn.IsUnavailableError(err) {
 				log.ErrorContext(r.Context(), "mcp: credential check unavailable", "request_id", reqid.FromContext(r.Context()), "cause", err)
 				writeUnavailable(w, r)

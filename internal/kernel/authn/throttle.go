@@ -13,24 +13,26 @@ import (
 	"altalune.id/oagent/internal/kernel/session"
 )
 
-// Throttle counts each authenticated call per principal, then gives back the edge charge; the zero value only refunds.
+// Throttle counts each authenticated call per principal; the zero value admits every call.
 type Throttle struct {
 	Limiter ratelimit.Limiter
 	Rule    ratelimit.Rule
 }
 
-// Admit counts one call for p. SECURITY: a refused or uncounted call keeps its edge charge.
+// Admit counts one call for p. SECURITY: a refused or uncounted call notes a failed credential, so it keeps its per-IP charge.
 func (t Throttle) Admit(ctx context.Context, p session.Principal) error {
-	if t.Limiter != nil {
-		res, err := t.Limiter.Allow(ctx, ratelimit.Key(t.Rule, principalSubject(p)), t.Rule)
-		if err != nil {
-			return &UnavailableError{Cause: fmt.Errorf("rate limit %s: %w", t.Rule.Name, err)}
-		}
-		if !res.Allowed {
-			return &LimitedError{RetryAfter: max(res.RetryAfter, time.Second)}
-		}
+	if t.Limiter == nil {
+		return nil
 	}
-	ratelimit.RefundAttempt(ctx)
+	res, err := t.Limiter.Allow(ctx, ratelimit.Key(t.Rule, principalSubject(p)), t.Rule)
+	if err != nil {
+		ratelimit.NoteFailedCredential(ctx)
+		return &UnavailableError{Cause: fmt.Errorf("rate limit %s: %w", t.Rule.Name, err)}
+	}
+	if !res.Allowed {
+		ratelimit.NoteFailedCredential(ctx)
+		return &LimitedError{RetryAfter: max(res.RetryAfter, time.Second)}
+	}
 	return nil
 }
 

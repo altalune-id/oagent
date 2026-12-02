@@ -18,25 +18,27 @@ import (
 	rootmcp "altalune.id/oagent/mcp"
 )
 
-func TestAuthenticate_ThrottleRefundsAndLimitsThePrincipal(t *testing.T) {
+func TestAuthenticate_ThrottleLimitsThePrincipalAndNotesTheRefusal(t *testing.T) {
 	var s seen
 	h := guarded(t, AuthOptions{
 		Chain:     authn.Chain{&chainStub{p: keyPrincipal()}},
 		KeyPrefix: "oagent_",
 		Throttle:  authn.Throttle{Limiter: memory.New(100), Rule: ratelimit.Rule{Name: "test-principal", Rate: 1, Per: time.Minute, Burst: 2}},
 	}, &s)
-	refunds := 0
+	var failed func() bool
 	send := func() *httptest.ResponseRecorder {
 		req := httptest.NewRequest(http.MethodPost, "/mcp", nil)
 		req.Header.Set("Authorization", "Bearer "+goodKey)
-		req = req.WithContext(ratelimit.WithAttempt(req.Context(), func() { refunds++ }))
+		ctx, f := ratelimit.WithFailureNote(req.Context())
+		failed = f
+		req = req.WithContext(ctx)
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
 		return rec
 	}
 	require.Equal(t, http.StatusOK, send().Code)
 	require.Equal(t, http.StatusOK, send().Code)
-	assert.Equal(t, 2, refunds)
+	assert.False(t, failed(), "an admitted call notes nothing")
 
 	s.called = false
 	rec := send()
@@ -47,7 +49,7 @@ func TestAuthenticate_ThrottleRefundsAndLimitsThePrincipal(t *testing.T) {
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
 	assert.Equal(t, string(apperror.CodeAuthRateLimited), body.Code)
 	assert.False(t, s.called)
-	assert.Equal(t, 2, refunds, "a limited principal keeps its edge charge")
+	assert.True(t, failed(), "a limited principal keeps its per-IP charge")
 }
 
 func slowHandler(wait time.Duration) http.Handler {

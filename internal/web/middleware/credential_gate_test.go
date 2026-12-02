@@ -25,10 +25,10 @@ type verifier struct{ calls int }
 func (v *verifier) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	v.calls++
 	if r.Header.Get("Authorization") == "Bearer good" {
-		ratelimit.RefundAttempt(r.Context())
 		w.WriteHeader(http.StatusOK)
 		return
 	}
+	ratelimit.NoteFailedCredential(r.Context())
 	w.WriteHeader(http.StatusUnauthorized)
 }
 
@@ -117,4 +117,30 @@ func TestCredentialGate_NilLimiterPassesThrough(t *testing.T) {
 		call(h, "192.0.2.1", "Bearer forged")
 	}
 	assert.Equal(t, 10, v.calls)
+}
+
+func TestCredentialGate_UnauthenticatedHandlerSpendsNothing(t *testing.T) {
+	h := CredentialGate{Limiter: memory.New(100), Rule: gateRule(), Code: "AUT003"}.Wrap(http.NotFoundHandler())
+	for range 20 {
+		r := httptest.NewRequest(http.MethodGet, "/api/docs", nil)
+		r.RemoteAddr = "192.0.2.1:1"
+		r.AddCookie(&http.Cookie{Name: session.CookieName, Value: "signed-in"})
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		require.Equal(t, http.StatusNotFound, w.Code)
+	}
+}
+
+func TestCredentialGate_HangUpKeepsTheCharge(t *testing.T) {
+	l := memory.New(100)
+	ctx, cancel := context.WithCancel(t.Context())
+	hungUp := CredentialGate{Limiter: l, Rule: gateRule(), Code: "AUT003"}.Wrap(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { cancel() }))
+	for range 3 {
+		r := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/x", nil)
+		r.RemoteAddr = "192.0.2.1:1"
+		r.Header.Set("Authorization", "Bearer good")
+		hungUp.ServeHTTP(httptest.NewRecorder(), r)
+	}
+	h, _ := gated(t, l)
+	assert.Equal(t, http.StatusTooManyRequests, call(h, "192.0.2.1", "Bearer good").Code)
 }

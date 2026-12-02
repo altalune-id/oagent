@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/redis/go-redis/v9"
@@ -12,11 +13,13 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"altalune.id/oagent/config"
+	"altalune.id/oagent/gen/go/org/v1/orgv1connect"
 	"altalune.id/oagent/internal/apikey"
 	"altalune.id/oagent/internal/kernel/db"
 	"altalune.id/oagent/internal/kernel/ratelimit"
 	"altalune.id/oagent/internal/kernel/ratelimit/memory"
 	ratelimitredis "altalune.id/oagent/internal/kernel/ratelimit/redis"
+	"altalune.id/oagent/internal/kernel/session"
 	"altalune.id/oagent/internal/kernel/tokens"
 	"altalune.id/oagent/internal/org"
 	"altalune.id/oagent/internal/testutil/fakes"
@@ -184,4 +187,41 @@ func TestGuardCredentials_OffPassesThrough(t *testing.T) {
 	h := guardCredentials(next, config.Config{}, limiters{}, mcpLimitedCode, nil)
 	assert.NotNil(t, h)
 	assert.Nil(t, guardCredentials(nil, config.Config{}, limiters{api: memory.New(1)}, mcpLimitedCode, nil), "an unmounted surface stays unmounted")
+}
+
+func TestGuardCredentials_APIPathsWithoutAuthenticationSpendNothing(t *testing.T) {
+	cfg := config.Config{
+		RateLimit: config.RateLimitConfig{MaxKeys: 100, API: config.RateLimitGroupConfig{Enabled: true}},
+		API:       config.APIConfig{OpenAPI: config.OpenAPIConfig{Enabled: true}},
+	}
+	lims, err := buildLimiters(cfg, nil, testLogger())
+	require.NoError(t, err)
+	svcs := &Services{Orgs: org.NewService(&fakes.OrgStore{}, fakes.Transactor{}, nil), KeyScheme: apikey.NewScheme(""), KeyAuthn: &apikey.Authenticator{}, APILimiter: lims.api}
+	h := guardCredentials(buildAPIHandler(svcs, nil, cfg.API, "", testLogger()), cfg, lims, apiLimitedCode, nil)
+	send := func(method, path, authorization string) int {
+		req := httptest.NewRequest(method, path, strings.NewReader("{}"))
+		req.AddCookie(&http.Cookie{Name: session.CookieName, Value: "signed-in"})
+		if authorization != "" {
+			req.Header.Set("Authorization", authorization)
+		}
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Code
+	}
+
+	burst := apiFailedCredentialRule().Burst
+	for i := range burst + 5 {
+		require.NotEqual(t, http.StatusTooManyRequests, send(http.MethodGet, "/api/docs", ""), "docs call %d", i+1)
+		require.NotEqual(t, http.StatusTooManyRequests, send(http.MethodGet, "/api/nope", ""), "unknown path call %d", i+1)
+	}
+
+	for i := range burst + 5 {
+		code := send(http.MethodPost, "/api"+orgv1connect.OrgServiceGetOrgProcedure, "Token forged")
+		if i < burst {
+			require.NotEqual(t, http.StatusTooManyRequests, code, "call %d", i+1)
+			continue
+		}
+		require.Equal(t, http.StatusTooManyRequests, code, "call %d", i+1)
+	}
 }

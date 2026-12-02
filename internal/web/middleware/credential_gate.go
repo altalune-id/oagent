@@ -1,7 +1,6 @@
 package middleware
 
 import (
-	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -12,7 +11,7 @@ import (
 	"altalune.id/oagent/internal/web/layout"
 )
 
-// CredentialGate charges each credentialed request per client IP before authentication, which refunds it. SECURITY: store failure is 503.
+// CredentialGate charges each credentialed request per client IP. SECURITY: refunded unless authn noted a failure or the client hung up.
 type CredentialGate struct {
 	Limiter ratelimit.Refunder
 	Rule    ratelimit.Rule
@@ -47,12 +46,14 @@ func (g CredentialGate) Wrap(next http.Handler) http.Handler {
 			g.refuse(w, res)
 			return
 		}
-		refund := func() {
-			if err := g.Limiter.Refund(context.WithoutCancel(ctx), key, g.Rule); err != nil {
-				log.ErrorContext(ctx, "ratelimit: refund credential", "rule", g.Rule.Name, "err", err)
-			}
+		noted, failed := ratelimit.WithFailureNote(ctx)
+		next.ServeHTTP(w, r.WithContext(noted))
+		if failed() || ctx.Err() != nil {
+			return
 		}
-		next.ServeHTTP(w, r.WithContext(ratelimit.WithAttempt(ctx, refund)))
+		if err := g.Limiter.Refund(ctx, key, g.Rule); err != nil {
+			log.ErrorContext(ctx, "ratelimit: refund credential", "rule", g.Rule.Name, "err", err)
+		}
 	})
 }
 

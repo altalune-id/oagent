@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	"altalune.id/oagent/internal/kernel/authz"
+	"altalune.id/oagent/internal/kernel/ratelimit"
 	"altalune.id/oagent/internal/kernel/session"
 	"altalune.id/oagent/reqid"
 )
@@ -42,11 +43,13 @@ func Interceptor(o InterceptorOptions) connect.UnaryInterceptorFunc {
 				return next(ctx, req)
 			}
 			if cred.Kind == KindNone {
+				ratelimit.NoteFailedCredential(ctx)
 				log.DebugContext(ctx, "authn: malformed credential", "request_id", reqid.FromContext(ctx))
 				return nil, &UnauthorizedError{}
 			}
 			p, err := o.Chain.Authenticate(ctx, cred)
 			if err != nil {
+				ratelimit.NoteFailedCredential(ctx)
 				cause := err
 				if ue, ok := errors.AsType[*UnauthorizedError](err); ok {
 					cause = ue.Causes()

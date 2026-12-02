@@ -469,8 +469,9 @@ group gets `ratelimit.Disabled()`, which allows every call.
   starts is not charged again. An idempotent retry of a stored message is not charged. A POST refused after the charge (no free slot, the project at its concurrency cap, or the runner refusing the held turn) still uses one quota unit. An unpublished agent (409 `AGT006`), a missing runtime, the project cap and a full runner are all refused before the end user or thread is written; a retried `Idempotency-Key` is looked up read-only first, so it needs no slot, runtime or quota.
 - **Where (api group):** `guardCredentials` charges every `/api` (Connect) and `/mcp` request that carries a
   credential (an `Authorization` header or a session cookie) to `api-auth-fail-ip` (20 a minute, 60 at once,
-  per client IP) before any key lookup, token verification or database work. Authentication refunds the charge
-  once the credential is good, so only failed or still-running checks stay counted. Then `api-principal`
+  per client IP) before any key lookup, token verification or database work. Each request gets its
+  token back when it ends, unless authentication noted a failed credential or the client hung up, so only
+  failed and in-flight checks stay counted. Then `api-principal`
   (600 a minute, 120 at once, per API key or person) counts each authenticated call; a refused principal keeps
   its IP charge. A refusal answers 429: Connect `resource_exhausted`, MCP `AUT003` with `Retry-After`. A failing
   store answers 503 (fail closed).
