@@ -235,6 +235,9 @@ queue:
   enabled: false
 
 rateLimit:
+  api:
+    # env: OAGENT_RATE_LIMIT_API_ENABLED
+    enabled: true
   auth:
     # env: OAGENT_RATE_LIMIT_AUTH_ENABLED
     enabled: true

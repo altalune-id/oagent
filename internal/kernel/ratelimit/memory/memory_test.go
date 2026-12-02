@@ -20,6 +20,9 @@ func TestContract(t *testing.T) {
 	ratelimittest.Run(t, func(_ *testing.T, clock *ratelimittest.Clock) ratelimit.Limiter {
 		return New(1000, WithClock(clock.Now))
 	})
+	ratelimittest.RunRefund(t, func(_ *testing.T, clock *ratelimittest.Clock) ratelimit.Refunder {
+		return New(1000, WithClock(clock.Now))
+	})
 }
 
 func TestStore_FullDeniesNewKeysAndLogsOncePerMinute(t *testing.T) {

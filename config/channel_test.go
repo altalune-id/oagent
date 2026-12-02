@@ -40,7 +40,7 @@ func TestLoad_ChannelFromEnv(t *testing.T) {
 
 func TestRateLimit_IngestAloneNeedsADriver(t *testing.T) {
 	c := validConfig(t)
-	c.RateLimit.Auth.Enabled, c.RateLimit.DataPlane.Enabled = false, false
+	c.RateLimit.Auth.Enabled, c.RateLimit.DataPlane.Enabled, c.RateLimit.API.Enabled = false, false, false
 	assert.True(t, c.RateLimit.AnyEnabled())
 	c.RateLimit.Ingest.Enabled = false
 	assert.False(t, c.RateLimit.AnyEnabled())

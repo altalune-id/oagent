@@ -17,6 +17,19 @@ func TestLoad_RateLimitDefaults(t *testing.T) {
 	assert.True(t, c.RateLimit.DataPlane.Enabled, "a default deploy limits the integrator API per key and per IP")
 	assert.Equal(t, 600, c.RateLimit.DataPlane.PerKeyPerMinute)
 	assert.Equal(t, 600, c.RateLimit.DataPlane.PerIPPerMinute)
+	assert.True(t, c.RateLimit.API.Enabled, "a default deploy limits failed credentials and calls per principal on /api and /mcp")
+}
+
+func TestLoad_APILimitFromEnv(t *testing.T) {
+	setRequiredEnv(t)
+	t.Setenv("OAGENT_RATE_LIMIT_AUTH_ENABLED", "false")
+	t.Setenv("OAGENT_RATE_LIMIT_DATA_PLANE_ENABLED", "false")
+	t.Setenv("OAGENT_RATE_LIMIT_INGEST_ENABLED", "false")
+	t.Setenv("OAGENT_RATE_LIMIT_API_ENABLED", "true")
+	c, err := Load(missingPath(t))
+	require.NoError(t, err)
+	assert.True(t, c.RateLimit.API.Enabled)
+	assert.True(t, c.RateLimit.AnyEnabled(), "the api group alone needs a driver")
 }
 
 func TestLoad_DataPlaneLimitFromEnv(t *testing.T) {
@@ -38,6 +51,7 @@ func TestLoad_RateLimitFromEnv(t *testing.T) {
 	t.Setenv("OAGENT_RATE_LIMIT_AUTH_ENABLED", "false")
 	t.Setenv("OAGENT_RATE_LIMIT_DATA_PLANE_ENABLED", "false")
 	t.Setenv("OAGENT_RATE_LIMIT_INGEST_ENABLED", "false")
+	t.Setenv("OAGENT_RATE_LIMIT_API_ENABLED", "false")
 	t.Setenv("OAGENT_RATE_LIMIT_MAX_KEYS", "500")
 	t.Setenv("OAGENT_RATE_LIMIT_DRIVER", "memory")
 	t.Setenv("OAGENT_HTTP_TRUSTED_PROXY_HOPS", "2")
@@ -83,6 +97,7 @@ func TestValidate_RateLimit(t *testing.T) {
 				c.RateLimit.Auth.Enabled = false
 				c.RateLimit.DataPlane.Enabled = false
 				c.RateLimit.Ingest.Enabled = false
+				c.RateLimit.API.Enabled = false
 			},
 			check: func(t *testing.T, err error) { assert.NoError(t, err) },
 		},

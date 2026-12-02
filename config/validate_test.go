@@ -147,7 +147,7 @@ func TestValidate_EveryRule(t *testing.T) {
 		{"rateLimit.maxKeys 0 with memory", func(c *Config) { c.RateLimit.MaxKeys = 0 }, invalidSetting("rateLimit.maxKeys")},
 		{"rateLimit.maxKeys 0 with redis", func(c *Config) {
 			c.RateLimit.Driver, c.RateLimit.MaxKeys, c.RateLimit.Auth.Enabled = RateLimitDriverRedis, 0, false
-			c.RateLimit.DataPlane.Enabled, c.RateLimit.Ingest.Enabled = false, false
+			c.RateLimit.DataPlane.Enabled, c.RateLimit.Ingest.Enabled, c.RateLimit.API.Enabled = false, false, false
 		}, valid},
 		{"rateLimit.ingest.perConnectionPerMinute zero", func(c *Config) { c.RateLimit.Ingest.PerConnectionPerMinute = 0 }, invalidSetting("rateLimit.ingest.perConnectionPerMinute")},
 		{"rateLimit.ingest.perIPPerMinute zero", func(c *Config) { c.RateLimit.Ingest.PerIPPerMinute = 0 }, invalidSetting("rateLimit.ingest.perIPPerMinute")},

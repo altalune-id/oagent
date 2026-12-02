@@ -14,6 +14,13 @@ type Limiter interface {
 	Reset(ctx context.Context, key string) error
 }
 
+// Refunder is a Limiter that can give back one call Allow counted.
+type Refunder interface {
+	Limiter
+	// Refund gives back one call counted for key under r; an unknown key is not an error.
+	Refund(ctx context.Context, key string, r Rule) error
+}
+
 // Rule allows Rate calls every Per, up to Burst at once (GCRA).
 type Rule struct {
 	Name  string

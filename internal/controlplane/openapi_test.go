@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"altalune.id/oagent/internal/kernel/ratelimit"
 	"altalune.id/oagent/internal/org"
 	"altalune.id/oagent/internal/testutil/fakes"
 )
@@ -154,4 +155,17 @@ func TestOpenAPIGuard_NilAllows(t *testing.T) {
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 	assert.Equal(t, http.StatusNoContent, rec.Code)
+}
+
+func TestOpenAPIGuard_NotesAFailedPassword(t *testing.T) {
+	h := openAPIGuard(&BasicAuth{User: "docs", Password: "s3cret"})(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	for creds, want := range map[string]bool{basicHeader("docs", "s3cret"): false, basicHeader("docs", "nope"): true} {
+		ctx, failed := ratelimit.WithFailureNote(t.Context())
+		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/", nil)
+		req.Header.Set("Authorization", creds)
+		h.ServeHTTP(httptest.NewRecorder(), req)
+		assert.Equal(t, want, failed(), creds)
+	}
 }

@@ -124,6 +124,37 @@ func Run(t *testing.T, newLimiter func(t *testing.T, clock *Clock) ratelimit.Lim
 	})
 }
 
+// RunRefund checks that a Refunder gives back exactly one counted call, against fresh limiters from newLimiter.
+func RunRefund(t *testing.T, newLimiter func(t *testing.T, clock *Clock) ratelimit.Refunder) {
+	t.Helper()
+	rule := Rule()
+	t.Run("refund gives back one call", func(t *testing.T) {
+		l := newLimiter(t, NewClock())
+		key := ratelimit.Key(rule, "ip:203.0.113.10")
+		for range 3 * rule.Burst {
+			res, err := l.Allow(t.Context(), key, rule)
+			require.NoError(t, err)
+			require.True(t, res.Allowed, "every call refunded leaves the budget whole")
+			require.NoError(t, l.Refund(t.Context(), key, rule))
+		}
+		drain(t, l, key)
+		require.NoError(t, l.Refund(t.Context(), key, rule))
+		res, err := l.Allow(t.Context(), key, rule)
+		require.NoError(t, err)
+		assert.True(t, res.Allowed, "a refund frees exactly one call")
+		res, err = l.Allow(t.Context(), key, rule)
+		require.NoError(t, err)
+		assert.False(t, res.Allowed)
+		require.NoError(t, l.Refund(t.Context(), ratelimit.Key(rule, "never-seen"), rule))
+	})
+
+	t.Run("refund of an invalid rule is an error", func(t *testing.T) {
+		l := newLimiter(t, NewClock())
+		err := l.Refund(t.Context(), "k", ratelimit.Rule{Name: "bad"})
+		assert.True(t, ratelimit.IsInvalidRuleError(err), "got %v", err)
+	})
+}
+
 func drain(t *testing.T, l ratelimit.Limiter, key string) {
 	t.Helper()
 	rule := Rule()
