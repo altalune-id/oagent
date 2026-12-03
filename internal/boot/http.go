@@ -246,7 +246,7 @@ func buildRoutes(cfg config.Config, svcs *Services, log *slog.Logger, unexpected
 }
 
 func authLimits(cfg config.Config, svcs *Services) auth.Limits {
-	return auth.Limits{Limiter: svcs.AuthLimiter, TrustedProxyHops: cfg.HTTP.TrustedProxyHops}
+	return auth.Limits{Limiter: svcs.AuthLimiter, TrustedProxyHops: cfg.HTTP.TrustedProxyHops, ClientIPHeader: cfg.HTTP.ClientIPHeader}
 }
 
 func consentData(cfg config.Config) layout.ConsentData {

@@ -174,6 +174,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("channel.maxMessageAge", "30m")
 	v.SetDefault("channel.replyIdlePoll", "15s")
 	v.SetDefault("http.trustedProxyHops", 0)
+	v.SetDefault("http.clientIPHeader", "")
 	v.SetDefault("redis.keyPrefix", "oagent:")
 	v.SetDefault("redis.maxConnections", 10)
 	v.SetDefault("redis.minIdleConnections", 0)

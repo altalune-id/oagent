@@ -14,6 +14,7 @@ func TestLoad_RateLimitDefaults(t *testing.T) {
 	assert.Equal(t, RateLimitDriverMemory, c.RateLimit.Driver)
 	assert.Equal(t, 100_000, c.RateLimit.MaxKeys)
 	assert.Zero(t, c.HTTP.TrustedProxyHops)
+	assert.Empty(t, c.HTTP.ClientIPHeader)
 	assert.True(t, c.RateLimit.DataPlane.Enabled, "a default deploy limits the integrator API per key and per IP")
 	assert.Equal(t, 600, c.RateLimit.DataPlane.PerKeyPerMinute)
 	assert.Equal(t, 600, c.RateLimit.DataPlane.PerIPPerMinute)
@@ -55,12 +56,15 @@ func TestLoad_RateLimitFromEnv(t *testing.T) {
 	t.Setenv("OAGENT_RATE_LIMIT_MAX_KEYS", "500")
 	t.Setenv("OAGENT_RATE_LIMIT_DRIVER", "memory")
 	t.Setenv("OAGENT_HTTP_TRUSTED_PROXY_HOPS", "2")
+	t.Setenv("OAGENT_HTTP_CLIENT_IP_HEADER", "X-Real-Ip")
 	c, err := Load(missingPath(t))
 	require.NoError(t, err)
 	assert.False(t, c.RateLimit.Auth.Enabled, "an edge-limited deploy can turn it off")
 	assert.False(t, c.RateLimit.AnyEnabled())
 	assert.Equal(t, 500, c.RateLimit.MaxKeys)
 	assert.Equal(t, 2, c.HTTP.TrustedProxyHops)
+	assert.Equal(t, "X-Real-Ip", c.HTTP.ClientIPHeader)
+	assert.Equal(t, "OAGENT_HTTP_CLIENT_IP_HEADER", EnvVar("http.clientIPHeader"))
 }
 
 func TestValidate_RateLimit(t *testing.T) {

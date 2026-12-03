@@ -16,6 +16,7 @@ type CredentialGate struct {
 	Limiter ratelimit.Refunder
 	Rule    ratelimit.Rule
 	Hops    int
+	Header  string
 	Code    string
 	Log     *slog.Logger
 }
@@ -35,7 +36,7 @@ func (g CredentialGate) Wrap(next http.Handler) http.Handler {
 			return
 		}
 		ctx := r.Context()
-		key := ratelimit.Key(g.Rule, ratelimit.IPSubject(layout.ClientIP(r, g.Hops)))
+		key := ratelimit.Key(g.Rule, ratelimit.IPSubject(layout.ClientIP(r, g.Header, g.Hops)))
 		res, err := g.Limiter.Allow(ctx, key, g.Rule)
 		if err != nil {
 			log.ErrorContext(ctx, "ratelimit: credential gate", "rule", g.Rule.Name, "err", err)

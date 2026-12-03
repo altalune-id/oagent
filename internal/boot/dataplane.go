@@ -60,7 +60,7 @@ func newDataPlane(
 		Drafts:    dataPlaneDrafts{agents: svcs.Agents},
 		Approvals: dataPlaneApprovals{approvals: svcs.Approvals},
 		Limits: dataplane.Limits{
-			Limiter: lims.dataPlane, TrustedProxyHops: cfg.HTTP.TrustedProxyHops,
+			Limiter: lims.dataPlane, TrustedProxyHops: cfg.HTTP.TrustedProxyHops, ClientIPHeader: cfg.HTTP.ClientIPHeader,
 			PerKey: dataplane.KeyRule(cfg.RateLimit.DataPlane.PerKeyPerMinute), PerIP: dataplane.IPRule(cfg.RateLimit.DataPlane.PerIPPerMinute),
 		},
 		Rate:         run.RateCap{Limiter: lims.shared, PerMinute: cfg.Run.MaxPerMinutePerProject},

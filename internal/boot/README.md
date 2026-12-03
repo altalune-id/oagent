@@ -480,6 +480,9 @@ group gets `ratelimit.Disabled()`, which allows every call.
   run without it: `PingWebhook`, `ListMcpServerTools`, `TestSearch`, `CompleteUpload` and the MCP tools
   `knowledge_test_search` and `mcp_server_tools`. `/api/v1/` runs, SSE and the console try routes are separate
   surfaces and have no deadline.
+- **Client IP header:** when `http.clientIPHeader` (env `OAGENT_HTTP_CLIENT_IP_HEADER`) names a header
+  and the request carries an IP in it, `layout.ClientIP` keys on that IP first (`X-Real-Ip` on Railway).
+  Set it only when the edge overwrites that header on every request; otherwise the rules below apply.
 - **Client IP:** `layout.ClientIP` keys on `RemoteAddr`, or, when `http.trustedProxyHops` (env
   `OAGENT_HTTP_TRUSTED_PROXY_HOPS`) is n >= 1, on the n-th `X-Forwarded-For` entry counted from the
   right. Each trusted proxy appends the address it saw, so entries further left are whatever the

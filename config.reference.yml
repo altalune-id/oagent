@@ -85,6 +85,8 @@ http:
   basePath: ""
   # env: OAGENT_HTTP_BASE_URL
   baseURL: ""
+  # env: OAGENT_HTTP_CLIENT_IP_HEADER
+  clientIPHeader: ""
   # env: OAGENT_HTTP_COOKIE_SECURE
   cookieSecure: true
   # env: OAGENT_HTTP_SHUTDOWN_GRACE

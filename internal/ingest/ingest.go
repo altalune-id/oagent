@@ -58,6 +58,7 @@ type HandlerParams struct {
 	Limiter          ratelimit.Limiter
 	IPRule           ratelimit.Rule
 	TrustedProxyHops int
+	ClientIPHeader   string
 }
 
 // Handler serves the surface, reading a delivery body once, verifying it against its connection, and only then dispatching.
@@ -69,6 +70,7 @@ type Handler struct {
 	limiter   ratelimit.Limiter
 	ipRule    ratelimit.Rule
 	hops      int
+	ipHeader  string
 }
 
 type connectionKey struct{}
@@ -95,7 +97,7 @@ func NewHandler(p HandlerParams) *Handler {
 	}
 	h := &Handler{
 		mux: http.NewServeMux(), providers: maps.Clone(p.Providers), maxBody: maxBody, log: log,
-		limiter: p.Limiter, ipRule: p.IPRule, hops: p.TrustedProxyHops,
+		limiter: p.Limiter, ipRule: p.IPRule, hops: p.TrustedProxyHops, ipHeader: p.ClientIPHeader,
 	}
 	h.mux.Handle(base+"/", http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		WriteError(w, &UnverifiedError{})
@@ -151,7 +153,7 @@ func (h *Handler) perIP(next http.Handler) http.Handler {
 		return next
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		res, err := h.limiter.Allow(r.Context(), ratelimit.Key(h.ipRule, ratelimit.IPSubject(layout.ClientIP(r, h.hops))), h.ipRule)
+		res, err := h.limiter.Allow(r.Context(), ratelimit.Key(h.ipRule, ratelimit.IPSubject(layout.ClientIP(r, h.ipHeader, h.hops))), h.ipRule)
 		if err != nil {
 			h.log.ErrorContext(r.Context(), "ingest: rate limit", slog.String("err", err.Error()))
 			WriteError(w, &UnavailableError{})

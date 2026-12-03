@@ -138,9 +138,10 @@ func TestAuthLimits(t *testing.T) {
 	assert.Zero(t, l.TrustedProxyHops)
 
 	m := memory.New(1)
-	l = authLimits(config.Config{HTTP: config.HTTPConfig{TrustedProxyHops: 2}}, &Services{AuthLimiter: m})
+	l = authLimits(config.Config{HTTP: config.HTTPConfig{TrustedProxyHops: 2, ClientIPHeader: "X-Real-Ip"}}, &Services{AuthLimiter: m})
 	assert.Same(t, m, l.Limiter)
 	assert.Equal(t, 2, l.TrustedProxyHops)
+	assert.Equal(t, "X-Real-Ip", l.ClientIPHeader)
 }
 
 func TestBuildLimiters_RunCapIsAlwaysCounted(t *testing.T) {
@@ -180,6 +181,30 @@ func TestGuardCredentials_ForgedFloodOnMCPIsRefusedBeforeAuthentication(t *testi
 		}
 		require.Equal(t, http.StatusTooManyRequests, rec.Code, "call %d", i+1)
 	}
+}
+
+func TestGuardCredentials_ClientIPHeaderKeysEachClient(t *testing.T) {
+	cfg := config.Config{
+		HTTP:      config.HTTPConfig{ClientIPHeader: "X-Real-Ip"},
+		RateLimit: config.RateLimitConfig{MaxKeys: 100, API: config.RateLimitGroupConfig{Enabled: true}},
+	}
+	lims, err := buildLimiters(cfg, nil, testLogger())
+	require.NoError(t, err)
+	failing := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { ratelimit.NoteFailedCredential(r.Context()) })
+	h := guardCredentials(failing, cfg, lims, apiLimitedCode, nil)
+	send := func(ip string) int {
+		r := httptest.NewRequest(http.MethodPost, "/api/x", nil)
+		r.Header.Set("Authorization", "Bearer forged")
+		r.Header.Set("X-Real-Ip", ip)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w.Code
+	}
+	for range apiFailedCredentialRule().Burst {
+		require.Equal(t, http.StatusOK, send("203.0.113.9"))
+	}
+	assert.Equal(t, http.StatusTooManyRequests, send("203.0.113.9"), "one client spends its own bucket")
+	assert.Equal(t, http.StatusOK, send("198.51.100.7"), "another client behind the same edge keeps its bucket")
 }
 
 func TestGuardCredentials_OffPassesThrough(t *testing.T) {
