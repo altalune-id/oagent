@@ -150,7 +150,7 @@ Every error is JSON: `{"code": "...", "message": "...", "request_id": "...", "me
 ## Limits
 
 - **Project cap:** each POST that starts a turn counts once against the project's `run.maxPerMinutePerProject`.
-- **`rateLimit.dataPlane`** (on by default): every call counts per client IP (`perIPPerMinute`), then per API key (`perKeyPerMinute`). Behind a proxy, set `http.trustedProxyHops`.
+- **`rateLimit.dataPlane`** (on by default): every call counts per client IP (`perIPPerMinute`), then per API key (`perKeyPerMinute`). Behind a proxy, set `http.trustedProxyHops`, or `http.clientIPHeader` when the edge overwrites a client IP header.
 
 ## Example
 

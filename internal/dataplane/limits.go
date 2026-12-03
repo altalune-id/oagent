@@ -16,6 +16,7 @@ type Limits struct {
 	Limiter          ratelimit.Limiter
 	PerKey, PerIP    ratelimit.Rule
 	TrustedProxyHops int
+	ClientIPHeader   string
 }
 
 // KeyRule limits one API key to perMinute data-plane calls a minute, all at once at most.
@@ -29,7 +30,7 @@ func IPRule(perMinute int) ratelimit.Rule {
 }
 
 func (l Limits) ip(r *http.Request) error {
-	return l.allow(r.Context(), l.PerIP, ratelimit.IPSubject(layout.ClientIP(r, l.TrustedProxyHops)))
+	return l.allow(r.Context(), l.PerIP, ratelimit.IPSubject(layout.ClientIP(r, l.ClientIPHeader, l.TrustedProxyHops)))
 }
 
 func (l Limits) key(ctx context.Context, keyID string) error {

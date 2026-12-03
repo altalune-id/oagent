@@ -29,11 +29,12 @@ func LoginIPRule() ratelimit.Rule {
 type Limits struct {
 	Limiter          ratelimit.Limiter
 	TrustedProxyHops int
+	ClientIPHeader   string
 }
 
 // LimitIP counts r against rule by its client IP: a *RateLimitedError when over, or the limiter's own error.
 func (l Limits) LimitIP(r *http.Request, rule ratelimit.Rule) error {
-	return l.allow(r.Context(), ratelimit.Key(rule, ratelimit.IPSubject(layout.ClientIP(r, l.TrustedProxyHops))), rule)
+	return l.allow(r.Context(), ratelimit.Key(rule, ratelimit.IPSubject(layout.ClientIP(r, l.ClientIPHeader, l.TrustedProxyHops))), rule)
 }
 
 // LimitEmail counts one attempt for email against rule; the key holds a hash, not the email.

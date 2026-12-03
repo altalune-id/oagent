@@ -45,6 +45,8 @@ func TestValidate_EveryRule(t *testing.T) {
 		{"http.baseURL empty with console", func(c *Config) { devConsole(c); c.HTTP.BaseURL = "" }, valid},
 		{"http.trustedProxyHops 2", func(c *Config) { c.HTTP.TrustedProxyHops = 2 }, valid},
 		{"http.trustedProxyHops negative", func(c *Config) { c.HTTP.TrustedProxyHops = -1 }, invalidSetting("http.trustedProxyHops")},
+		{"http.clientIPHeader X-Real-Ip", func(c *Config) { c.HTTP.ClientIPHeader = "X-Real-Ip" }, valid},
+		{"http.clientIPHeader not a header name", func(c *Config) { c.HTTP.ClientIPHeader = "X Real:Ip" }, invalidSetting("http.clientIPHeader")},
 		{"http.stateSecret short", func(c *Config) { c.HTTP.StateSecret = "short" }, invalidSetting("http.stateSecret")},
 		{"http.stateSecret empty in production", func(c *Config) { c.HTTP.StateSecret = "" }, missingSetting("http.stateSecret")},
 		{"http.stateSecret empty in development", func(c *Config) { c.Env = EnvDevelopment; c.HTTP.StateSecret = "" }, valid},

@@ -88,7 +88,8 @@ func guardCredentials(h http.Handler, cfg config.Config, lims limiters, code str
 		return h
 	}
 	return middleware.CredentialGate{
-		Limiter: lims.api, Rule: apiFailedCredentialRule(), Hops: cfg.HTTP.TrustedProxyHops, Code: code, Log: log,
+		Limiter: lims.api, Rule: apiFailedCredentialRule(), Hops: cfg.HTTP.TrustedProxyHops, Header: cfg.HTTP.ClientIPHeader,
+		Code: code, Log: log,
 	}.Wrap(h)
 }
 

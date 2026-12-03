@@ -30,7 +30,8 @@ func buildIngest(cfg config.Config, svcs *Services, uow db.Transactor, lims limi
 		BasePath:  layout.Path(cfg.HTTP.BasePath, ingest.DefaultBasePath),
 		Providers: map[string]ingest.Provider{channel.ProviderOpenWA: openwa.Binding()},
 		Limiter:   lims.ingest, IPRule: ingest.IPRule(in.PerIPPerMinute), TrustedProxyHops: cfg.HTTP.TrustedProxyHops,
-		Log: orDiscard(log),
+		ClientIPHeader: cfg.HTTP.ClientIPHeader,
+		Log:            orDiscard(log),
 	})
 }
 
