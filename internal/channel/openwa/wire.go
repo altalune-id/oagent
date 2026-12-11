@@ -1,4 +1,4 @@
-// Package openwa is the WhatsApp channel provider that talks to an OpenWA device.
+// Package openwa is the WhatsApp channel provider that talks to a GOpenWA device.
 package openwa
 
 import (

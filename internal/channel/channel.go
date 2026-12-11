@@ -11,7 +11,7 @@ import (
 	"altalune.id/oagent/nanoid"
 )
 
-// ProviderOpenWA is the OpenWA provider, the only one today.
+// ProviderOpenWA is the GOpenWA provider, the only one today.
 const ProviderOpenWA = "openwa"
 
 // The connection's on/off switch; a disabled connection answers deliveries like an unknown one.
@@ -78,7 +78,7 @@ type options struct{ allowPrivate bool }
 // Option configures validation.
 type Option func(*options)
 
-// AllowPrivateHosts lets the base URL use http, for an operator who runs OpenWA on a private network.
+// AllowPrivateHosts lets the base URL use http, for an operator who runs GOpenWA on a private network.
 func AllowPrivateHosts(allow bool) Option { return func(o *options) { o.allowPrivate = allow } }
 
 // New builds a connection from in with the defaults applied, after validating every setting.
@@ -172,7 +172,7 @@ func (c *Connection) validate(o options) error {
 	return nil
 }
 
-// SECURITY: a CR or LF would inject headers into requests to OpenWA; a query or fragment would swallow the path built after it.
+// SECURITY: a CR or LF would inject headers into requests to GOpenWA; a query or fragment would swallow the path built after it.
 func validBaseURL(raw string, allowPrivate bool) error {
 	if raw == "" || len(raw) > maxBaseURL || strings.ContainsAny(raw, "\r\n?#") {
 		return &InvalidError{Field: "base_url"}

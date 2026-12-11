@@ -90,7 +90,7 @@ func (w *cpWorld) setSecret(t *testing.T, id, secret string, drop bool) *channel
 func TestCreateConnection_SecretNeverReturned(t *testing.T) {
 	w := newCPWorld(t)
 	c := w.create(t)
-	assert.False(t, c.GetSecretSet(), "OpenWA mints the secret after it has the webhook URL")
+	assert.False(t, c.GetSecretSet(), "GOpenWA mints the secret after it has the webhook URL")
 	c = w.setSecret(t, c.GetId(), cpSecret, false)
 	assert.True(t, c.GetSecretSet())
 	raw, err := protojson.Marshal(c)

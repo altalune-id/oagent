@@ -34,14 +34,14 @@ const (
 
 var messageIDPattern = regexp.MustCompile(`^msg_[A-Za-z0-9_-]{16}$`)
 
-// Provider talks to one OpenWA deployment per connection through SSRF-guarded clients.
+// Provider talks to one GOpenWA deployment per connection through SSRF-guarded clients.
 type Provider struct {
 	send, media, read *http.Client
 }
 
 var _ channel.Provider = (*Provider)(nil)
 
-// New returns the OpenWA provider; allowPrivateHosts lets it reach OpenWA on a private network.
+// New returns the GOpenWA provider; allowPrivateHosts lets it reach GOpenWA on a private network.
 func New(allowPrivateHosts bool) *Provider {
 	client := func(timeout time.Duration, limit int64) *http.Client {
 		return httpclient.New(httpclient.WithAllowPrivateHosts(allowPrivateHosts), httpclient.WithoutProxy(),
@@ -55,7 +55,7 @@ func (p *Provider) Verify(r *http.Request, body []byte, _ channel.Connection, se
 	return webhook.VerifyV1(secrets.Signing, r.Header.Get(headerTimestamp), r.Header.Get(headerSignature), body, time.Now(), signatureWindow)
 }
 
-// DeliveryID is OpenWA's id for one event to one endpoint, the same on every retry.
+// DeliveryID is GOpenWA's id for one event to one endpoint, the same on every retry.
 func (p *Provider) DeliveryID(r *http.Request) string { return r.Header.Get(headerDeliveryID) }
 
 // Parse turns a message.matched envelope into a provider-neutral message; other events and message types are ignored.
@@ -197,7 +197,7 @@ func newRequest(ctx context.Context, method, target string, body []byte, secrets
 	}
 	req, err := http.NewRequestWithContext(ctx, method, target, reader)
 	if err != nil {
-		return nil, unavailable("request", errors.New("invalid OpenWA URL"))
+		return nil, unavailable("request", errors.New("invalid GOpenWA URL"))
 	}
 	req.Header.Set("Authorization", "Bearer "+secrets.DeviceKey)
 	if body != nil {

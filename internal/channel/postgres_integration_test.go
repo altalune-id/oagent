@@ -132,7 +132,7 @@ func TestService_RotationKeepsTheOldSecretValidInTheSecondarySlot(t *testing.T) 
 	require.NoError(t, err)
 	secrets, err := w.svc.OpenSecrets(in(s), c)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"whsec_new", "whsec_old"}, secrets.Signing, "OpenWA may still sign with the old one during its rotation")
+	assert.Equal(t, []string{"whsec_new", "whsec_old"}, secrets.Signing, "GOpenWA may still sign with the old one during its rotation")
 	c, err = w.svc.SetSecret(in(s), c.ID, "whsec_newest", false)
 	require.NoError(t, err)
 	secrets, err = w.svc.OpenSecrets(in(s), c)
@@ -304,7 +304,7 @@ func TestSchema_NoSecondarySecretWithoutAPrimary(t *testing.T) {
 	require.NoError(t, err)
 	var primary []byte
 	require.NoError(t, w.admin.QueryRowContext(t.Context(), `SELECT signing_secret_primary_sealed FROM `+w.schema+`.channel_connections WHERE id = $1`, c.ID).Scan(&primary))
-	assert.Nil(t, primary, "a new connection has no secret until OpenWA mints one")
+	assert.Nil(t, primary, "a new connection has no secret until GOpenWA mints one")
 	_, err = w.admin.ExecContext(t.Context(), `UPDATE `+w.schema+`.channel_connections SET signing_secret_secondary_sealed = '\x01' WHERE id = $1`, c.ID)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "channel_connections_secondary_needs_primary")
@@ -336,7 +336,7 @@ func TestPruneJob_DropsDeliveryIDsOlderThan48h(t *testing.T) {
 		require.NoError(t, rows.Scan(&id))
 		ids = append(ids, id)
 	}
-	assert.Equal(t, []string{"dlv_edge", "dlv_new"}, ids, "a redelivery of a pruned id is past OpenWA's retry window anyway")
+	assert.Equal(t, []string{"dlv_edge", "dlv_new"}, ids, "a redelivery of a pruned id is past GOpenWA's retry window anyway")
 }
 
 func TestStore_RecordResultIsThrottledUnlessTheResultChanges(t *testing.T) {

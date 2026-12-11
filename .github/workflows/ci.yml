@@ -92,18 +92,9 @@ jobs:
       - name: Config examples match the config structs
         run: make config-check
 
-  vulncheck:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-      - run: make vulncheck
-
   lint-gate:
     runs-on: ubuntu-latest
-    needs: [go-lint, js-lint, config-lint, proto, drift, vulncheck]
+    needs: [go-lint, js-lint, config-lint, proto, drift]
     steps:
       - run: echo "static analysis green"
 

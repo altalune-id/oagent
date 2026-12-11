@@ -81,7 +81,7 @@ func (ConnectionStatus) EnumDescriptor() ([]byte, []int) {
 	return file_channel_v1_channel_proto_rawDescGZIP(), []int{0}
 }
 
-// Connection binds an agent to an OpenWA device; enabled is the admin switch, separate from the reported status.
+// Connection binds an agent to a GOpenWA device; enabled is the admin switch, separate from the reported status.
 type Connection struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -95,7 +95,7 @@ type Connection struct {
 	OpenwaOrg     string                 `protobuf:"bytes,9,opt,name=openwa_org,json=openwaOrg,proto3" json:"openwa_org,omitempty"`
 	OpenwaProject string                 `protobuf:"bytes,10,opt,name=openwa_project,json=openwaProject,proto3" json:"openwa_project,omitempty"`
 	DeviceId      string                 `protobuf:"bytes,11,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
-	// webhook_url is where OpenWA posts this connection's deliveries.
+	// webhook_url is where GOpenWA posts this connection's deliveries.
 	WebhookUrl string `protobuf:"bytes,12,opt,name=webhook_url,json=webhookUrl,proto3" json:"webhook_url,omitempty"`
 	// secondary_set is true while the previous signing secret is still accepted after a rotation.
 	SecondarySet         bool                   `protobuf:"varint,13,opt,name=secondary_set,json=secondarySet,proto3" json:"secondary_set,omitempty"`
@@ -109,7 +109,7 @@ type Connection struct {
 	LastBadSignatureAt *timestamppb.Timestamp `protobuf:"bytes,20,opt,name=last_bad_signature_at,json=lastBadSignatureAt,proto3" json:"last_bad_signature_at,omitempty"`
 	CreatedAt          *timestamppb.Timestamp `protobuf:"bytes,21,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	UpdatedAt          *timestamppb.Timestamp `protobuf:"bytes,22,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
-	// secret_set is false until the signing secret OpenWA mints is set; deliveries are refused until then.
+	// secret_set is false until the signing secret GOpenWA mints is set; deliveries are refused until then.
 	SecretSet bool `protobuf:"varint,23,opt,name=secret_set,json=secretSet,proto3" json:"secret_set,omitempty"`
 	// approval_prompt is the WhatsApp approval prompt; {preview} is replaced by what the agent asks to do.
 	ApprovalPrompt string `protobuf:"bytes,24,opt,name=approval_prompt,json=approvalPrompt,proto3" json:"approval_prompt,omitempty"`
@@ -332,7 +332,7 @@ type CreateConnectionRequest struct {
 	OpenwaOrg     string                 `protobuf:"bytes,4,opt,name=openwa_org,json=openwaOrg,proto3" json:"openwa_org,omitempty"`
 	OpenwaProject string                 `protobuf:"bytes,5,opt,name=openwa_project,json=openwaProject,proto3" json:"openwa_project,omitempty"`
 	DeviceId      string                 `protobuf:"bytes,6,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
-	// device_key is write-only: the OpenWA key bound to the device, sealed at rest and never returned.
+	// device_key is write-only: the GOpenWA key bound to the device, sealed at rest and never returned.
 	DeviceKey            string `protobuf:"bytes,7,opt,name=device_key,json=deviceKey,proto3" json:"device_key,omitempty"`
 	QuietWindowMs        *int32 `protobuf:"varint,8,opt,name=quiet_window_ms,json=quietWindowMs,proto3,oneof" json:"quiet_window_ms,omitempty"`
 	QuietMaxMs           *int32 `protobuf:"varint,9,opt,name=quiet_max_ms,json=quietMaxMs,proto3,oneof" json:"quiet_max_ms,omitempty"`
@@ -1102,7 +1102,7 @@ func (*GetChannelSettingsRequest) Descriptor() ([]byte, []int) {
 	return file_channel_v1_channel_proto_rawDescGZIP(), []int{13}
 }
 
-// GetChannelSettingsResponse is what a new connection starts with: the operator's default OpenWA URL (empty when unset), the set replies and quiet times, and the message age limit.
+// GetChannelSettingsResponse is what a new connection starts with: the operator's default GOpenWA URL (empty when unset), the set replies and quiet times, and the message age limit.
 type GetChannelSettingsResponse struct {
 	state                protoimpl.MessageState `protogen:"open.v1"`
 	DefaultOpenwaBaseUrl string                 `protobuf:"bytes,1,opt,name=default_openwa_base_url,json=defaultOpenwaBaseUrl,proto3" json:"default_openwa_base_url,omitempty"`
@@ -1379,11 +1379,11 @@ const file_channel_v1_channel_proto_rawDesc = "" +
 	"\x19CONNECTION_STATUS_WAITING\x10\x01\x12\x1f\n" +
 	"\x1bCONNECTION_STATUS_CONNECTED\x10\x02\x12%\n" +
 	"!CONNECTION_STATUS_DEVICE_MISMATCH\x10\x03\x12!\n" +
-	"\x1dCONNECTION_STATUS_KEY_REFUSED\x10\x042\xd1\v\n" +
+	"\x1dCONNECTION_STATUS_KEY_REFUSED\x10\x042\xd3\v\n" +
 	"\x0eChannelService\x12]\n" +
-	"\x10CreateConnection\x12#.channel.v1.CreateConnectionRequest\x1a$.channel.v1.CreateConnectionResponse\x12\x80\x04\n" +
-	"\rGetConnection\x12 .channel.v1.GetConnectionRequest\x1a!.channel.v1.GetConnectionResponse\"\xa9\x03\xca\xf3\x18\xa4\x03\n" +
-	"\x16channel_connection_get\x12\x85\x03Get a WhatsApp channel connection by id: its agent, OpenWA device, whether it is enabled, whether its signing secret is set, and its status from the last verified delivery or call. Secrets are never returned. While secret_set is false, paste the signing secret from OpenWA in the console, on the agent's Channels page; creating a connection or changing its secret or key is done there too.\x1a\x02id\x12\x9c\x02\n" +
+	"\x10CreateConnection\x12#.channel.v1.CreateConnectionRequest\x1a$.channel.v1.CreateConnectionResponse\x12\x82\x04\n" +
+	"\rGetConnection\x12 .channel.v1.GetConnectionRequest\x1a!.channel.v1.GetConnectionResponse\"\xab\x03\xca\xf3\x18\xa6\x03\n" +
+	"\x16channel_connection_get\x12\x87\x03Get a WhatsApp channel connection by id: its agent, GOpenWA device, whether it is enabled, whether its signing secret is set, and its status from the last verified delivery or call. Secrets are never returned. While secret_set is false, paste the signing secret from GOpenWA in the console, on the agent's Channels page; creating a connection or changing its secret or key is done there too.\x1a\x02id\x12\x9c\x02\n" +
 	"\x0fListConnections\x12\".channel.v1.ListConnectionsRequest\x1a#.channel.v1.ListConnectionsResponse\"\xbf\x01\xca\xf3\x18\xba\x01\n" +
 	"\x17channel_connection_list\x12\x92\x01List the WhatsApp channel connections in a project, optionally for one agent, with whether each signing secret is set. Secrets are never returned.\x1a\n" +
 	"project_id\x12]\n" +
