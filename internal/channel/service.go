@@ -49,7 +49,7 @@ func (s *Service) WithPublisher(p Publisher) *Service {
 	return s
 }
 
-// WithAllowPrivateHosts lets base URLs use http, for an operator who runs OpenWA on a private network.
+// WithAllowPrivateHosts lets base URLs use http, for an operator who runs GOpenWA on a private network.
 func (s *Service) WithAllowPrivateHosts(allow bool) *Service {
 	s.allowPrivate = allow
 	return s

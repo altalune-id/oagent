@@ -15,7 +15,7 @@ export type Channel = 'whatsapp';
 // providerChannels groups each connection provider under the channel the console shows it in; an unknown provider is in none.
 export const providerChannels: Record<ChannelProvider, Channel> = { openwa: 'whatsapp' };
 
-export const providerNames: Record<ChannelProvider, string> = { openwa: 'OpenWA' };
+export const providerNames: Record<ChannelProvider, string> = { openwa: 'GOpenWA' };
 
 export interface WhatsAppConnection {
   id: string;

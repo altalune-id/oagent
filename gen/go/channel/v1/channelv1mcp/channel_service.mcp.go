@@ -35,7 +35,7 @@ func ChannelServiceToolNames() []string {
 func RegisterChannelServiceTools(reg *mcp.Registry, h channelv1connect.ChannelServiceHandler, permissionsFor func(string) []string, validate func(proto.Message) error) {
 	reg.Register(mcp.ToolSpec{
 		Name:        ChannelConnectionGetToolName,
-		Description: "Get a WhatsApp channel connection by id: its agent, OpenWA device, whether it is enabled, whether its signing secret is set, and its status from the last verified delivery or call. Secrets are never returned. While secret_set is false, paste the signing secret from OpenWA in the console, on the agent's Channels page; creating a connection or changing its secret or key is done there too.",
+		Description: "Get a WhatsApp channel connection by id: its agent, GOpenWA device, whether it is enabled, whether its signing secret is set, and its status from the last verified delivery or call. Secrets are never returned. While secret_set is false, paste the signing secret from GOpenWA in the console, on the agent's Channels page; creating a connection or changing its secret or key is done there too.",
 		Scopes:      permissionsFor(channelv1connect.ChannelServiceGetConnectionProcedure),
 		Mutation:    false,
 		Destructive: false,

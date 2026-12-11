@@ -79,7 +79,7 @@ type Services struct {
 	ChannelStore       channel.Store
 	// ChannelOptions are the server settings the channel API reports.
 	ChannelOptions channel.ControlPlaneOptions
-	// ChannelProvider talks to OpenWA; ChannelReplier sends settled channel runs' replies through it.
+	// ChannelProvider talks to GOpenWA; ChannelReplier sends settled channel runs' replies through it.
 	ChannelProvider channel.Provider
 	ChannelReplier  *channel.Replier
 	EndUsers        *enduser.Service
@@ -284,7 +284,7 @@ func channelHooksURL(c config.HTTPConfig) string {
 	return publicBase(c) + ingest.DefaultBasePath + "/" + channel.ProviderOpenWA
 }
 
-// SECURITY: OpenWA on a private network is allowed outside production, or when the operator sets channel.allowPrivateHosts.
+// SECURITY: GOpenWA on a private network is allowed outside production, or when the operator sets channel.allowPrivateHosts.
 func channelPrivateHosts(cfg config.Config) bool {
 	return cfg.Channel.AllowPrivateHosts || !cfg.Env.IsProduction()
 }

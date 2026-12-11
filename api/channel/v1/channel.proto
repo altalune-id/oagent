@@ -9,13 +9,13 @@ import "oagent/v1/rules.proto";
 
 option go_package = "altalune.id/oagent/gen/go/channel/v1;channelv1";
 
-// ChannelService manages the messaging channel connections that bind an agent to a WhatsApp device through OpenWA. Every id is a public id; the signing secret and the device key are write-only, and the RPCs that take one have no MCP tool. A connection is created first, its webhook_url is pasted into OpenWA, and the secret OpenWA then mints is set with SetConnectionSecret.
+// ChannelService manages the messaging channel connections that bind an agent to a WhatsApp device through GOpenWA. Every id is a public id; the signing secret and the device key are write-only, and the RPCs that take one have no MCP tool. A connection is created first, its webhook_url is pasted into GOpenWA, and the secret GOpenWA then mints is set with SetConnectionSecret.
 service ChannelService {
   rpc CreateConnection(CreateConnectionRequest) returns (CreateConnectionResponse);
   rpc GetConnection(GetConnectionRequest) returns (GetConnectionResponse) {
     option (mcp.v1.tool) = {
       name: "channel_connection_get"
-      description: "Get a WhatsApp channel connection by id: its agent, OpenWA device, whether it is enabled, whether its signing secret is set, and its status from the last verified delivery or call. Secrets are never returned. While secret_set is false, paste the signing secret from OpenWA in the console, on the agent's Channels page; creating a connection or changing its secret or key is done there too."
+      description: "Get a WhatsApp channel connection by id: its agent, GOpenWA device, whether it is enabled, whether its signing secret is set, and its status from the last verified delivery or call. Secrets are never returned. While secret_set is false, paste the signing secret from GOpenWA in the console, on the agent's Channels page; creating a connection or changing its secret or key is done there too."
       required: ["id"]
     };
   }
@@ -49,7 +49,7 @@ enum ConnectionStatus {
   CONNECTION_STATUS_KEY_REFUSED = 4;
 }
 
-// Connection binds an agent to an OpenWA device; enabled is the admin switch, separate from the reported status.
+// Connection binds an agent to a GOpenWA device; enabled is the admin switch, separate from the reported status.
 message Connection {
   string id = 1;
   string org_id = 2;
@@ -62,7 +62,7 @@ message Connection {
   string openwa_org = 9;
   string openwa_project = 10;
   string device_id = 11;
-  // webhook_url is where OpenWA posts this connection's deliveries.
+  // webhook_url is where GOpenWA posts this connection's deliveries.
   string webhook_url = 12;
   // secondary_set is true while the previous signing secret is still accepted after a rotation.
   bool secondary_set = 13;
@@ -76,7 +76,7 @@ message Connection {
   google.protobuf.Timestamp last_bad_signature_at = 20;
   google.protobuf.Timestamp created_at = 21;
   google.protobuf.Timestamp updated_at = 22;
-  // secret_set is false until the signing secret OpenWA mints is set; deliveries are refused until then.
+  // secret_set is false until the signing secret GOpenWA mints is set; deliveries are refused until then.
   bool secret_set = 23;
   // approval_prompt is the WhatsApp approval prompt; {preview} is replaced by what the agent asks to do.
   string approval_prompt = 24;
@@ -110,7 +110,7 @@ message CreateConnectionRequest {
     (buf.validate.field).required = true,
     (buf.validate.field).string.pattern = "^dev_[A-Za-z0-9_-]{16}$"
   ];
-  // device_key is write-only: the OpenWA key bound to the device, sealed at rest and never returned.
+  // device_key is write-only: the GOpenWA key bound to the device, sealed at rest and never returned.
   string device_key = 7 [
     (buf.validate.field).required = true,
     (buf.validate.field).string.max_len = 512
@@ -238,7 +238,7 @@ message DeleteConnectionResponse {}
 
 message GetChannelSettingsRequest {}
 
-// GetChannelSettingsResponse is what a new connection starts with: the operator's default OpenWA URL (empty when unset), the set replies and quiet times, and the message age limit.
+// GetChannelSettingsResponse is what a new connection starts with: the operator's default GOpenWA URL (empty when unset), the set replies and quiet times, and the message age limit.
 message GetChannelSettingsResponse {
   string default_openwa_base_url = 1;
   string reply_failure = 2;

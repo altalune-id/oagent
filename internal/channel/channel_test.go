@@ -36,20 +36,20 @@ func TestNew_Validates(t *testing.T) {
 		allowPrivate bool
 		field        string
 	}{
-		"http without the operator flag":  {edit: func(in *channel.Input) { in.BaseURL = "http://wa.internal" }, field: "base_url"},
-		"a CR or LF":                      {edit: func(in *channel.Input) { in.BaseURL = "https://wa.example.com/\r\nX: y" }, field: "base_url"},
-		"not absolute":                    {edit: func(in *channel.Input) { in.BaseURL = "/api" }, field: "base_url"},
-		"over 2048":                       {edit: func(in *channel.Input) { in.BaseURL = "https://wa.example.com/" + strings.Repeat("p", 2030) }, field: "base_url"},
-		"a device id that isn't OpenWA's": {edit: func(in *channel.Input) { in.DeviceID = "device-1" }, field: "device_id"},
-		"no org":                          {edit: func(in *channel.Input) { in.OpenWAOrg = "" }, field: "openwa_org"},
-		"no project":                      {edit: func(in *channel.Input) { in.OpenWAProject = " " }, field: "openwa_project"},
-		"quiet window over 10 s":          {edit: func(in *channel.Input) { in.QuietWindow = new(11 * time.Second) }, field: "quiet_window_ms"},
-		"quiet max below the window":      {edit: func(in *channel.Input) { in.QuietWindow, in.QuietMax = new(5*time.Second), new(4*time.Second) }, field: "quiet_max_ms"},
-		"a set reply over 1000":           {edit: func(in *channel.Input) { in.ReplyFailure = strings.Repeat("x", 1001) }, field: "reply_failure"},
-		"an unknown status":               {edit: func(in *channel.Input) { in.Status = "paused" }, field: "status"},
-		"a query":                         {edit: func(in *channel.Input) { in.BaseURL = "https://wa.example.com/?x=1" }, field: "base_url"},
-		"an empty query":                  {edit: func(in *channel.Input) { in.BaseURL = "https://wa.example.com/?" }, field: "base_url"},
-		"a fragment":                      {edit: func(in *channel.Input) { in.BaseURL = "https://wa.example.com/#x" }, field: "base_url"},
+		"http without the operator flag":   {edit: func(in *channel.Input) { in.BaseURL = "http://wa.internal" }, field: "base_url"},
+		"a CR or LF":                       {edit: func(in *channel.Input) { in.BaseURL = "https://wa.example.com/\r\nX: y" }, field: "base_url"},
+		"not absolute":                     {edit: func(in *channel.Input) { in.BaseURL = "/api" }, field: "base_url"},
+		"over 2048":                        {edit: func(in *channel.Input) { in.BaseURL = "https://wa.example.com/" + strings.Repeat("p", 2030) }, field: "base_url"},
+		"a device id that isn't GOpenWA's": {edit: func(in *channel.Input) { in.DeviceID = "device-1" }, field: "device_id"},
+		"no org":                           {edit: func(in *channel.Input) { in.OpenWAOrg = "" }, field: "openwa_org"},
+		"no project":                       {edit: func(in *channel.Input) { in.OpenWAProject = " " }, field: "openwa_project"},
+		"quiet window over 10 s":           {edit: func(in *channel.Input) { in.QuietWindow = new(11 * time.Second) }, field: "quiet_window_ms"},
+		"quiet max below the window":       {edit: func(in *channel.Input) { in.QuietWindow, in.QuietMax = new(5*time.Second), new(4*time.Second) }, field: "quiet_max_ms"},
+		"a set reply over 1000":            {edit: func(in *channel.Input) { in.ReplyFailure = strings.Repeat("x", 1001) }, field: "reply_failure"},
+		"an unknown status":                {edit: func(in *channel.Input) { in.Status = "paused" }, field: "status"},
+		"a query":                          {edit: func(in *channel.Input) { in.BaseURL = "https://wa.example.com/?x=1" }, field: "base_url"},
+		"an empty query":                   {edit: func(in *channel.Input) { in.BaseURL = "https://wa.example.com/?" }, field: "base_url"},
+		"a fragment":                       {edit: func(in *channel.Input) { in.BaseURL = "https://wa.example.com/#x" }, field: "base_url"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			in := input()

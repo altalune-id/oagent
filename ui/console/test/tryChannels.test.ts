@@ -265,7 +265,7 @@ describe('channels page', () => {
     expect(w.find('h1 + .badge').exists()).toBe(false);
     expect(w.get('h1').text()).toBe('channels.whatsapp');
     expect(w.findAll('section h2').map(h => h.text())).toEqual(['channels.media_title', 'channels.connection', 'channels.provider_whatsapp_business']);
-    expect(w.findAll('section').find(s => s.get('h2').text() === 'channels.connection')!.get('.badge').text()).toBe('OpenWA');
+    expect(w.findAll('section').find(s => s.get('h2').text() === 'channels.connection')!.get('.badge').text()).toBe('GOpenWA');
     expect(w.text()).toContain('openwa.status_none');
     await button(w, 'openwa.connect').trigger('click');
     expect(dialog(w).get('li.step[aria-current="step"]').text()).toBe('openwa.step_before');

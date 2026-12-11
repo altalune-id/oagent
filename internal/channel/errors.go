@@ -1,4 +1,4 @@
-// Package channel connects agents to messaging channels such as WhatsApp through OpenWA.
+// Package channel connects agents to messaging channels such as WhatsApp through GOpenWA.
 package channel
 
 import (
@@ -93,7 +93,7 @@ func IsProviderUnavailableError(err error) bool {
 
 // ToAppError maps ProviderUnavailableError to its own code; the cause stays server-side.
 func (e *ProviderUnavailableError) ToAppError() *apperror.AppError {
-	return apperror.New(apperror.CodeConnectionProviderUnavailable, "OpenWA could not be reached").WithCause(e)
+	return apperror.New(apperror.CodeConnectionProviderUnavailable, "GOpenWA could not be reached").WithCause(e)
 }
 
 func errText(err error) string {
@@ -114,7 +114,7 @@ func IsKeyRefusedError(err error) bool {
 	return ok
 }
 
-// WebhookURLUnavailableError reports a server with no public URL, so OpenWA has nowhere to send deliveries.
+// WebhookURLUnavailableError reports a server with no public URL, so GOpenWA has nowhere to send deliveries.
 type WebhookURLUnavailableError struct{}
 
 func (e *WebhookURLUnavailableError) Error() string { return "channel: no public URL for the webhook" }
@@ -127,5 +127,5 @@ func IsWebhookURLUnavailableError(err error) bool {
 
 // ToAppError maps WebhookURLUnavailableError to its own code.
 func (e *WebhookURLUnavailableError) ToAppError() *apperror.AppError {
-	return apperror.New(apperror.CodeConnectionWebhookURLUnavailable, "This server has no public URL for OpenWA to send to")
+	return apperror.New(apperror.CodeConnectionWebhookURLUnavailable, "This server has no public URL for GOpenWA to send to")
 }

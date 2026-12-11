@@ -15,9 +15,9 @@ import (
 	"altalune.id/oagent/internal/kernel/tenant"
 )
 
-// ControlPlaneOptions are the server settings the channel API reports: delivery URL, default OpenWA URL, message age limit.
+// ControlPlaneOptions are the server settings the channel API reports: delivery URL, default GOpenWA URL, message age limit.
 type ControlPlaneOptions struct {
-	// HooksURL is the absolute URL OpenWA posts to, without the connection id; empty leaves webhook_url empty.
+	// HooksURL is the absolute URL GOpenWA posts to, without the connection id; empty leaves webhook_url empty.
 	HooksURL       string
 	DefaultBaseURL string
 	MaxMessageAge  time.Duration
@@ -37,7 +37,7 @@ func NewControlPlane(conns *Service, refs Refs, opts ControlPlaneOptions) *Chann
 
 var _ channelv1connect.ChannelServiceHandler = (*ChannelService)(nil)
 
-// CreateConnection binds a project agent to an OpenWA device and seals the device key; SetConnectionSecret adds the secret.
+// CreateConnection binds a project agent to a GOpenWA device and seals the device key; SetConnectionSecret adds the secret.
 func (s *ChannelService) CreateConnection(
 	ctx context.Context,
 	req *connect.Request[channelv1.CreateConnectionRequest],
@@ -153,7 +153,7 @@ func (s *ChannelService) UpdateConnection(
 	return connect.NewResponse(&channelv1.UpdateConnectionResponse{Connection: out}), nil
 }
 
-// SetConnectionSecret makes the signing secret OpenWA minted primary; the old one stays valid unless drop_previous.
+// SetConnectionSecret makes the signing secret GOpenWA minted primary; the old one stays valid unless drop_previous.
 func (s *ChannelService) SetConnectionSecret(
 	ctx context.Context,
 	req *connect.Request[channelv1.SetConnectionSecretRequest],

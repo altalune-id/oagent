@@ -21,7 +21,7 @@ export const devicePattern = /^dev_[\w-]{16}$/;
 
 export const checkPolls = { every: 2_000, times: 15 };
 
-// useOpenwaConnect saves an OpenWA connection with its device key, shows the webhook URL to paste into OpenWA, sets the signing secret OpenWA then mints, and checks the status until the first verified delivery; secrets are write-only.
+// useOpenwaConnect saves a GOpenWA connection with its device key, shows the webhook URL to paste into GOpenWA, sets the signing secret GOpenWA then mints, and checks the status until the first verified delivery; secrets are write-only.
 export function useOpenwaConnect(projectId: string, agentId: string) {
   const { t } = useI18n();
   const channels = useChannelsStore();

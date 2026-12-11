@@ -268,7 +268,7 @@ func TestIngest_SecondarySlotPasses(t *testing.T) {
 	_, err := w.svc.SetSecret(in(w.s), w.conn.ID, "whsec_rotated", false)
 	require.NoError(t, err)
 	rec := w.post(t, w.handler, delivery{body: envelopeOf(t, "message.matched", fixtureData(t, "text")), secret: "whsec_primary"})
-	assert.Equal(t, http.StatusAccepted, rec.Code, "OpenWA may still sign with the previous secret")
+	assert.Equal(t, http.StatusAccepted, rec.Code, "GOpenWA may still sign with the previous secret")
 	assert.Equal(t, 1, w.count(t, "messages"))
 }
 
@@ -314,7 +314,7 @@ func TestIngest_ReplayedDelivery202NoWrite(t *testing.T) {
 	w := newIngestWorld(t)
 	d := delivery{body: envelopeOf(t, "message.matched", fixtureData(t, "text")), id: "dlv_replayed"}
 	assert.Equal(t, http.StatusAccepted, w.post(t, w.handler, d).Code)
-	assert.Equal(t, http.StatusAccepted, w.post(t, w.handler, d).Code, "a replay is accepted, not a conflict, so OpenWA stops retrying")
+	assert.Equal(t, http.StatusAccepted, w.post(t, w.handler, d).Code, "a replay is accepted, not a conflict, so GOpenWA stops retrying")
 	assert.Equal(t, 1, w.count(t, "messages"))
 	assert.Equal(t, 1, w.count(t, "ingest_deliveries"))
 	assert.Equal(t, 1, w.kicks.count(), "only the first delivery kicks")
@@ -355,7 +355,7 @@ func TestIngest_DedupeAcrossTwoInstances(t *testing.T) {
 func TestIngest_CrashBeforeMessageRetriesCleanly(t *testing.T) {
 	w := newIngestWorld(t, func(p *channel.IngestParams) { p.Inbox = &failOnce{Inbox: p.Inbox} })
 	d := delivery{body: envelopeOf(t, "message.matched", fixtureData(t, "text")), id: "dlv_crash"}
-	assert.Equal(t, http.StatusServiceUnavailable, w.post(t, w.handler, d).Code, "OpenWA retries a 5xx")
+	assert.Equal(t, http.StatusServiceUnavailable, w.post(t, w.handler, d).Code, "GOpenWA retries a 5xx")
 	assert.Zero(t, w.count(t, "ingest_deliveries"), "the delivery row commits only with its message")
 	assert.Equal(t, http.StatusAccepted, w.post(t, w.handler, d).Code)
 	assert.Equal(t, 1, w.count(t, "messages"))

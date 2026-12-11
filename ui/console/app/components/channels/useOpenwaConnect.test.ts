@@ -29,7 +29,7 @@ afterEach(() => {
 });
 
 describe('useOpenwaConnect', () => {
-  it('takes OpenWA device ids of the form dev_ and 16 characters', () => {
+  it('takes GOpenWA device ids of the form dev_ and 16 characters', () => {
     expect(['dev_8fK2pQ7mXr9Lt4Wv', 'dev_abcdefgh-_123456'].every(d => devicePattern.test(d))).toBe(true);
     expect(['dev_short', 'device_8fK2pQ7mXr9Lt4Wv', 'dev_8fK2pQ7mXr9Lt4Wv0'].some(d => devicePattern.test(d))).toBe(false);
   });
@@ -62,7 +62,7 @@ describe('useOpenwaConnect', () => {
     expect(form.step.value).toBe(2);
   });
 
-  it('pastes the secret OpenWA minted, refusing an empty one, then checks', async () => {
+  it('pastes the secret GOpenWA minted, refusing an empty one, then checks', async () => {
     vi.useFakeTimers();
     const { client, set } = fakeChannelClient();
     await useChannelsStore().load(projectId, agentId);

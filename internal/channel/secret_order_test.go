@@ -29,7 +29,7 @@ func secretlessService(t *testing.T) (*channel.Service, *fakes.ChannelStore, con
 func TestService_CreateWithoutASecretWaitsForOne(t *testing.T) {
 	svc, _, ctx, project, agent := secretlessService(t)
 	c, err := svc.Create(ctx, project, agent, input(), "owk_device")
-	require.NoError(t, err, "OpenWA mints the secret only after it has the webhook URL, so a connection starts without one")
+	require.NoError(t, err, "GOpenWA mints the secret only after it has the webhook URL, so a connection starts without one")
 	assert.Empty(t, c.SigningPrimarySealed)
 	assert.NotEmpty(t, c.DeviceKeySealed)
 	assert.Equal(t, "waiting", c.ReportedStatus())
