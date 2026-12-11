@@ -21,9 +21,9 @@ import (
 
 const (
 	eventMatched      = "message.matched"
-	headerTimestamp   = "X-Openwa-Timestamp"
-	headerSignature   = "X-Openwa-Signature"
-	headerDeliveryID  = "X-Openwa-Delivery-Id"
+	headerTimestamp   = "X-Gopenwa-Timestamp"
+	headerSignature   = "X-Gopenwa-Signature"
+	headerDeliveryID  = "X-Gopenwa-Delivery-Id"
 	signatureWindow   = 5 * time.Minute
 	sendTimeout       = 15 * time.Second
 	mediaTimeout      = 15 * time.Second

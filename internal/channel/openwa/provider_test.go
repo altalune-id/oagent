@@ -146,10 +146,10 @@ func secrets() channel.Secrets {
 func signed(body []byte, secret string, at time.Time) *http.Request {
 	ts := strconv.FormatInt(at.Unix(), 10)
 	r := httptest.NewRequest(http.MethodPost, "/hooks/openwa/cnx_test", bytes.NewReader(body))
-	r.Header.Set("X-Openwa-Event-Type", "message.matched")
-	r.Header.Set("X-Openwa-Timestamp", ts)
-	r.Header.Set("X-Openwa-Signature", webhook.Sign(secret, ts, body))
-	r.Header.Set("X-Openwa-Delivery-Id", "dlv_0193a2b4")
+	r.Header.Set("X-Gopenwa-Event-Type", "message.matched")
+	r.Header.Set("X-Gopenwa-Timestamp", ts)
+	r.Header.Set("X-Gopenwa-Signature", webhook.Sign(secret, ts, body))
+	r.Header.Set("X-Gopenwa-Delivery-Id", "dlv_0193a2b4")
 	return r
 }
 
@@ -181,7 +181,7 @@ func TestVerify_WindowAndHeaders(t *testing.T) {
 	require.NoError(t, p.Verify(signed(body, "whsec_primary", time.Now().Add(-4*time.Minute)), body, c, s))
 	assert.Error(t, p.Verify(signed(body, "whsec_primary", time.Now().Add(-6*time.Minute)), body, c, s), "outside the five-minute window")
 	r := signed(body, "whsec_primary", time.Now())
-	r.Header.Del("X-Openwa-Timestamp")
+	r.Header.Del("X-Gopenwa-Timestamp")
 	assert.Error(t, p.Verify(r, body, c, s), "no timestamp")
 }
 
