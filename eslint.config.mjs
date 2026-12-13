@@ -26,6 +26,8 @@ export function oagent() {
         '**/dist/**',
         '**/storybook-static/**',
         '**/coverage/**',
+        '**/.vite-ssg-temp/**',
+        '**/.wrangler/**',
         '**/testdata/**',
         'internal/web/static/**',
         'internal/web/console/public/**',

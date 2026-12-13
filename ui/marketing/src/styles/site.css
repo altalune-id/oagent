@@ -1,0 +1,54 @@
+@theme {
+  --shadow-card: 4px 4px 0 var(--brutal-shadow);
+  --shadow-pop: 6px 6px 0 var(--brutal-shadow);
+}
+
+@utility brutal {
+  border: 2px solid var(--brutal-line);
+  border-radius: var(--radius-box);
+  box-shadow: var(--shadow-card);
+}
+
+@utility btn-shove {
+  border: 2px solid var(--brutal-line);
+  box-shadow: 4px 4px 0 var(--brutal-shadow);
+  transition:
+    transform 120ms ease-out,
+    box-shadow 120ms ease-out;
+  &:hover {
+    transform: translate(2px, 2px);
+    box-shadow: 2px 2px 0 var(--brutal-shadow);
+  }
+  &:active,
+  &.is-pressed {
+    transform: translate(4px, 4px);
+    box-shadow: 0 0 0 var(--brutal-shadow);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--brutal-line);
+    outline-offset: 4px;
+  }
+}
+
+@utility section-y {
+  padding-block: clamp(3.5rem, 8vw, 7rem);
+}
+
+@utility dot-grid {
+  background-image: radial-gradient(color-mix(in oklch, var(--hero-fg) 14%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+:is(.shadow-card, .shadow-pop) {
+  border: 2px solid var(--brutal-line);
+}
+
+.btn-brutal:focus-visible {
+  outline-color: var(--brutal-line);
+}
+
+@media (width < 40rem) {
+  html {
+    scroll-padding-bottom: 5rem;
+  }
+}

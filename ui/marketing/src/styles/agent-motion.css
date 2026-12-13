@@ -1,0 +1,296 @@
+@keyframes prompt-type {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.is-typing .prompt-text {
+  display: inline-block;
+  width: max-content;
+  animation: prompt-type 1800ms steps(var(--n), end) 200ms both;
+}
+
+@media (width < 40rem) {
+  .prompt-text {
+    width: auto;
+    clip-path: none;
+  }
+
+  .is-typing .prompt-text {
+    display: block;
+    width: auto;
+    animation: fade-in 300ms 200ms both;
+  }
+}
+
+@keyframes card-stamp {
+  0% {
+    transform: translate(-8px, -8px) rotate(-2deg);
+    box-shadow: 12px 12px 0 var(--brutal-shadow);
+    opacity: 0;
+  }
+  55% {
+    transform: translate(2px, 2px) rotate(0.5deg);
+    box-shadow: 2px 2px 0 var(--brutal-shadow);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+    box-shadow: 4px 4px 0 var(--brutal-shadow);
+    opacity: 1;
+  }
+}
+
+.agent-card.is-shown {
+  animation: card-stamp 460ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes chip-pop {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.card-row.is-shown {
+  animation: chip-pop 260ms cubic-bezier(0.34, 1.56, 0.64, 1) calc(var(--i) * 160ms) both;
+}
+
+@keyframes shove-press {
+  0%,
+  100% {
+    transform: none;
+    box-shadow: 4px 4px 0 var(--brutal-shadow);
+  }
+  40%,
+  60% {
+    transform: translate(4px, 4px);
+    box-shadow: 0 0 0 var(--brutal-shadow);
+  }
+}
+
+.btn-shove.is-pressing {
+  animation: shove-press 300ms ease-in-out both;
+}
+
+@keyframes bubble-in {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+:is(.chat-bubble, .bubble).is-shown {
+  animation: bubble-in 320ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+:is(.chat-bubble, .bubble).is-clearing {
+  opacity: 0;
+  transition: opacity 300ms;
+}
+
+@keyframes cap-fill {
+  from {
+    width: var(--from, 0%);
+  }
+  to {
+    width: var(--to);
+  }
+}
+
+.spend-fill.is-running {
+  animation: cap-fill 1600ms cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+@keyframes approve-stamp {
+  0% {
+    transform: scale(1.6) rotate(-8deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(0.95) rotate(-4deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(-4deg);
+    opacity: 1;
+  }
+}
+
+.approve-stamp.is-shown {
+  animation: approve-stamp 380ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes knowledge-ready {
+  from {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.knowledge-reading {
+  opacity: 0;
+}
+
+[data-inview='false'] .knowledge-reading {
+  opacity: 1;
+}
+
+[data-inview='false'] .knowledge-ready {
+  opacity: 0;
+}
+
+[data-inview='true'] .knowledge-ready {
+  animation: knowledge-ready 300ms ease-out calc(var(--i) * 400ms + 400ms) both;
+}
+
+[data-inview='true'] .knowledge-reading {
+  animation: knowledge-ready 300ms ease-in calc(var(--i) * 400ms + 400ms) reverse both;
+}
+
+.channel-tab {
+  opacity: 0.8;
+  transition:
+    opacity 200ms,
+    background-color 200ms;
+}
+
+.channel-tab:not(.tab-active) {
+  color: var(--color-base-content);
+  opacity: 0.8;
+}
+
+@keyframes panel-in {
+  from {
+    transform: translateX(12px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes sticky-rise {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+.sticky-cta {
+  animation: sticky-rise 300ms ease-out both;
+}
+
+.panel-swap {
+  animation: panel-in 280ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.channel-tab.tab-active {
+  opacity: 1;
+}
+
+[data-inview='false']
+  :is(
+    .prompt-text,
+    .agent-card,
+    .card-row,
+    .btn-shove,
+    .chat-bubble,
+    .bubble,
+    .spend-fill,
+    .approve-stamp,
+    .knowledge-row,
+    .panel-swap,
+    .sticky-cta,
+    .knowledge-row *
+  ) {
+  animation-play-state: paused;
+}
+
+:root[data-motion='reduce'] .prompt-text {
+  animation: none;
+  clip-path: none;
+}
+
+:root[data-motion='reduce']
+  :is(.agent-card, .card-row, .chat-bubble, .bubble, .approve-stamp, .panel-swap, .sticky-cta) {
+  animation: none;
+  opacity: 1;
+  transform: none;
+}
+
+:root[data-motion='reduce'] .agent-card {
+  box-shadow: 4px 4px 0 var(--brutal-shadow);
+}
+
+:root[data-motion='reduce'] .spend-fill {
+  animation: none;
+  width: var(--to);
+}
+
+:root[data-motion='reduce'] .knowledge-row .knowledge-reading {
+  animation: none;
+  opacity: 0;
+}
+
+:root[data-motion='reduce'] .knowledge-row .knowledge-ready {
+  animation: none;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) .prompt-text {
+    animation: none;
+    clip-path: none;
+  }
+
+  :root:not([data-motion='full'])
+    :is(.agent-card, .card-row, .chat-bubble, .bubble, .approve-stamp, .panel-swap, .sticky-cta) {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+
+  :root:not([data-motion='full']) .agent-card {
+    box-shadow: 4px 4px 0 var(--brutal-shadow);
+  }
+
+  :root:not([data-motion='full']) .spend-fill {
+    animation: none;
+    width: var(--to);
+  }
+
+  :root:not([data-motion='full']) .knowledge-row .knowledge-reading {
+    animation: none;
+    opacity: 0;
+  }
+
+  :root:not([data-motion='full']) .knowledge-row .knowledge-ready {
+    animation: none;
+    opacity: 1;
+  }
+}
