@@ -15,6 +15,7 @@ ui/console/.output/
 ui/console/storybook-static/
 ui/console/coverage/
 ui/web/coverage/
+ui/marketing/
 ui/base/.nuxt/
 ui/base/.output/
 ui/base/coverage/

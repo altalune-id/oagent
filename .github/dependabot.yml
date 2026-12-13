@@ -13,11 +13,13 @@ updates:
     schedule:
       interval: weekly
     groups:
+      vite-plus:
+        patterns: [vite-plus, "@voidzero-dev/vite-plus-core"]
       npm-minor-patch:
         update-types: [minor, patch]
     ignore:
       # pnpm stays on 10 (packageManager)
-      - dependency-name: pnpm
+      - dependency-name: "*"
         update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions

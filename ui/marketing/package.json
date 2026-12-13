@@ -1,0 +1,44 @@
+{
+  "name": "@oagent/marketing",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=24.15"
+  },
+  "scripts": {
+    "dev": "vp dev",
+    "build": "vite-ssg build",
+    "preview": "vp preview",
+    "test": "vp test run --project unit",
+    "test:build": "vp run build && vp test run --project build",
+    "typecheck": "vue-tsc --noEmit",
+    "storybook": "storybook dev -p 6008",
+    "build-storybook": "storybook build"
+  },
+  "dependencies": {
+    "@fontsource-variable/instrument-sans": "catalog:",
+    "@fontsource-variable/jetbrains-mono": "catalog:",
+    "@unhead/vue": "^2.1.12",
+    "@vueuse/core": "^15.0.0",
+    "vue": "catalog:",
+    "vue-router": "^5.4.0"
+  },
+  "devDependencies": {
+    "@storybook/addon-a11y": "^10.6.3",
+    "@storybook/vue3-vite": "^10.6.3",
+    "@tailwindcss/vite": "catalog:",
+    "@types/node": "catalog:",
+    "@vitejs/plugin-vue": "catalog:",
+    "@vue/test-utils": "catalog:",
+    "daisyui": "catalog:",
+    "happy-dom": "catalog:",
+    "storybook": "^10.6.3",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8000",
+    "vite-plus": "1.7.0",
+    "vite-ssg": "28.3.0",
+    "vue-tsc": "catalog:",
+    "wrangler": "^4.148.0"
+  }
+}
