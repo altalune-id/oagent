@@ -67,15 +67,56 @@ func parse(slug string, raw []byte) (*Document, error) {
 	if meta.Version == "" {
 		return nil, fmt.Errorf("legal: content/%s.md: no updated: header; add updated: YYYY-MM-DD to the front matter", slug)
 	}
-	var buf bytes.Buffer
+	var buf, bare bytes.Buffer
 	if err := goldmark.Convert(body, &buf); err != nil {
+		return nil, fmt.Errorf("legal: render %s: %w", slug, err)
+	}
+	if err := goldmark.Convert(withoutContact(body), &bare); err != nil {
 		return nil, fmt.Errorf("legal: render %s: %w", slug, err)
 	}
 	sum := sha256.Sum256(raw)
 	return &Document{
 		Slug: slug, Title: meta.Title, Version: meta.Version, Source: string(body), SHA256: hex.EncodeToString(sum[:]),
-		HTML: buf.String(), UpdatedAt: meta.Updated,
+		HTML: buf.String(), UpdatedAt: meta.Updated, bare: bare.String(),
 	}, nil
+}
+
+func withoutContact(body []byte) []byte {
+	var kept [][]byte
+	for l := range bytes.SplitSeq(body, []byte("\n")) {
+		if !bytes.Contains(l, []byte(contactToken)) {
+			kept = append(kept, l)
+		}
+	}
+	out := kept[:0]
+	for i, l := range kept {
+		if level := headingLevel(l); level > 0 && emptySection(level, kept[i+1:]) {
+			continue
+		}
+		out = append(out, l)
+	}
+	return bytes.Join(out, []byte("\n"))
+}
+
+func headingLevel(l []byte) int {
+	n := 0
+	for n < len(l) && l[n] == '#' {
+		n++
+	}
+	return n
+}
+
+// NOTE: a deeper heading counts as content, so a section whose only child is a sub-heading keeps its own heading.
+func emptySection(level int, rest [][]byte) bool {
+	for _, l := range rest {
+		if next := headingLevel(l); next > 0 {
+			return next <= level
+		}
+		if len(bytes.TrimSpace(l)) > 0 {
+			return false
+		}
+	}
+	return true
 }
 
 type frontmatter struct {

@@ -292,7 +292,9 @@ documents: each `updated` value is a version, stored once with its text in `lega
 `users.terms_accepted_at`. The `WelcomeGate` asks again when a person accepted before the current
 versions were first published. With `compliance.termsURL` or `compliance.privacyURL` set, nothing
 is snapshotted and no history is kept (a known limit); the gate then uses
-`compliance.termsUpdatedAt`, which may not be in the future.
+`compliance.termsUpdatedAt`, which may not be in the future. The built-in pages name `compliance.contactEmail`
+wherever their text holds `%CONTACT%` and drop those lines when it is unset; `mode: cloud` refuses
+to boot without it while either built-in page is served.
 
 ## Postgres
 

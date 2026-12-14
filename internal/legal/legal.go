@@ -2,6 +2,8 @@
 package legal
 
 import (
+	"html"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -22,6 +24,22 @@ type Document struct {
 	SHA256    string
 	HTML      string
 	UpdatedAt time.Time
+	bare      string
+}
+
+const contactToken = "%CONTACT%"
+
+// WithContact returns a copy of d naming email as a mailto link; a blank email drops every line that names a contact.
+func (d *Document) WithContact(email string) *Document {
+	out := *d
+	e := strings.TrimSpace(email)
+	if e == "" {
+		out.HTML = d.bare
+		return &out
+	}
+	esc := html.EscapeString(e)
+	out.HTML = strings.ReplaceAll(d.HTML, contactToken, `<a class="link" href="mailto:`+esc+`">`+esc+`</a>`)
+	return &out
 }
 
 type snapshotRow struct {
