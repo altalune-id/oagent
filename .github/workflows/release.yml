@@ -4,6 +4,11 @@ on:
   push:
     tags:
       - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build again, such as v0.1.0
+        required: true
 
 permissions:
   contents: write
@@ -14,13 +19,24 @@ permissions:
 jobs:
   goreleaser:
     runs-on: ubuntu-latest
+    outputs:
+      newest: ${{ steps.line.outputs.newest }}
     env:
+      TAG: ${{ inputs.tag || github.ref_name }}
       GHCR_OWNER: ${{ github.repository_owner }}
+      GOTOOLCHAIN: local
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
           persist-credentials: false
           fetch-depth: 0
+      - name: Find the newest release line
+        id: line
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-.+)?$ ]] || { echo "not a release tag: $TAG"; exit 1; }
+          newest="$(git tag -l 'v*.*.*' | { grep -v -e '-' || true; } | sort -V | tail -1)"
+          echo "newest=$([ "$newest" = "$TAG" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -40,14 +56,59 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: sigstore/cosign-installer@v4.1.2
-      - uses: anchore/sbom-action/download-syft@v0
+      - uses: anchore/sbom-action/download-syft@v0.24.4
       - uses: goreleaser/goreleaser-action@v7
         with:
           version: v2.18.3
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEWEST_LINE: ${{ steps.line.outputs.newest }}
+          GORELEASER_CURRENT_TAG: ${{ env.TAG }}
       - name: Attest build provenance
         uses: actions/attest-build-provenance@v4
         with:
           subject-path: dist/oagent_*.tar.gz
+
+  deploy:
+    needs: goreleaser
+    if: ${{ needs.goreleaser.outputs.newest == 'true' }}
+    runs-on: ubuntu-latest
+    environment: prod
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: deploy-prod
+      cancel-in-progress: false
+    env:
+      DEPLOY_TARGET: ${{ vars.DEPLOY_TARGET }}
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+      ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - name: Skip when no deploy target is set
+        if: ${{ vars.DEPLOY_TARGET == '' }}
+        run: echo "::notice::DEPLOY_TARGET is not set on the prod environment; nothing deployed"
+      - uses: actions/checkout@v7
+        if: ${{ vars.DEPLOY_TARGET != '' }}
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@v6
+        if: ${{ vars.DEPLOY_TARGET == 'ecs' }}
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      # NOTE: runtime first: it must accept a contract version before Go sends it (docs/howto/runtime-contract.md).
+      - name: Deploy the runtime ${{ inputs.tag || github.ref_name }}
+        if: ${{ vars.DEPLOY_TARGET != '' }}
+        env:
+          SERVICE: ${{ vars.DEPLOY_RUNTIME_SERVICE || 'oagent-runtime' }}
+          IMAGE: ghcr.io/${{ github.repository_owner }}/oagent-runtime
+        run: bash scripts/deploy/deploy.sh "$SERVICE" "$IMAGE:${TAG#v}"
+      - name: Deploy the app ${{ inputs.tag || github.ref_name }}
+        if: ${{ vars.DEPLOY_TARGET != '' }}
+        env:
+          SERVICE: ${{ vars.DEPLOY_SERVICE || 'oagent' }}
+          IMAGE: ghcr.io/${{ github.repository_owner }}/oagent
+        run: bash scripts/deploy/deploy.sh "$SERVICE" "$IMAGE:${TAG#v}"

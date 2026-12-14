@@ -39,6 +39,8 @@ export function oagent() {
         '.playwright-mcp/**',
         'AUTH*.md',
         '*_BACKLOG.md',
+        'CHANGELOG.md',
+        '.release-please-manifest.json',
       ],
     },
     {

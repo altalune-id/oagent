@@ -208,6 +208,7 @@ compare that audience with the resource's identifier at the provider.
 
 - [AGENTS.md](AGENTS.md): the rules for contributors and coding agents
 - [docs/](docs/README.md): architecture and how-to recipes
+- [CONTRIBUTING.md](CONTRIBUTING.md): releasing and deploying
 
 ## License
 
