@@ -1,214 +1,181 @@
-# oagent
+<div align="center">
 
-oagent is a self-hosted platform for AI agents. It is one Go binary that serves:
+<img src="internal/web/static/oagent-mark.svg" width="72" alt="OAgent logo">
 
-- an API (Connect RPC)
-- an MCP server
-- a CLI
-- a web console
+# OAgent
 
-It already covers orgs, projects, members, API keys and webhooks. The agent runtime and most product features are still to come.
+[![CI](https://github.com/altalune-id/oagent/actions/workflows/ci.yml/badge.svg)](https://github.com/altalune-id/oagent/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/altalune-id/oagent/actions/workflows/codeql.yml/badge.svg)](https://github.com/altalune-id/oagent/actions/workflows/codeql.yml)
+[![Release](https://img.shields.io/github/v/release/altalune-id/oagent?sort=semver)](https://github.com/altalune-id/oagent/releases/latest)
+[![Image](https://img.shields.io/badge/image-ghcr.io%2Faltalune--id%2Foagent-2496ED?logo=docker&logoColor=white)](https://github.com/altalune-id/oagent/pkgs/container/oagent)
+[![Go](https://img.shields.io/github/go-mod/go-version/altalune-id/oagent)](go.mod)
+[![License](https://img.shields.io/github/license/altalune-id/oagent)](LICENSE)
 
-## Requirements
+Build an AI support agent in plain words, teach it your website and files, and publish it to
+WhatsApp. Approvals and spend caps built in.
 
-- Go 1.26.12
-- Node 24.15 or newer
-- pnpm 10 (`corepack enable` picks the version pinned in `package.json`)
-- Docker, for local dependencies and the integration tests
-- Postgres 17 or newer with pgvector 0.8 or newer, on every install; an admin creates the extension (`scripts/db/provision.sh` does)
+[Website](https://altalune.id/oagent) · [Releases](https://github.com/altalune-id/oagent/releases) · [Docs](docs/README.md)
 
-## Set up the repo
+</div>
 
-1. Clone the repo and install the JavaScript dependencies. This also installs the git hooks.
+## Features
 
-   ```sh
-   git clone <repo-url> oagent && cd oagent
-   corepack enable
-   pnpm install
-   ```
+- **Agents in plain words**: write instructions, try a draft in the console, then publish a
+  version.
+- **Knowledge**: the agent searches your website and uploaded files before it answers.
+- **Approvals and cost caps**: actions you mark wait for a person's yes, and each run stops at
+  its cost limit.
+- **WhatsApp**: link a number through [GOpenWA](https://github.com/altalune-id/openwa).
+- **Your model**: bring your own key for Anthropic or any OpenAI-compatible provider.
+- **Tools and memory**: web search, MCP servers you connect, and memory of each customer.
+- **Orgs and projects**: members, roles, API keys and signed webhooks.
+- **API, MCP and CLI**: a Connect RPC API, a data-plane API that streams agent turns, an MCP
+  server and the `oagent` CLI.
 
-2. Turn on signed commits and the commit template. Pushes with unsigned commits are refused (see [.husky/README.md](.husky/README.md)).
+## Quick start
 
-   ```sh
-   git config commit.gpgsign true
-   git config commit.template .gitmessage.txt
-   ```
+Needs Docker with Compose v2, `openssl`, and an SMTP server or a Resend API key for outgoing
+mail.
 
-3. Start Postgres, Redis, NATS and Mailpit.
-
-   ```sh
-   docker compose -f compose.dev.yaml up -d
-   ```
-
-   To start over with an empty database: `docker compose -f compose.dev.yaml rm -sf postgres && docker volume rm oagent-dev_postgres`, then `docker compose -f compose.dev.yaml up -d` provisions the roles again on first start.
-
-4. Create your config. The example DSNs log in as the roles the compose Postgres creates on its first start (`oagent_service` for the app, `oagent_migrator` as `oagent_owner` for migrations); the app refuses to start as a superuser or the schema owner. Generate the two secrets with `openssl rand -hex 32`.
-
-   ```sh
-   cp config.example.yml config.yml
-   ```
-
-   Every key can also be set from the environment: see `.env.example` and the full list in `config.reference.yml`.
-
-5. Build the embedded UI (console, MCP views, sign-in page assets; the console and sign-in assets also get brotli and gzip copies), then run the server.
-
-   ```sh
-   make ui
-   make run
-   ```
-
-6. Open the one-time install link printed in the log, create the first owner account, and you land in the console at `http://localhost:5150/console/`.
-
-## Provision a production database
-
-`scripts/db/provision.sh` creates the database and three roles on any Postgres (self-hosted, RDS, Neon and others).
-It is safe to re-run, and a re-run sets the passwords you pass. It also creates the `vector` extension in `public`, which every install needs.
-
-| Role              | Purpose                                                                                       |
-| ----------------- | --------------------------------------------------------------------------------------------- |
-| `oagent_owner`    | owns the schema, tables and lookup functions; `BYPASSRLS`; nobody logs in as it               |
-| `oagent_migrator` | runs migrations as the owner                                                                  |
-| `oagent_service`  | used by the running app; reads and writes rows only, under row-level security (`NOBYPASSRLS`) |
-
-```sh
-ADMIN_URL='postgres://admin:...@db.example.com:5432?sslmode=require' \
-MIG_PW=gen SVC_PW=gen scripts/db/provision.sh
+```bash
+mkdir -p oagent && cd oagent
+base=https://github.com/altalune-id/oagent/releases/latest/download
+curl -fsSLO "$base/compose.yaml"
+curl -fsSL "$base/oagent-db.tar.gz" | tar -xzf -
+test -e .env || {
+  curl -fsSL -o .env "$base/compose.env.example"
+  for key in OAGENT_HTTP_STATE_SECRET OAGENT_SECRETS_ENCRYPTION_KEY OAGENT_RUNTIME_TOKEN \
+    POSTGRES_PASSWORD DB_MIGRATOR_PASSWORD DB_SERVICE_PASSWORD; do
+    echo "$key=$(openssl rand -hex 32)" >> .env
+  done
+}
 ```
 
-- Run it without the variables to be asked for each value.
-- `gen` creates a password and writes it to `oagent-db-credentials.env` (mode 0600). Passwords are never printed.
-- The script prints the matching `postgres.dsn`, `postgres.migrator.dsn`, `postgres.migrator.role`, `postgres.schema` and `postgres.tablePrefix` settings, then checks the roles and privileges with `scripts/db/verify.template.sql` and fails on drift.
-- The app checks the same at boot and refuses to start when it can bypass row-level security.
+Open `.env`, set `OAGENT_AUTH_GENESIS_EMAIL` and `OAGENT_AUTH_GENESIS_PASSWORD` (at least 12
+characters), and fill the `OAGENT_MAIL_*` lines. Then start it:
 
-## Run with Docker
-
-You don't need Go or Node to run oagent. The image holds the same binary with the UI embedded.
-
-```sh
-docker build -t oagent .
-docker run --rm -p 5150:5150 \
-  -e OAGENT_POSTGRES_DSN=postgres://... \
-  -e OAGENT_POSTGRES_MIGRATOR_DSN=postgres://... \
-  -e OAGENT_HTTP_STATE_SECRET=$(openssl rand -hex 32) \
-  -e OAGENT_SECRETS_ENCRYPTION_KEY=$(openssl rand -hex 32) \
-  oagent
+```bash
+docker compose up -d
 ```
 
-- The image runs `serve` by default. Pass any other command after the image name, for example `docker run --rm oagent version`.
-- To run the whole stack in containers: `docker compose -f compose.dev.yaml --profile app up -d --build`.
+The first start creates the database roles and the owner from `.env`. Sign in at
+<http://localhost:5150/console/> with that email and password, then add a model provider and your
+first agent.
 
-### Queue (NATS)
+Keep `.env` safe, and never change the encryption key or the database passwords in it except as
+[deployment](docs/deployment.md#compose-stack) describes. OAgent listens on localhost only; to
+reach it from other machines, put an HTTPS reverse proxy in front and set `OAGENT_HTTP_BASE_URL`.
 
-The queue is off unless `queue.enabled` is true; `queue.driver` picks what carries it (`nats`, the only driver).
-`nats.*` is only the connection, and oagent opens it only when a feature uses it. oagent connects as user `oagent` in
-its own account, `OAGENT`, as on the shared Altalune NATS ([altalune-id/nats](https://github.com/altalune-id/nats)).
-Every app uses the same stream names, so the account is what keeps apps apart: never share one between apps.
+### Set up with an AI agent
 
-```sh
-OAGENT_QUEUE_ENABLED=true
-OAGENT_NATS_URL=nats://<nats-service>.railway.internal:4222
-OAGENT_NATS_USER=oagent
-OAGENT_NATS_PASSWORD=...   # the server's OAGENT_NATS_PASSWORD, at least 16 characters
+Paste this into Claude Code, Codex, Cursor or another coding agent:
+
+```text
+Set up OAgent on this machine with Docker Compose.
+Fetch and follow https://github.com/altalune-id/oagent/releases/latest/download/install-with-ai.md
+Ask me before installing software, changing ports or writing files outside ./oagent.
+Generate the secrets locally, never print them, and never overwrite an existing .env.
+Finish by showing `docker compose ps`, the health check result and the URL to open.
 ```
 
-The credentials may also go in the URL (`nats://oagent:<password>@host:4222`). `nats.token` is for a NATS server
-without accounts; set it or the user and password, not both. Deploy the server on private networking only, with a
-volume at `/data` (see the shared server's README). Locally, `docker compose -f compose.dev.yaml up -d` runs NATS with the accounts in
-`docker/nats/nats-server.conf` (`OAGENT` and `OTHER`, dev passwords of 16 characters or more). To run oagent on
-the host against it: `OAGENT_NATS_URL=nats://localhost:4222`, `OAGENT_NATS_USER=oagent` and
-`OAGENT_NATS_PASSWORD=oagent-dev-nats-password` (the compose default).
+## Use with an AI agent (MCP)
 
-### Sign in through an OIDC provider
+OAgent serves its tools over the Model Context Protocol in two ways. Both need
+`OAGENT_MCP_ENABLED=true` in `.env`, then `docker compose up -d`.
 
-Set `oidc.issuer` to let people sign in through one OpenID Connect provider. Cloud mode requires it, and with
-`auth.password.enabled: false` it is the only way in.
+**HTTP, with an API key.** In the console, create an API key with the scopes the agent needs, such
+as `agent:read` and `agent:write`. Keep the key in an environment variable, such as
+`OAGENT_MCP_KEY`, and never on a command line: a shell expands
+`--header "Authorization: Bearer $KEY"` and the agent stores the literal key in its config. In
+`.mcp.json` the agent expands the variable when it connects:
 
-```sh
-OAGENT_HTTP_BASE_URL=https://oagent.example.com
-OAGENT_OIDC_ISSUER=https://idp.example.com          # exactly as the provider names itself, trailing "/" included
-OAGENT_OIDC_CLIENT_ID=...
-OAGENT_OIDC_CLIENT_SECRET=...
-OAGENT_OIDC_BUTTON_LABEL="Continue with Acme ID"   # default "Continue with SSO"
-OAGENT_OIDC_ACCOUNT_URL=https://idp.example.com/account/   # optional: "Your account" in the user menu
+```json
+{
+  "mcpServers": {
+    "oagent": {
+      "type": "http",
+      "url": "http://localhost:5150/mcp",
+      "headers": { "Authorization": "Bearer ${OAGENT_MCP_KEY}" }
+    }
+  }
+}
 ```
 
-At the provider, register a web client with:
+Without `OAGENT_OIDC_ISSUER`, `/mcp` accepts API keys only; with it, MCP clients can also sign in
+through the provider (see [deployment](docs/deployment.md#sign-in-to-mcp-with-oauth)). To use it
+from another machine, put the HTTPS reverse proxy from Quick start in front, set
+`OAGENT_HTTP_BASE_URL` and use its URL: a key sent over plain HTTP can be read on the wire.
 
-- redirect URI `<http.baseURL>/oauth/callback` (`https://oagent.example.com/oauth/callback`);
-- post-logout redirect URI `<http.baseURL>/login`;
-- the authorization code flow with PKCE `S256` (the discovery document must list `S256`);
-- client authentication `client_secret_basic`, or none for a public client without `oidc.clientSecret`;
-- the `openid` and `email` scopes (`oidc.scopes` must include both; `profile` adds the name).
+**Stdio, inside the container.** No key needed:
 
-With passwords off, `/install` asks only for the first owner's email (headless: `auth.genesis.email` alone);
-that person becomes the owner by signing in through the provider with that email.
-
-`/login` remembers the last person who signed in on the browser and offers "Continue as <email>", plus "Use
-another account", which opens the provider's account picker. Set `auth.rememberLastUser: false`
-(`OAGENT_AUTH_REMEMBER_LAST_USER=false`) to turn this off, for example on shared computers.
-
-The provider must send `email` and `email_verified` in the ID token. oagent links a person by the provider's
-`sub`; a first sign-in links the existing account with the same verified email, once. oagent trusts that
-email, so configure only a provider you trust to verify it. Every link stores `oidc.issuer` (without a trailing
-`/`): changing the issuer locks out every linked person, whose next sign-in is refused with `AUT007`.
-
-### Sign in to MCP with OAuth
-
-With `oidc.issuer` set and `mcp.enabled: true`, an MCP client given only `<http.baseURL>/mcp` signs a person in
-through the same provider and calls tools as that person. API keys keep working on `/mcp`; `oagent mcp` (stdio)
-is unchanged.
-
-```sh
-OAGENT_MCP_ENABLED=true
-OAGENT_MCP_AUDIENCE=https://oagent.example.com/mcp   # optional; default <http.baseURL><http.basePath>/mcp
-OAGENT_MCP_AUDIENCE_OVERRIDE=true                    # only when a proxy serves /mcp at another public URL
+```bash
+docker compose exec -T oagent /oagent mcp
 ```
 
-At the provider, register a resource server (API) with:
+`-T` is required: a TTY corrupts the JSON-RPC stream. Stdio acts as the system, with every tool in
+every org and no scope checks, like a database admin. Give it only to an agent you trust that
+much. With the binary, run `oagent mcp` with the same environment as `serve`.
 
-- identifier `mcp.audience` (`https://oagent.example.com/mcp`); the provider puts it in each token's `aud`, and
-  oagent refuses a token for any other resource;
-- the scopes listed in `scopes_supported` of `https://oagent.example.com/.well-known/oauth-protected-resource/mcp`
-  (a scope only the console may hold, such as `apikey:write`, is never offered);
-- JWT access tokens (RFC 9068).
+Anything the agent runs puts its output into the model's context, including any secret it prints.
 
-Then let MCP clients sign in to it: a client that publishes a Client ID Metadata Document (CIMD), such as
-Claude Code, needs no registration when the provider accepts CIMD clients; otherwise register the client and give it
-its client id. The client finds everything else itself: `/mcp` answers 401 with
-`WWW-Authenticate: Bearer resource_metadata="…"`, and the document names the provider.
+## Other ways to run
 
-What a token can do:
+**Docker image, your own Postgres.** Needs Postgres 17 or newer with pgvector 0.8 or newer. Create
+the roles with `scripts/db/provision.sh` (see [deployment](docs/deployment.md#postgres-roles)),
+and run the `ghcr.io/altalune-id/oagent-runtime` image beside it for agent turns:
 
-- it acts as the person who signed in to the website through the provider at least once (matched by the
-  provider's `sub`); anyone else gets 401;
-- it acts in the person's only organization and its first project; someone in several organizations reaches
-  nothing until per-call organizations arrive;
-- it holds the scopes the person granted, limited by their role in that organization, and never an operator's;
-- it can draft an invite (`member_invite`) and discard a draft, but never send one: a person sends it from the
-  console;
-- a tool whose scope the token was never granted answers 403 with `error="insufficient_scope"`, so the client
-  asks for it; a provider or database outage answers 503 with `GEN009` and no challenge, so the client keeps its
-  token.
+```bash
+docker run -d --name oagent -p 127.0.0.1:5150:5150 --env-file oagent.env \
+  ghcr.io/altalune-id/oagent:latest
+```
 
-At startup oagent logs `boot: mcp oauth on` with the audience and the document's path. When every token gets 401,
-compare that audience with the resource's identifier at the provider.
+`oagent.env` holds the settings that [`compose.yaml`](compose.yaml) sets for the `oagent`
+service: the database DSNs and migrator role, the secrets, the first owner, mail, and
+`OAGENT_RUNTIME_URL` with `OAGENT_RUNTIME_TOKEN`.
 
-## Everyday commands
+**Binary.** Download the archive for your OS (Linux or macOS, amd64 or arm64) from
+[Releases](https://github.com/altalune-id/oagent/releases/latest), then run `./oagent serve` with
+the same settings. To check a download, see
+[verify a release](docs/deployment.md#verify-a-release).
 
-| Command                      | What it does                                                         |
-| ---------------------------- | -------------------------------------------------------------------- |
-| `make check`                 | vet, every linter, unit tests                                        |
-| `make cover`                 | unit + integration tests; fails when a package is under 85% coverage |
-| `make ui-test`               | UI tests                                                             |
-| `make generate`              | regenerate protos, MCP tools, scopes, error codes and templ views    |
-| `make fmt` / `pnpm lint:fix` | format Go / fix JS, TS, Vue, JSON, Markdown and CSS                  |
-| `make help`                  | every target                                                         |
+**From source.** Needs Go, Node and pnpm. Run `make ui`, then `make run`; the full steps are in
+[CONTRIBUTING.md](CONTRIBUTING.md#dev-setup).
 
-## Docs
+## Upgrade
 
-- [AGENTS.md](AGENTS.md): the rules for contributors and coding agents
-- [docs/](docs/README.md): architecture and how-to recipes
-- [CONTRIBUTING.md](CONTRIBUTING.md): releasing and deploying
+Set `OAGENT_VERSION` in `.env` to `latest`, a minor line (`0.1`) or an exact release (`0.1.0`),
+then:
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+Migrations run on start. Back up the `postgres` volume first. Before 1.0, a release may change
+config: read the [release notes](https://github.com/altalune-id/oagent/releases).
+
+## Configuration
+
+Add any setting to `.env`, then run `docker compose up -d` again.
+
+| Setting                   | Keys                                                                             |
+| ------------------------- | -------------------------------------------------------------------------------- |
+| Image tag                 | `OAGENT_VERSION`                                                                 |
+| Host address and port     | `OAGENT_PORT` (default `127.0.0.1:5150`)                                         |
+| Public URL behind a proxy | `OAGENT_HTTP_BASE_URL`                                                           |
+| Email over SMTP           | `OAGENT_MAIL_DRIVER=smtp`, `OAGENT_MAIL_FROM` and `OAGENT_MAIL_SMTP_*`           |
+| Email over Resend         | `OAGENT_MAIL_DRIVER=resend`, `OAGENT_MAIL_FROM` and `OAGENT_MAIL_RESEND_API_KEY` |
+| MCP server                | `OAGENT_MCP_ENABLED`                                                             |
+| Knowledge search          | `OAGENT_KNOWLEDGE_PGVECTOR_ENABLED`                                              |
+| File uploads              | `OAGENT_STORAGE_DRIVER=s3` and `OAGENT_S3_*`                                     |
+| Sign-in through OIDC      | `OAGENT_OIDC_ISSUER`, `OAGENT_OIDC_CLIENT_ID`, `OAGENT_OIDC_CLIENT_SECRET`       |
+
+Every key and its default: [`.env.reference`](.env.reference). The stack, the database roles, the
+queue, OIDC and MCP OAuth: [deployment](docs/deployment.md).
+
+## Contributing
+
+Dev setup, tests and releases: [CONTRIBUTING.md](CONTRIBUTING.md). Rules for contributors and AI
+coding agents: [AGENTS.md](AGENTS.md). Architecture and how-to recipes: [docs](docs/README.md).
 
 ## License
 

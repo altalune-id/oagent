@@ -24,6 +24,7 @@ services:
       OAGENT_POSTGRES_MIGRATOR_ROLE: oagent_owner
       OAGENT_RUNTIME_URL: http://runtime:5160
       OAGENT_RUNTIME_TOKEN: ${OAGENT_RUNTIME_TOKEN:?missing in .env, see the quick start}
+      POSTGRES_PASSWORD: ""
     ports:
       - ${OAGENT_PORT:-127.0.0.1:5150}:5150
     depends_on:

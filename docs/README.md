@@ -4,7 +4,7 @@
 | ----------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | [architecture](architecture/README.md)                | the layers, surfaces, boot, kernel, domains and the embedded UI                         |
 | [howto](howto/README.md)                              | "I want to add X": one recipe per kind of change, with Plan / Build / Review checklists |
-| [deployment](deployment.md)                           | the Compose stack, its database roles, and how to verify a release                      |
+| [deployment](deployment.md)                           | the Compose stack, database roles, queue, OIDC, MCP OAuth, verifying a release          |
 | [install-with-ai](install-with-ai.md)                 | the Compose install steps a coding agent follows                                        |
 | [data-plane](data-plane.md)                           | the `/api/v1/` integrator API: run an agent turn as an AG-UI stream, read and cancel it |
 | [internal/boot/README.md](../internal/boot/README.md) | the current wiring: domains, surfaces, workers and boot order                           |

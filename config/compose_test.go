@@ -44,6 +44,9 @@ func TestCompose_QuickStartPassesValidation(t *testing.T) {
 	app, ok := doc.Services["oagent"]
 	require.True(t, ok, "compose.yaml has no oagent service")
 
+	require.Contains(t, app.Environment, "POSTGRES_PASSWORD", "env_file must not hand the Postgres superuser password to oagent")
+	require.Empty(t, app.Environment["POSTGRES_PASSWORD"])
+
 	quickStart := map[string]string{
 		"OAGENT_AUTH_GENESIS_PASSWORD":  "quick-start-owner-password",
 		"OAGENT_MAIL_FROM":              "oagent <noreply@example.com>",
