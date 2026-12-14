@@ -18,11 +18,20 @@ import (
 	"altalune.id/oagent/reqid"
 )
 
-type fakeApp struct{ runErr error }
+type fakeApp struct {
+	runErr error
+	mcpOrg *string
+}
 
-func (f fakeApp) Run(context.Context) error    { return f.runErr }
-func (f fakeApp) RunMCP(context.Context) error { return f.runErr }
-func (f fakeApp) Close(context.Context) error  { return nil }
+func (f fakeApp) Run(context.Context) error { return f.runErr }
+
+func (f fakeApp) RunMCP(_ context.Context, orgPublicID string) error {
+	if f.mcpOrg != nil {
+		*f.mcpOrg = orgPublicID
+	}
+	return f.runErr
+}
+func (f fakeApp) Close(context.Context) error { return nil }
 
 func (f fakeApp) SetPassword(context.Context, string, string) error { return f.runErr }
 
@@ -141,6 +150,21 @@ func TestMCPCmd_InvokesRunMCP(t *testing.T) {
 
 	_, err := runRoot(t, noop, "mcp")
 	assert.NoError(t, err)
+}
+
+func TestMCPCmd_PinsTheOrg(t *testing.T) {
+	setServeEnv(t)
+	var org string
+	var opts int
+	bootFn := func(_ context.Context, _ config.Config, _ *slog.Logger, o ...boot.Option) (cli.App, error) {
+		opts = len(o)
+		return fakeApp{mcpOrg: &org}, nil
+	}
+
+	_, err := runRoot(t, bootFn, "mcp", "--org-id", "org_abc")
+	require.NoError(t, err)
+	assert.Equal(t, "org_abc", org)
+	assert.Equal(t, 2, opts, "install URL off and mail to stderr")
 }
 
 func TestServe_ConfigFileMissing(t *testing.T) {

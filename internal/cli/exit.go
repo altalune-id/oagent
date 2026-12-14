@@ -11,12 +11,13 @@ import (
 )
 
 const (
-	ExitOK            = 0
-	ExitGeneral       = 1
-	ExitInvalidArg    = 2
-	ExitNotFound      = 3
-	ExitAlreadyExists = 4
-	ExitUnauth        = 5
+	ExitOK              = 0
+	ExitGeneral         = 1
+	ExitInvalidArg      = 2
+	ExitNotFound        = 3
+	ExitAlreadyExists   = 4
+	ExitUnauth          = 5
+	ExitInstallRequired = 6
 )
 
 // ExitCodeFor maps err to a stable process exit code; unknown errors return 1.
@@ -54,6 +55,9 @@ func connectErrorCode(err error) (apperror.Code, bool) {
 }
 
 func exitCode(code apperror.Code) int {
+	if code == apperror.CodeInstallRequired {
+		return ExitInstallRequired
+	}
 	switch apperror.KindOf(code) {
 	case apperror.KindInvalid:
 		return ExitInvalidArg

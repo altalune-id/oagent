@@ -29,5 +29,8 @@ func openPrincipal(s sealer.Sealer, sid string, blob []byte) (Principal, error) 
 	if err := json.Unmarshal(plain, &p); err != nil {
 		return Principal{}, fmt.Errorf("session: unmarshal principal: %w", err)
 	}
+	if p.Source == SourceSystem {
+		return Principal{}, &SystemSessionError{}
+	}
 	return p, nil
 }

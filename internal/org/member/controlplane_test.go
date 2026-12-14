@@ -437,7 +437,7 @@ func TestRequesterFrom(t *testing.T) {
 	}{
 		{"person", session.Principal{UserID: person, Source: session.SourceLocal}, member.Requester{UserID: person}, true},
 		{"staff", session.Principal{UserID: person, Source: session.SourceLocal, Operator: true}, member.Requester{UserID: person, Operator: true}, true},
-		{"non-person operator", session.System(), member.Requester{Operator: true}, true},
+		{"non-person operator", session.Principal{Source: session.SourceBasic, Operator: true}, member.Requester{Operator: true}, true},
 		{"key", session.Principal{KeyID: uuid.New(), OwnerID: person, Source: session.SourceAPIKey}, member.Requester{}, false},
 		{"nobody", session.Principal{}, member.Requester{}, false},
 	}

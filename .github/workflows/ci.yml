@@ -168,6 +168,24 @@ jobs:
           OAGENT_RUNTIME_IMAGE: oagent-runtime:ci
         run: make cover
 
+  mcp-stdio-smoke:
+    needs: lint-gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: make web
+      - name: Boot `oagent mcp` on a throwaway Postgres and assert the stdio surface
+        run: bash scripts/verify-mcp-stdio-smoke.sh
+
   ui:
     needs: lint-gate
     runs-on: ubuntu-latest

@@ -47,7 +47,7 @@ import (
 // App is the running server the serve, mcp, user and member add commands drive.
 type App interface {
 	Run(ctx context.Context) error
-	RunMCP(ctx context.Context) error
+	RunMCP(ctx context.Context, orgPublicID string) error
 	SetPassword(ctx context.Context, email, password string) error
 	AddMember(ctx context.Context, email, orgPublicID string, role member.Role) (*member.Member, error)
 	Close(ctx context.Context) error

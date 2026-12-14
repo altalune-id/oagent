@@ -143,7 +143,7 @@ func TestConnection_StatusComesFromVerifiedOutcomesOnly(t *testing.T) {
 }
 
 func (w *cpWorld) operator() context.Context {
-	return session.PrincipalInto(context.Background(), session.System())
+	return session.PrincipalInto(context.Background(), session.Principal{Source: session.SourceBasic, Operator: true})
 }
 
 func (w *cpWorld) idOf(c *channelv1.Connection) uuid.UUID {

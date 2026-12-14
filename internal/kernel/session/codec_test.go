@@ -30,6 +30,21 @@ func TestCodec_RoundTrip(t *testing.T) {
 	assert.Equal(t, p.ActiveOrgID, got.ActiveOrgID)
 }
 
+// SECURITY: a stored payload naming the system source never opens, so no cookie becomes the stdio principal.
+func TestCodec_RefusesASystemPrincipal(t *testing.T) {
+	s := newSealer(t)
+	for name, p := range map[string]Principal{
+		"built":     System(uuid.New()),
+		"from text": {Source: Source("system"), UserID: uuid.New()},
+	} {
+		blob, err := sealPrincipal(s, "sid-sys", p)
+		require.NoError(t, err)
+		got, err := openPrincipal(s, "sid-sys", blob)
+		assert.True(t, IsSystemSessionError(err), "%s: got %v", name, err)
+		assert.Empty(t, got.Source, name)
+	}
+}
+
 func TestCodec_BoundToSID(t *testing.T) {
 	s := newSealer(t)
 	blob, err := sealPrincipal(s, "sid-1", Principal{UserID: uuid.New()})

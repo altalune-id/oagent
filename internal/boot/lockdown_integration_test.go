@@ -202,7 +202,7 @@ func TestLockdown_StaleCookieNoLoop(t *testing.T) {
 }
 
 func TestLockdown_StdioStillTrusted(t *testing.T) {
-	ctx := session.PrincipalInto(context.Background(), session.System())
+	ctx := session.PrincipalInto(context.Background(), session.Principal{Source: session.SourceBasic, Operator: true})
 	notPerson := slices.DeleteFunc(allMCPScopes(), func(s string) bool { return s == authz.PersonOnly })
 	assert.Equal(t, notPerson, mcpinternal.ScopesFromContext(ctx), "stdio holds everything but the person-only marker")
 	assert.True(t, authz.ReachWholeOrg(ctx, uuid.New()), "stdio reaches every org")

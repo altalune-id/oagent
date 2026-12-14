@@ -80,10 +80,10 @@ Finish by showing `docker compose ps`, the health check result and the URL to op
 
 ## Use with an AI agent (MCP)
 
-OAgent serves its tools over the Model Context Protocol in two ways. Both need
-`OAGENT_MCP_ENABLED=true` in `.env`, then `docker compose up -d`.
+OAgent serves its tools over the Model Context Protocol in two ways.
 
-**HTTP, with an API key.** In the console, create an API key with the scopes the agent needs, such
+**HTTP, with an API key.** Set `OAGENT_MCP_ENABLED=true` in `.env`, then run
+`docker compose up -d`. In the console, create an API key with the scopes the agent needs, such
 as `agent:read` and `agent:write`. Keep the key in an environment variable, such as
 `OAGENT_MCP_KEY`, and never on a command line: a shell expands
 `--header "Authorization: Bearer $KEY"` and the agent stores the literal key in its config. In
@@ -106,15 +106,16 @@ through the provider (see [deployment](docs/deployment.md#sign-in-to-mcp-with-oa
 from another machine, put the HTTPS reverse proxy from Quick start in front, set
 `OAGENT_HTTP_BASE_URL` and use its URL: a key sent over plain HTTP can be read on the wire.
 
-**Stdio, inside the container.** No key needed:
+**Stdio, inside the container.** No key and no `OAGENT_MCP_ENABLED` needed:
 
 ```bash
 docker compose exec -T oagent /oagent mcp
 ```
 
-`-T` is required: a TTY corrupts the JSON-RPC stream. Stdio acts as the system, with every tool in
-every org and no scope checks, like a database admin. Give it only to an agent you trust that
-much. With the binary, run `oagent mcp` with the same environment as `serve`.
+`-T` is required: a TTY corrupts the JSON-RPC stream. Stdio acts for one org, the only one or the
+one `--org-id` names, with every setup and read tool and no scope checks. It leaves out tools that
+send, publish, spend model budget or return a secret. Give it only to an agent you trust like an
+org admin. With the binary, run `oagent mcp` with the same environment as `serve`.
 
 Anything the agent runs puts its output into the model's context, including any secret it prints.
 

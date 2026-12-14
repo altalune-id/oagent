@@ -100,7 +100,7 @@ func TestProfileRPCs_PersonOnly(t *testing.T) {
 		"api key":      {Source: session.SourceAPIKey, KeyID: uuid.New()},
 		"personal key": {Source: session.SourceAPIKey, KeyID: uuid.New(), OwnerID: uuid.New()},
 		"basic":        {Source: session.SourceBasic, Name: "ops", Operator: true},
-		"system":       session.System(),
+		"system":       session.System(uuid.New()),
 	} {
 		t.Run(name, func(t *testing.T) {
 			ctx := profileCtx(p, "")

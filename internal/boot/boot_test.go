@@ -653,10 +653,6 @@ func TestBuildMCPServer_AppsUI(t *testing.T) {
 	assert.NotNil(t, srv.SDK()) // seals the registry and resolves the tool -> UI resource link
 }
 
-func TestApp_RunMCP_Disabled(t *testing.T) {
-	assert.Error(t, (&App{}).RunMCP(context.Background()))
-}
-
 func workerNames(app *App) []string {
 	var names []string
 	for _, w := range app.Supervisor.Workers() {

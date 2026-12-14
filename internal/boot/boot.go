@@ -107,7 +107,7 @@ func Boot(ctx context.Context, cfg config.Config, log *slog.Logger, opts ...Opti
 	if svcs.MCPTokens, err = buildMCPTokens(cfg, providerClient()); err != nil {
 		return nil, err
 	}
-	if svcs.Mailer, err = buildMailer(cfg); err != nil {
+	if svcs.Mailer, err = buildMailer(cfg, o.mailOutput); err != nil {
 		return nil, err
 	}
 	lims, err := buildLimiters(cfg, rdb, log)
@@ -245,6 +245,7 @@ func Boot(ctx context.Context, cfg config.Config, log *slog.Logger, opts ...Opti
 		Services:          svcs,
 		Supervisor:        sup,
 		MCP:               mcpServer,
+		mcpConfig:         cfg.MCP,
 		shutdownTelemetry: shutdown,
 	}, nil
 }

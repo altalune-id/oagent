@@ -85,7 +85,7 @@ func TestAgentReach_ListFiltersToReach(t *testing.T) {
 	}
 	_, err := list(session.Principal{})
 	assert.True(t, agent.IsNotFoundError(err), "no principal reaches nothing: %v", err)
-	got, err := list(session.System())
+	got, err := list(session.Principal{Source: session.SourceBasic, Operator: true})
 	require.NoError(t, err)
 	assert.Len(t, got, 3, "system sees all")
 	got, err = list(session.Principal{Source: session.SourceLocal, UserID: uuid.New(), ActiveOrgID: orgA})

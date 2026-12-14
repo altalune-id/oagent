@@ -23,3 +23,16 @@ func IsNotFoundError(err error) bool {
 	_, ok := errors.AsType[*NotFoundError](err)
 	return ok
 }
+
+// SystemSessionError reports a stored session claiming the system principal, which only the stdio entry may hold.
+type SystemSessionError struct{}
+
+func (*SystemSessionError) Error() string {
+	return "session: a stored session cannot be the system principal"
+}
+
+// IsSystemSessionError reports whether err's tree contains a *SystemSessionError.
+func IsSystemSessionError(err error) bool {
+	_, ok := errors.AsType[*SystemSessionError](err)
+	return ok
+}

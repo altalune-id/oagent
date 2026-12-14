@@ -60,7 +60,7 @@ func TestControlPlaneRetry(t *testing.T) {
 	e := s.endpoint()
 	entry := outbox.Entry{ID: uuid.New(), PublicID: nanoid.MustNew(21), Target: e.ID.String(), Status: outbox.StatusFailed}
 	cp := NewControlPlane(testService(t, &fakeStore{endpoints: []*Endpoint{e}}, &fakeOutbox{entries: []outbox.Entry{entry}, requeued: 2}), s.refs)
-	ctx := session.PrincipalInto(context.Background(), session.System())
+	ctx := session.PrincipalInto(context.Background(), session.Principal{Source: session.SourceBasic, Operator: true})
 
 	_, err := cp.RetryWebhookDelivery(ctx, connect.NewRequest(&webhookv1.RetryWebhookDeliveryRequest{
 		OrgId: s.o, ProjectId: s.p, Id: e.PublicID, DeliveryId: entry.PublicID,

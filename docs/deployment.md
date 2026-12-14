@@ -121,7 +121,8 @@ next sign-in is refused with `AUT007`.
 
 With `oidc.issuer` set and `mcp.enabled: true`, an MCP client given only `<http.baseURL>/mcp` signs
 a person in through the same provider and calls tools as that person. API keys keep working on
-`/mcp`; `oagent mcp` (stdio) is unchanged.
+`/mcp`, and in selfhosted mode `/mcp` serves API keys alone when `oidc.issuer` is unset.
+`oagent mcp` (stdio) needs no sign-in: see [docs/howto/mcp-tool.md](howto/mcp-tool.md#stdio).
 
 ```sh
 OAGENT_MCP_ENABLED=true
