@@ -14,7 +14,7 @@ Use this to let agents answer from a project's documents and websites. Agents se
 
 ## Steps
 
-1. **Create the extension.** Every install needs it, with or without knowledge: migration 31 runs `CREATE EXTENSION`. `scripts/db/provision.sh` does it for the databases it provisions (and the local compose image ships pgvector). For a database it doesn't provision (Neon), create it once, as an admin or the database owner, before oagent migrates:
+1. **Create the extension.** Every install needs it, with or without knowledge: migration 31 runs `CREATE EXTENSION`. `scripts/db/provision.sh` does it for the databases it provisions (and both compose files' Postgres images ship pgvector). For a database it doesn't provision (Neon), create it once, as an admin or the database owner, before oagent migrates:
 
    ```sql
    CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA public;

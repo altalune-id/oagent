@@ -10,9 +10,20 @@ Two workflows publish:
   linux and darwin binaries for amd64 and arm64, tar.gz archives, `checksums.txt` with a cosign
   bundle, SBOMs and a provenance attestation. It builds two images, `oagent` from the binaries
   (`Dockerfile.release`) and `oagent-runtime` from `apps/runtime/Dockerfile`, pushes `:<version>`,
-  `:<major>.<minor>` and `:latest` for each, and signs them.
+  `:<major>.<minor>` and `:latest` for each, and signs them. It attaches the Compose install files:
+  `compose.yaml`, `compose.env.example` with `OAGENT_VERSION` pinned to the release's minor line
+  (the exact version for a prerelease), `oagent-db.tar.gz` (`scripts/db`, which the Compose
+  Postgres runs on first start) and `docs/install-with-ai.md`.
 
-CI runs `goreleaser check` and a snapshot release on every PR.
+CI runs `goreleaser check` and a snapshot release on every PR, and the `compose-quickstart` job:
+it builds both images and runs `scripts/verify-compose-quickstart.sh`, the README quick start, until
+`/healthz` answers and the first owner is installed. To run it locally, build the images first:
+
+```bash
+docker build -t ghcr.io/altalune-id/oagent:quickstart .
+docker build -f apps/runtime/Dockerfile -t ghcr.io/altalune-id/oagent-runtime:quickstart .
+QUICKSTART_PORT=5150 scripts/verify-compose-quickstart.sh quickstart
+```
 
 Releases come from release-please (`.github/workflows/release-please.yml`,
 `release-please-config.json`, `.release-please-manifest.json`):

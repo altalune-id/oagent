@@ -31,10 +31,19 @@ jobs:
           ref: refs/tags/${{ inputs.tag || github.ref_name }}
           persist-credentials: false
           fetch-depth: 0
-      - name: Find the newest release line
+      - name: Stamp the starter env, pack the database scripts and find the newest release line
         id: line
         run: |
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-.+)?$ ]] || { echo "not a release tag: $TAG"; exit 1; }
+          v="${TAG#v}"
+          case "$v" in
+            *-*) pin="$v" ;;
+            *) pin="$(echo "$v" | cut -d. -f1,2)" ;;
+          esac
+          mkdir -p bin/release
+          sed "s/^OAGENT_VERSION=.*/OAGENT_VERSION=${pin}/" compose.env.example > bin/release/compose.env.example
+          grep -qx "OAGENT_VERSION=${pin}" bin/release/compose.env.example
+          tar -czf bin/release/oagent-db.tar.gz -C scripts db
           newest="$(git tag -l 'v*.*.*' | { grep -v -e '-' || true; } | sort -V | tail -1)"
           echo "newest=$([ "$newest" = "$TAG" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-go@v7

@@ -37,10 +37,10 @@ It already covers orgs, projects, members, API keys and webhooks. The agent runt
 3. Start Postgres, Redis, NATS and Mailpit.
 
    ```sh
-   docker compose up -d
+   docker compose -f compose.dev.yaml up -d
    ```
 
-   After upgrading, remove the local Postgres volume (the image and its data format changed) and re-run provision: `docker compose rm -sf postgres && docker volume rm oagent_postgres`, then `docker compose up -d` provisions the roles again on first start.
+   To start over with an empty database: `docker compose -f compose.dev.yaml rm -sf postgres && docker volume rm oagent-dev_postgres`, then `docker compose -f compose.dev.yaml up -d` provisions the roles again on first start.
 
 4. Create your config. The example DSNs log in as the roles the compose Postgres creates on its first start (`oagent_service` for the app, `oagent_migrator` as `oagent_owner` for migrations); the app refuses to start as a superuser or the schema owner. Generate the two secrets with `openssl rand -hex 32`.
 
@@ -95,7 +95,7 @@ docker run --rm -p 5150:5150 \
 ```
 
 - The image runs `serve` by default. Pass any other command after the image name, for example `docker run --rm oagent version`.
-- To run the whole stack in containers: `docker compose --profile app up -d --build`.
+- To run the whole stack in containers: `docker compose -f compose.dev.yaml --profile app up -d --build`.
 
 ### Queue (NATS)
 
@@ -113,7 +113,7 @@ OAGENT_NATS_PASSWORD=...   # the server's OAGENT_NATS_PASSWORD, at least 16 char
 
 The credentials may also go in the URL (`nats://oagent:<password>@host:4222`). `nats.token` is for a NATS server
 without accounts; set it or the user and password, not both. Deploy the server on private networking only, with a
-volume at `/data` (see the shared server's README). Locally, `docker compose up -d` runs NATS with the accounts in
+volume at `/data` (see the shared server's README). Locally, `docker compose -f compose.dev.yaml up -d` runs NATS with the accounts in
 `docker/nats/nats-server.conf` (`OAGENT` and `OTHER`, dev passwords of 16 characters or more). To run oagent on
 the host against it: `OAGENT_NATS_URL=nats://localhost:4222`, `OAGENT_NATS_USER=oagent` and
 `OAGENT_NATS_PASSWORD=oagent-dev-nats-password` (the compose default).

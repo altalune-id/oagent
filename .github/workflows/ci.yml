@@ -215,6 +215,30 @@ jobs:
           pnpm --filter @oagent/runtime lint
           pnpm --filter @oagent/runtime test
 
+  compose-quickstart:
+    needs: lint-gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          platforms: linux/amd64
+          cache-from: type=gha
+          tags: ghcr.io/altalune-id/oagent:quickstart
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/runtime/Dockerfile
+          load: true
+          platforms: linux/amd64
+          cache-from: type=gha,scope=runtime
+          tags: ghcr.io/altalune-id/oagent-runtime:quickstart
+      - name: README quick start turns healthy
+        run: bash scripts/verify-compose-quickstart.sh quickstart
+
   # Stage 3: the image builds (no push).
   docker:
     needs: [go-test, go-cover, ui, runtime]
