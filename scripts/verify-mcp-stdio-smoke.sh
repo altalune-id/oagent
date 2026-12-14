@@ -6,7 +6,7 @@
 #   CONTAINER_RUNTIME  container CLI used when ADMIN_URL is unset (default docker)
 set -uo pipefail
 
-cd "$(dirname -- "$0")/.."
+cd "$(dirname -- "$0")/.." || exit
 
 for tool in go jq psql; do
     if ! command -v "$tool" >/dev/null 2>&1; then
