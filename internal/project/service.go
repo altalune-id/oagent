@@ -8,6 +8,7 @@ import (
 
 	"altalune.id/oagent/apperror"
 	"altalune.id/oagent/internal/kernel/db"
+	"altalune.id/oagent/internal/kernel/limits"
 	"altalune.id/oagent/internal/kernel/tenant"
 	slugpkg "altalune.id/oagent/slug"
 )
@@ -17,11 +18,18 @@ type Service struct {
 	store      Store
 	uow        db.Transactor
 	unexpected apperror.UnexpectedFunc
+	limits     Limits
 }
 
 // NewService builds a Service over store that runs each create in a unit of work on uow.
 func NewService(store Store, uow db.Transactor, unexpected apperror.UnexpectedFunc) *Service {
 	return &Service{store: store, uow: uow, unexpected: unexpected}
+}
+
+// WithLimits makes Create check the org.projects limit.
+func (s *Service) WithLimits(l Limits) *Service {
+	s.limits = l
+	return s
 }
 
 // CreateRequest is the input to Create.
@@ -53,8 +61,26 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (*Project, erro
 
 func (s *Service) save(ctx context.Context, p *Project) error {
 	return s.uow.RunInTx(ctx, func(ctx context.Context) error {
+		if err := s.checkProjects(ctx, p.OrgID); err != nil {
+			return err
+		}
 		return s.store.Save(ctx, p)
 	})
+}
+
+func (s *Service) checkProjects(ctx context.Context, orgID uuid.UUID) error {
+	if s.limits == nil {
+		return nil
+	}
+	org := limits.Subject{Kind: limits.SubjectOrg, ID: orgID}
+	if err := s.limits.Lock(ctx, org); err != nil {
+		return err
+	}
+	n, err := s.store.Count(ctx, orgID)
+	if err != nil {
+		return err
+	}
+	return s.limits.Check(ctx, limits.OrgProjects, org, n)
 }
 
 func (s *Service) createGenerated(ctx context.Context, req CreateRequest) (*Project, error) {
@@ -140,7 +166,7 @@ func (s *Service) UpdateEnvironment(ctx context.Context, id uuid.UUID, env strin
 }
 
 func (s *Service) errOrReport(ctx context.Context, message string, err error) error {
-	if IsExpectedError(err) {
+	if IsExpectedError(err) || limits.IsReachedError(err) {
 		return err
 	}
 	return s.unexpected(ctx, message, err)

@@ -285,3 +285,15 @@ func (s *postgresStore) latestConfigs(ctx context.Context, op, query string, id 
 	}
 	return out, nil
 }
+
+// CountInProject counts projectID's agents.
+func (s *postgresStore) CountInProject(ctx context.Context, projectID uuid.UUID) (int64, error) {
+	stmt := postgres.SELECT(postgres.COUNT(postgres.STAR).AS("count")).FROM(s.agents).WHERE(s.agents.ProjectID.EQ(postgres.UUID(projectID)))
+	var res struct {
+		Count int64 `alias:"count"`
+	}
+	if err := db.Read(ctx, s.pool, func(q qrm.DB) error { return stmt.QueryContext(ctx, q, &res) }); err != nil {
+		return 0, fmt.Errorf("agent.postgres: CountInProject: %w", err)
+	}
+	return res.Count, nil
+}

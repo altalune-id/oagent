@@ -10,9 +10,17 @@ type postgresStore struct {
 	pool        db.Pool
 	memberships *entity.Memberships
 	users       *entity.Users
+	joinedStmt  string
 }
 
 // NewStore builds the Postgres store over pool.
 func NewStore(pool db.Pool, schema, tablePrefix string) *postgresStore {
-	return &postgresStore{pool: pool, memberships: entity.NewMemberships(schema, tablePrefix), users: entity.NewUsers(schema, tablePrefix)}
+	if schema == "" {
+		schema = "public"
+	}
+	return &postgresStore{
+		pool: pool, memberships: entity.NewMemberships(schema, tablePrefix), users: entity.NewUsers(schema, tablePrefix),
+		joinedStmt: `SELECT m.org_id AS "memberships.org_id", m.role AS "memberships.role" FROM ` +
+			schema + "." + tablePrefix + "list_memberships_of_user(#user) AS m",
+	}
 }

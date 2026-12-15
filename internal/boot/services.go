@@ -2,13 +2,13 @@ package boot
 
 import (
 	"context"
-	"slices"
 	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
 
 	"altalune.id/oagent/config"
+	"altalune.id/oagent/internal/admin"
 	"altalune.id/oagent/internal/agent"
 	"altalune.id/oagent/internal/apikey"
 	"altalune.id/oagent/internal/approval"
@@ -22,11 +22,13 @@ import (
 	"altalune.id/oagent/internal/kernel"
 	"altalune.id/oagent/internal/kernel/capabilities"
 	"altalune.id/oagent/internal/kernel/db"
+	"altalune.id/oagent/internal/kernel/limits"
 	"altalune.id/oagent/internal/kernel/mailqueue"
 	"altalune.id/oagent/internal/kernel/outbox"
 	"altalune.id/oagent/internal/kernel/ratelimit"
 	"altalune.id/oagent/internal/kernel/session"
 	"altalune.id/oagent/internal/kernel/storage"
+	"altalune.id/oagent/internal/kernel/tenant"
 	"altalune.id/oagent/internal/kernel/tokens"
 	"altalune.id/oagent/internal/kernel/usage"
 	"altalune.id/oagent/internal/knowledge"
@@ -50,6 +52,8 @@ const keyUsageInterval = 30 * time.Second
 
 // Services is every store and service the composition root wires.
 type Services struct {
+	Limits             *limits.Service
+	Admin              *admin.Service
 	OrgStore           org.Store
 	Orgs               *org.Service
 	ProjectStore       project.Store
@@ -125,20 +129,26 @@ func buildServices(k kernel.Kernel, cfg config.Config) *Services {
 
 	uow := db.NewTransactor(k.Pool)
 	caps := capabilities.From(capabilitiesConfig(cfg))
-	projects := project.NewService(projectStore, uow, k.Reporter.Unexpected)
+	lim := limits.NewService(limits.NewStore(k.Pool, cfg.Postgres.Schema, cfg.Postgres.TablePrefix), limitsConfig(cfg))
+	projects := project.NewService(projectStore, uow, k.Reporter.Unexpected).WithLimits(lim)
 	users := user.NewService(user.NewStore(k.Pool, cfg.Postgres.Schema, cfg.Postgres.TablePrefix), k.Reporter.Unexpected)
 	members := member.NewService(member.NewStore(k.Pool, cfg.Postgres.Schema, cfg.Postgres.TablePrefix), uow, k.Reporter.Unexpected).
-		WithOperatorSupport(caps.OperatorOrgSupport)
+		WithOperatorSupport(caps.OperatorOrgSupport).
+		WithLimits(lim).
+		WithStaff(caps.Staff)
 	orgs := org.NewService(orgStore, uow, k.Reporter.Unexpected).
 		WithCreation(caps.OrgCreation).
+		WithLimits(lim).
+		WithStaffLookup(members).
 		WithMemberRoles(orgMemberRoles{members: members}).
 		WithAfterCreate(func(ctx context.Context, o *org.Org) error {
-			if err := ownNewOrg(ctx, users, members, o); err != nil {
+			if err := ownNewOrg(ctx, members, o); err != nil {
 				return err
 			}
 			_, err := projects.Create(ctx, project.CreateRequest{OrgID: o.ID, Slug: project.DefaultSlug, Name: project.DefaultName})
 			return err
 		})
+	members.WithSystemOrg(systemOrgID{orgs: orgs})
 
 	sl := buildSealer(cfg.Secrets)
 	outboxStore := outbox.NewStore(k.Pool, cfg.Postgres.Schema, cfg.Postgres.TablePrefix)
@@ -158,7 +168,7 @@ func buildServices(k kernel.Kernel, cfg config.Config) *Services {
 	servers := configureMCPServers(mcpserver.NewService(serverStore, uow, k.Reporter.Unexpected).
 		WithSealer(sl).WithUsage(serverUsage{agents: agentStore}).WithProjects(projectOwners), cfg, k.Log)
 
-	agents := agent.NewService(agentStore, uow, k.Reporter.Unexpected).WithPublisher(webhooks).WithProjects(projectOwners).
+	agents := agent.NewService(agentStore, uow, k.Reporter.Unexpected).WithLimits(lim).WithPublisher(webhooks).WithProjects(projectOwners).
 		WithProviders(grantProviders{providers: providers}).WithMCPServers(grantServers{servers: servers}).
 		WithLocker(grantLocker{providers: providerStore, servers: serverStore}).WithWebSearch(grantWebSearch{web: webTools})
 
@@ -185,7 +195,7 @@ func buildServices(k kernel.Kernel, cfg config.Config) *Services {
 		From:       cfg.Mail.From,
 		BaseURL:    publicBase(cfg.HTTP),
 		Unexpected: k.Reporter.Unexpected,
-	})
+	}).WithLimits(lim)
 	authn := auth.NewService(auth.Deps{
 		Users:      users,
 		Members:    members,
@@ -213,6 +223,7 @@ func buildServices(k kernel.Kernel, cfg config.Config) *Services {
 
 	svcs := &Services{
 		ConsoleURL:         publicBase(cfg.HTTP) + "/console",
+		Limits:             lim,
 		OrgStore:           orgStore,
 		Orgs:               orgs,
 		ProjectStore:       projectStore,
@@ -275,6 +286,7 @@ func buildServices(k kernel.Kernel, cfg config.Config) *Services {
 	installer.WithTerms(svcs.Legal)
 	svcs.Memory = memoryService(svcs, cfg, uow, k.Reporter.Unexpected)
 	svcs.Agents.WithMemory(grantMemory{memory: svcs.Memory})
+	svcs.Admin = admin.NewService(lim, adminRefs{publicIDs: newPublicIDs(svcs)})
 	return svcs
 }
 
@@ -490,33 +502,54 @@ func noSeat(err error) error {
 	return err
 }
 
-type rowLocker interface {
-	Lock(ctx context.Context, id uuid.UUID) error
-}
-
 type orgOwners interface {
-	ListByUser(ctx context.Context, userID uuid.UUID) ([]*member.Membership, error)
 	Add(ctx context.Context, orgID, userID uuid.UUID, role member.Role) (*member.Membership, error)
 }
 
-// SECURITY: one owned org per person: the creator's row is locked, so two concurrent creations can't both pass the check.
-func ownNewOrg(ctx context.Context, users rowLocker, members orgOwners, o *org.Org) error {
+func ownNewOrg(ctx context.Context, members orgOwners, o *org.Org) error {
 	if !o.CreatedBy.Valid {
 		return nil
 	}
-	owner := o.CreatedBy.UUID
-	if err := users.Lock(ctx, owner); err != nil {
-		return err
-	}
-	ms, err := members.ListByUser(ctx, owner)
-	if err != nil {
-		return err
-	}
-	if slices.ContainsFunc(ms, func(m *member.Membership) bool { return m.Role == member.RoleOwner }) {
-		return &org.AlreadyOwnedError{}
-	}
-	_, err = members.Add(ctx, o.ID, owner, member.RoleOwner)
+	_, err := members.Add(ctx, o.ID, o.CreatedBy.UUID, member.RoleOwner)
 	return err
+}
+
+type systemOrgID struct{ orgs *org.Service }
+
+func (s systemOrgID) SystemOrgID(ctx context.Context) (uuid.UUID, error) {
+	o, err := s.orgs.System(ctx)
+	if org.IsNotFoundError(err) {
+		return uuid.Nil, nil
+	}
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return o.ID, nil
+}
+
+type adminRefs struct{ publicIDs }
+
+// NOTE: a project id reads only in its org's scope, so this tries each org; it serves the operator's limit listing alone.
+func (r adminRefs) ProjectPublicID(ctx context.Context, id uuid.UUID) (string, error) {
+	orgIDs, err := r.orgs.IDs(ctx)
+	if err != nil {
+		return "", err
+	}
+	for _, orgID := range orgIDs {
+		p, err := r.projects.Get(tenant.WithOrg(ctx, orgID), id)
+		if project.IsNotFoundError(err) {
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		return p.PublicID, nil
+	}
+	return "", &project.NotFoundError{ID: id.String()}
+}
+
+func limitsConfig(cfg config.Config) limits.Config {
+	return limits.Config{Cloud: cfg.Mode == config.ModeCloud, Contact: cfg.Compliance.ContactEmail}
 }
 
 type orgMemberRoles struct{ members *member.Service }

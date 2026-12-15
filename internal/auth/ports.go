@@ -128,7 +128,7 @@ type OIDCInvites interface {
 	Claim(ctx context.Context, seat *Seat, userID uuid.UUID) (bool, error)
 }
 
-// OrgCreator creates an org; with CreatedBy set, its creator owns it, once per person (org.Service and boot's after-create hook).
+// OrgCreator creates an org; with CreatedBy set, its creator owns it (org.Service and boot's after-create hook).
 type OrgCreator interface {
 	Create(ctx context.Context, req org.CreateRequest) (*org.Org, error)
 }

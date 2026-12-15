@@ -3,6 +3,7 @@ package invite
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/go-jet/jet/v2/postgres"
 	"github.com/go-jet/jet/v2/qrm"
@@ -54,6 +55,22 @@ func (s *postgresStore) ByPublicID(ctx context.Context, publicID string) (*Invit
 func (s *postgresStore) ResolveByPublicID(ctx context.Context, publicID string) (*Invite, error) {
 	// SECURITY: the definer never returns the hash, so TokenHash is empty; never Save it, reload it by id in a scoped unit of work.
 	return s.one(ctx, "ResolveByPublicID", postgres.RawStatement(s.byPublicID, postgres.RawArgs{"#publicID": publicID}))
+}
+
+// CountLive counts orgID's pending non-draft invites unexpired at now, other than the one for exceptEmail.
+func (s *postgresStore) CountLive(ctx context.Context, orgID uuid.UUID, exceptEmail string, now time.Time) (int64, error) {
+	t := s.invites
+	stmt := postgres.SELECT(postgres.COUNT(postgres.STAR).AS("count")).FROM(t).
+		WHERE(t.OrgID.EQ(postgres.UUID(orgID)).AND(t.AcceptedAt.IS_NULL()).AND(t.RevokedAt.IS_NULL()).
+			AND(t.Draft.IS_FALSE()).AND(t.ExpiresAt.GT(postgres.TimestampzT(now.UTC()))).
+			AND(t.Email.NOT_EQ(postgres.String(exceptEmail))))
+	var res struct {
+		Count int64 `alias:"count"`
+	}
+	if err := db.ReadPrimary(ctx, s.pool, func(q qrm.DB) error { return stmt.QueryContext(ctx, q, &res) }); err != nil {
+		return 0, fmt.Errorf("invite.postgres: CountLive: %w", err)
+	}
+	return res.Count, nil
 }
 
 // ListLive returns orgID's live invites and drafts with the inviter's name, or their email when the name is empty.

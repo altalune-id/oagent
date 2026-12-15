@@ -18,6 +18,8 @@ type Reader interface {
 	Resolve(ctx context.Context, publicID string) (Ref, error)
 	BySlug(ctx context.Context, orgID uuid.UUID, slug string) (*Project, error)
 	List(ctx context.Context, orgID uuid.UUID) ([]*Project, error)
+	// Count counts orgID's projects.
+	Count(ctx context.Context, orgID uuid.UUID) (int64, error)
 }
 
 // Writer writes Project aggregates.

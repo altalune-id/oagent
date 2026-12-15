@@ -34,6 +34,7 @@ import (
 	"altalune.id/oagent/internal/kernel/authn"
 	"altalune.id/oagent/internal/kernel/authz"
 	"altalune.id/oagent/internal/kernel/events"
+	"altalune.id/oagent/internal/kernel/limits"
 	"altalune.id/oagent/internal/kernel/tenant"
 	"altalune.id/oagent/internal/knowledge"
 	"altalune.id/oagent/internal/mcpserver"
@@ -82,7 +83,7 @@ func samples() []error {
 		errOf(org.NewOrg("new", "Acme", nobody)),
 		errOf(org.NewOrg("acme", "", nobody)),
 		&org.CreationDisabledError{},
-		&org.AlreadyOwnedError{},
+		apperror.New(apperror.CodeOrgAlreadyOwned, "You already own an organization"),
 
 		&project.NotFoundError{Slug: "web"},
 		&project.AlreadyExistsError{Slug: "web"},
@@ -270,6 +271,14 @@ func samples() []error {
 		&memory.StoreBackendOffError{Backend: "mem0"},
 		&modelprovider.InUseError{Reason: modelprovider.InUseEmbeddingModel, Model: "a"},
 		&modelprovider.InUseError{Reason: modelprovider.InUseTranscriptionModel, Model: "a"},
+		&limits.ReachedError{Key: limits.UserOrgsCreated, Max: 1},
+		&limits.ReachedError{Key: limits.UserOrgsJoined, Max: 5},
+		&limits.ReachedError{Key: limits.OrgMembers, Max: 5},
+		&limits.ReachedError{Key: limits.OrgProjects, Max: 4},
+		&limits.ReachedError{Key: limits.ProjectAgents, Max: 5},
+		&limits.InvalidTargetError{Key: "org.nope", Reason: limits.TargetUnknownKey},
+		&limits.InvalidTargetError{Key: limits.OrgProjects, Plan: "pro", Reason: limits.TargetUnknownPlan},
+		&limits.InvalidTargetError{Key: limits.OrgProjects, Reason: limits.TargetSubject},
 		&knowledge.SourceNotFoundError{},
 		&knowledge.InvalidSourceError{Reason: knowledge.SourceURLRequired},
 		&knowledge.InvalidSourceError{Reason: knowledge.SourceURLTooLong},

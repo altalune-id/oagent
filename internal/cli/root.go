@@ -25,6 +25,7 @@ import (
 	orgv1connect "altalune.id/oagent/gen/go/org/v1/orgv1connect"
 	projectv1connect "altalune.id/oagent/gen/go/project/v1/projectv1connect"
 	webhookv1connect "altalune.id/oagent/gen/go/webhook/v1/webhookv1connect"
+	"altalune.id/oagent/internal/admin"
 	"altalune.id/oagent/internal/agent"
 	"altalune.id/oagent/internal/apiclient"
 	"altalune.id/oagent/internal/apikey"
@@ -32,6 +33,7 @@ import (
 	"altalune.id/oagent/internal/auth"
 	"altalune.id/oagent/internal/boot"
 	"altalune.id/oagent/internal/channel"
+	"altalune.id/oagent/internal/kernel/limits"
 	"altalune.id/oagent/internal/knowledge"
 	"altalune.id/oagent/internal/memory"
 	"altalune.id/oagent/internal/org"
@@ -44,12 +46,15 @@ import (
 	"altalune.id/oagent/version"
 )
 
-// App is the running server the serve, mcp, user and member add commands drive.
+// App is the running server the serve, mcp, user, member add and admin commands drive.
 type App interface {
 	Run(ctx context.Context) error
 	RunMCP(ctx context.Context, orgPublicID string) error
 	SetPassword(ctx context.Context, email, password string) error
 	AddMember(ctx context.Context, email, orgPublicID string, role member.Role) (*member.Member, error)
+	ListLimits(ctx context.Context, plan string) (admin.LimitList, error)
+	SetLimit(ctx context.Context, t admin.Target, key string, value int64) (limits.Def, int64, error)
+	UnsetLimit(ctx context.Context, t admin.Target, key string) (limits.Def, int64, error)
 	Close(ctx context.Context) error
 }
 
@@ -184,6 +189,7 @@ func NewRootCmd(bootServer ServerBootFn, bootClient ClientBootFn) *cobra.Command
 		newServeCmd(bootServer),
 		newMCPCmd(bootServer),
 		markOperator(user.NewCmd(setPasswordFn(bootServer))),
+		markOperator(admin.NewCmd(admin.NewLimitsCmd(listLimitsFn(bootServer), setLimitFn(bootServer), unsetLimitFn(bootServer)))),
 		authCmd,
 		orgCmd,
 		memberCmd,
@@ -387,6 +393,36 @@ func addMemberFn(bootServer ServerBootFn) member.AddFn {
 			return err
 		})
 		return m, err
+	}
+}
+
+func listLimitsFn(bootServer ServerBootFn) admin.ListLimitsFn {
+	return func(ctx context.Context, plan string) (l admin.LimitList, err error) {
+		err = withOperatorApp(ctx, bootServer, func(app App) error {
+			l, err = app.ListLimits(ctx, plan)
+			return err
+		})
+		return l, err
+	}
+}
+
+func setLimitFn(bootServer ServerBootFn) admin.SetLimitFn {
+	return func(ctx context.Context, t admin.Target, key string, value int64) (d limits.Def, v int64, err error) {
+		err = withOperatorApp(ctx, bootServer, func(app App) error {
+			d, v, err = app.SetLimit(ctx, t, key, value)
+			return err
+		})
+		return d, v, err
+	}
+}
+
+func unsetLimitFn(bootServer ServerBootFn) admin.UnsetLimitFn {
+	return func(ctx context.Context, t admin.Target, key string) (d limits.Def, v int64, err error) {
+		err = withOperatorApp(ctx, bootServer, func(app App) error {
+			d, v, err = app.UnsetLimit(ctx, t, key)
+			return err
+		})
+		return d, v, err
 	}
 }
 

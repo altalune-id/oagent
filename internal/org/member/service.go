@@ -12,6 +12,7 @@ import (
 	"altalune.id/oagent/apperror"
 	"altalune.id/oagent/internal/kernel/authz"
 	"altalune.id/oagent/internal/kernel/db"
+	"altalune.id/oagent/internal/kernel/limits"
 	"altalune.id/oagent/internal/kernel/tenant"
 	"altalune.id/oagent/internal/org/member/views"
 	"altalune.id/oagent/mailer"
@@ -29,6 +30,9 @@ type Service struct {
 	directory  Directory
 	afterLock  func()
 	opSupport  bool
+	limits     Limits
+	systemOrg  SystemOrg
+	staff      bool
 }
 
 // NewService builds a Service over store; role changes and removals run as units of work on uow.
@@ -54,17 +58,108 @@ func (s *Service) WithOperatorSupport(on bool) *Service {
 	return s
 }
 
-// Add makes userID a member of orgID with role.
+// WithLimits makes every membership insert check the user.orgs_joined and org.members limits.
+func (s *Service) WithLimits(l Limits) *Service {
+	s.limits = l
+	return s
+}
+
+// WithSystemOrg names the system org, which user.orgs_joined does not count and whose owners and admins are staff.
+func (s *Service) WithSystemOrg(o SystemOrg) *Service {
+	s.systemOrg = o
+	return s
+}
+
+// WithStaff turns staff on, so owners and admins of the system org skip the user limits; it is off in self-hosted.
+func (s *Service) WithStaff(on bool) *Service {
+	s.staff = on
+	return s
+}
+
+// IsStaff reports whether userID is staff: staff is on and they hold the built-in owner or admin role in the system org.
+func (s *Service) IsStaff(ctx context.Context, userID uuid.UUID) (bool, error) {
+	if !s.staff || s.systemOrg == nil {
+		return false, nil
+	}
+	sys, err := s.systemOrg.SystemOrgID(ctx)
+	if err != nil {
+		return false, s.errOrReport(ctx, "member: is staff", err)
+	}
+	ms, err := s.store.Joined(ctx, userID)
+	if err != nil {
+		return false, s.errOrReport(ctx, "member: is staff", err)
+	}
+	return IsStaff(ms, sys), nil
+}
+
+// Add makes userID a member of orgID with role; it joins the transaction on ctx.
 func (s *Service) Add(ctx context.Context, orgID, userID uuid.UUID, role Role) (*Membership, error) {
 	ctx = tenant.WithOrg(ctx, orgID)
 	m, err := New(orgID, userID, role)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.store.Add(ctx, m); err != nil {
+	err = s.uow.RunInTx(ctx, func(ctx context.Context) error {
+		if err := s.checkJoin(ctx, orgID, userID); err != nil {
+			return err
+		}
+		return s.store.Add(ctx, m)
+	})
+	if err != nil {
 		return nil, s.errOrReport(ctx, "member: add", err)
 	}
 	return m, nil
+}
+
+// SECURITY: runs in the insert's transaction after locking the user then org rows, so concurrent joins cannot both pass a limit.
+func (s *Service) checkJoin(ctx context.Context, orgID, userID uuid.UUID) error {
+	if s.limits == nil {
+		return nil
+	}
+	user := limits.Subject{Kind: limits.SubjectUser, ID: userID}
+	org := limits.Subject{Kind: limits.SubjectOrg, ID: orgID}
+	if err := s.limits.Lock(ctx, user, org); err != nil {
+		return err
+	}
+	if _, err := s.store.Find(ctx, orgID, userID); !IsNotFoundError(err) {
+		return err
+	}
+	if err := s.checkJoined(ctx, orgID, user); err != nil {
+		return err
+	}
+	n, err := s.store.CountMembers(ctx, orgID)
+	if err != nil {
+		return err
+	}
+	return s.limits.Check(ctx, limits.OrgMembers, org, n)
+}
+
+func (s *Service) checkJoined(ctx context.Context, orgID uuid.UUID, user limits.Subject) error {
+	sys := uuid.Nil
+	if s.systemOrg != nil {
+		id, err := s.systemOrg.SystemOrgID(ctx)
+		if err != nil {
+			return err
+		}
+		sys = id
+	}
+	if orgID == sys {
+		return nil
+	}
+	ms, err := s.store.Joined(ctx, user.ID)
+	if err != nil {
+		return err
+	}
+	if s.staff && IsStaff(ms, sys) {
+		return nil
+	}
+	joined := int64(0)
+	for _, m := range ms {
+		if m.OrgID != sys {
+			joined++
+		}
+	}
+	return s.limits.Check(ctx, limits.UserOrgsJoined, user, joined)
 }
 
 // Find returns the membership of userID in orgID.
@@ -93,6 +188,16 @@ func (s *Service) CountOwners(ctx context.Context, orgID uuid.UUID) (int, error)
 	n, err := s.store.CountOwners(ctx, orgID)
 	if err != nil {
 		return 0, s.errOrReport(ctx, "member: count owners", err)
+	}
+	return n, nil
+}
+
+// CountMembers returns how many members orgID has; it joins the transaction on ctx.
+func (s *Service) CountMembers(ctx context.Context, orgID uuid.UUID) (int64, error) {
+	ctx = tenant.WithOrg(ctx, orgID)
+	n, err := s.store.CountMembers(ctx, orgID)
+	if err != nil {
+		return 0, s.errOrReport(ctx, "member: count members", err)
 	}
 	return n, nil
 }
@@ -184,6 +289,9 @@ func (s *Service) AddExisting(ctx context.Context, r Requester, orgID, userID uu
 		if err := authorize(ctx, nil, &Membership{OrgID: orgID, UserID: userID}); err != nil {
 			return err
 		}
+		if err := s.checkJoin(ctx, orgID, userID); err != nil {
+			return err
+		}
 		return s.store.Add(ctx, m)
 	})
 	if err != nil {
@@ -199,7 +307,13 @@ func (s *Service) AddFromInvite(ctx context.Context, orgID, userID uuid.UUID, ro
 	if err != nil {
 		return false, err
 	}
-	added, err = s.store.AddIfAbsent(ctx, m)
+	err = s.uow.RunInTx(ctx, func(ctx context.Context) error {
+		if err := s.checkJoin(ctx, orgID, userID); err != nil {
+			return err
+		}
+		added, err = s.store.AddIfAbsent(ctx, m)
+		return err
+	})
 	if err != nil {
 		return false, s.errOrReport(ctx, "member: add from invite", err)
 	}

@@ -8,8 +8,9 @@ import (
 	"altalune.id/oagent/internal/project"
 )
 
-// ProjectStore is a project.Store test double that returns its configured values or Err.
+// ProjectStore is a project.Store test double that returns its configured values or Err; Count reports Existing.
 type ProjectStore struct {
+	Existing  int64
 	Err       error
 	Project   *project.Project
 	Projects  []*project.Project
@@ -29,6 +30,9 @@ func (f *ProjectStore) Save(ctx context.Context, p *project.Project) error {
 	}
 	return f.Err
 }
+
+// Count implements project.Store.
+func (f *ProjectStore) Count(context.Context, uuid.UUID) (int64, error) { return f.Existing, f.Err }
 
 // SetEnvironment implements project.Store; it sets Project's tag or returns Err.
 func (f *ProjectStore) SetEnvironment(_ context.Context, _ uuid.UUID, env string) error {

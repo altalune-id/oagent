@@ -6,6 +6,7 @@ import (
 	"github.com/google/uuid"
 
 	"altalune.id/oagent/internal/kernel/events"
+	"altalune.id/oagent/internal/kernel/limits"
 )
 
 // Publisher fans a domain event out to its subscribers; the webhook module implements it.
@@ -68,4 +69,10 @@ type WebSearch interface {
 // Locker share-locks a version's providers and servers until the unit of work ends; a gone one answers *InvalidGrantError.
 type Locker interface {
 	LockShared(ctx context.Context, providerIDs, serverIDs []uuid.UUID) error
+}
+
+// Limits locks the subject a create counts against and checks a count against its limit; both join the transaction on ctx.
+type Limits interface {
+	Lock(ctx context.Context, subs ...limits.Subject) error
+	Check(ctx context.Context, key limits.Key, sub limits.Subject, used int64) error
 }

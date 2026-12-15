@@ -153,6 +153,9 @@ const (
 	CodeWebSecretsUnavailable        Code = "WEB003"
 	CodeHTTPSecretNotFound           Code = "WEB004"
 	CodeHTTPSecretLimitReached       Code = "WEB005"
+
+	CodeLimitReached       Code = "LIM001"
+	CodeLimitInvalidTarget Code = "LIM002"
 )
 
 var kinds = map[Code]Kind{
@@ -305,4 +308,7 @@ var kinds = map[Code]Kind{
 	CodeWebSecretsUnavailable:        KindFailedPrecondition,
 	CodeHTTPSecretNotFound:           KindNotFound,
 	CodeHTTPSecretLimitReached:       KindResourceExhausted,
+
+	CodeLimitReached:       KindFailedPrecondition,
+	CodeLimitInvalidTarget: KindInvalid,
 }

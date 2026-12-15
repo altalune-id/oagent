@@ -58,6 +58,36 @@ func (s *postgresStore) CountOwners(ctx context.Context, orgID uuid.UUID) (int, 
 	return int(res.Count), nil
 }
 
+// CountMembers counts orgID's memberships.
+func (s *postgresStore) CountMembers(ctx context.Context, orgID uuid.UUID) (int64, error) {
+	t := s.memberships
+	stmt := postgres.SELECT(postgres.COUNT(postgres.STAR).AS("count")).FROM(t).WHERE(t.OrgID.EQ(postgres.UUID(orgID)))
+	var res struct {
+		Count int64 `alias:"count"`
+	}
+	if err := db.ReadPrimary(ctx, s.pool, func(q qrm.DB) error { return stmt.QueryContext(ctx, q, &res) }); err != nil {
+		return 0, fmt.Errorf("member.postgres: CountMembers: %w", err)
+	}
+	return res.Count, nil
+}
+
+// Joined returns every org userID belongs to and the role held there, through the list_memberships_of_user definer.
+func (s *postgresStore) Joined(ctx context.Context, userID uuid.UUID) ([]*Membership, error) {
+	var rows []struct {
+		OrgID uuid.UUID `alias:"memberships.org_id"`
+		Role  string    `alias:"memberships.role"`
+	}
+	stmt := postgres.RawStatement(s.joinedStmt, postgres.RawArgs{"#user": userID})
+	if err := db.ReadPrimary(ctx, s.pool, func(q qrm.DB) error { return stmt.QueryContext(ctx, q, &rows) }); err != nil && !db.IsNoRows(err) {
+		return nil, fmt.Errorf("member.postgres: Joined: %w", err)
+	}
+	out := make([]*Membership, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, &Membership{OrgID: r.OrgID, UserID: userID, Role: Role(r.Role)})
+	}
+	return out, nil
+}
+
 // ListByOrg returns orgID's members with their email and name, owners first, then admins, then members, each by email.
 func (s *postgresStore) ListByOrg(ctx context.Context, orgID uuid.UUID) ([]Member, error) {
 	t, u := s.memberships, s.users

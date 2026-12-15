@@ -11,6 +11,7 @@ import (
 	"altalune.id/oagent/apperror"
 	"altalune.id/oagent/internal/kernel/db"
 	"altalune.id/oagent/internal/kernel/events"
+	"altalune.id/oagent/internal/kernel/limits"
 	"altalune.id/oagent/internal/kernel/tenant"
 	"altalune.id/oagent/internal/legal"
 	"altalune.id/oagent/internal/org/invite/views"
@@ -51,6 +52,7 @@ type Service struct {
 	unexpected apperror.UnexpectedFunc
 	now        func() time.Time
 	afterLive  func()
+	limits     Limits
 }
 
 // NewService builds a Service from d.
@@ -64,6 +66,12 @@ func NewService(d Deps) *Service {
 // WithClock sets the clock the service reads.
 func (s *Service) WithClock(now func() time.Time) *Service {
 	s.now = now
+	return s
+}
+
+// WithLimits makes sending an invite check org.members, counting members and pending invites.
+func (s *Service) WithLimits(l Limits) *Service {
+	s.limits = l
 	return s
 }
 
@@ -85,6 +93,9 @@ func (s *Service) Create(ctx context.Context, r member.Requester, orgID uuid.UUI
 		}
 		inv, err := s.claim(ctx, a, orgID, email)
 		if err != nil {
+			return err
+		}
+		if err := s.checkSeats(ctx, orgID, email); err != nil {
 			return err
 		}
 		inv.Role = role
@@ -177,6 +188,11 @@ func (s *Service) Resend(ctx context.Context, r member.Requester, orgID, inviteI
 		if err != nil {
 			return err
 		}
+		if inv.expired(s.now()) {
+			if err := s.checkSeats(ctx, orgID, inv.Email); err != nil {
+				return err
+			}
+		}
 		out, err = s.issue(ctx, inv)
 		return err
 	})
@@ -252,6 +268,9 @@ func (s *Service) ConfirmDraft(ctx context.Context, r member.Requester, orgID, i
 		}
 		if inv.expired(s.now()) {
 			return &DraftExpiredError{}
+		}
+		if err := s.checkSeats(ctx, orgID, inv.Email); err != nil {
+			return err
 		}
 		out, err = s.issue(ctx, inv)
 		return err
@@ -440,6 +459,25 @@ func (s *Service) claim(ctx context.Context, a member.Actor, orgID uuid.UUID, em
 	}
 	inv.InvitedBy, inv.EmailOnly = a.UserID, false
 	return inv, nil
+}
+
+func (s *Service) checkSeats(ctx context.Context, orgID uuid.UUID, email string) error {
+	if s.limits == nil {
+		return nil
+	}
+	org := limits.Subject{Kind: limits.SubjectOrg, ID: orgID}
+	if err := s.limits.Lock(ctx, org); err != nil {
+		return err
+	}
+	members, err := s.members.CountMembers(ctx, orgID)
+	if err != nil {
+		return err
+	}
+	pending, err := s.store.CountLive(ctx, orgID, email, s.now())
+	if err != nil {
+		return err
+	}
+	return s.limits.Check(ctx, limits.OrgMembers, org, members+pending)
 }
 
 func (s *Service) locked(ctx context.Context, r member.Requester, orgID, inviteID uuid.UUID, wantDraft bool) (*Invite, error) {

@@ -20,6 +20,7 @@ import (
 	orgv1connect "altalune.id/oagent/gen/go/org/v1/orgv1connect"
 	projectv1connect "altalune.id/oagent/gen/go/project/v1/projectv1connect"
 	webhookv1connect "altalune.id/oagent/gen/go/webhook/v1/webhookv1connect"
+	"altalune.id/oagent/internal/admin"
 	"altalune.id/oagent/internal/agent"
 	"altalune.id/oagent/internal/apiclient"
 	"altalune.id/oagent/internal/apikey"
@@ -88,6 +89,30 @@ func TestCLI_JSONHoldsNoUUID(t *testing.T) {
 		assert.NotEmpty(t, strings.TrimSpace(buf.String()), "%v", args)
 		assert.Empty(t, uuidShaped.FindAllString(buf.String(), -1), "%v printed a UUID: %s", args, buf.String())
 	}
+
+	adm := f.svcs.Admin
+	for _, o := range []struct {
+		target admin.Target
+		key    string
+	}{
+		{admin.Target{OrgID: s.pub.org}, "org.projects"},
+		{admin.Target{UserID: f.owner.PublicID}, "user.orgs_joined"},
+		{admin.Target{ProjectID: s.pub.project}, "project.agents"},
+	} {
+		_, _, err := adm.SetLimit(t.Context(), o.target, o.key, 9)
+		require.NoError(t, err)
+	}
+	buf := new(bytes.Buffer)
+	root := &cobra.Command{Use: "oagent", SilenceUsage: true, SilenceErrors: true}
+	root.PersistentFlags().String("output", "", "")
+	root.AddGroup(&cobra.Group{ID: "tenancy", Title: "tenancy"})
+	root.AddCommand(admin.NewCmd(admin.NewLimitsCmd(adm.ListLimits, adm.SetLimit, adm.UnsetLimit)))
+	root.SetOut(buf)
+	root.SetErr(buf)
+	root.SetArgs([]string{"admin", "limits", "list", "--output", "json"})
+	require.NoError(t, root.ExecuteContext(t.Context()), buf.String())
+	assert.Contains(t, buf.String(), s.pub.project, "a project override names the project")
+	assert.Empty(t, uuidShaped.FindAllString(buf.String(), -1), "admin limits list printed a UUID: %s", buf.String())
 }
 
 // SECURITY: an operator's active org is not org B, so these reads resolve B's public ids through the lookup functions, then scope to B.

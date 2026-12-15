@@ -422,3 +422,17 @@ func TestProjectStore_ResolveNamesTheOrgWithoutAScope(t *testing.T) {
 		assert.True(t, project.IsNotFoundError(err), "%q is not a public id", bad)
 	}
 }
+
+func TestProjectStore_CountIsPerOrg(t *testing.T) {
+	f := newProjectFixture(t)
+	ctx := t.Context()
+	orgID, other := f.seedOrg(t, "acme"), f.seedOrg(t, "other")
+	for _, slug := range []string{"one", "two"} {
+		require.NoError(t, f.projects.Save(tenant.Into(ctx, tenant.Context{OrgID: orgID}), newProject(t, orgID, slug, uuid.Nil)))
+	}
+	require.NoError(t, f.projects.Save(tenant.Into(ctx, tenant.Context{OrgID: other}), newProject(t, other, "one", uuid.Nil)))
+
+	n, err := f.projects.Count(tenant.Into(ctx, tenant.Context{OrgID: orgID}), orgID)
+	require.NoError(t, err)
+	assert.Equal(t, int64(2), n)
+}

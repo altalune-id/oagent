@@ -127,3 +127,5 @@ WEB002 WebSearchSecretRequired
 WEB003 WebSecretsUnavailable
 WEB004 HTTPSecretNotFound
 WEB005 HTTPSecretLimitReached
+LIM001 LimitReached
+LIM002 LimitInvalidTarget

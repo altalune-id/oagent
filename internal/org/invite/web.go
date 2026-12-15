@@ -1,6 +1,7 @@
 package invite
 
 import (
+	"errors"
 	"net/http"
 	"net/url"
 	"slices"
@@ -10,6 +11,7 @@ import (
 
 	"altalune.id/oagent/apperror"
 	"altalune.id/oagent/internal/auth"
+	"altalune.id/oagent/internal/kernel/limits"
 	"altalune.id/oagent/internal/kernel/ratelimit"
 	"altalune.id/oagent/internal/kernel/session"
 	"altalune.id/oagent/internal/org/invite/views"
@@ -186,6 +188,14 @@ func (h *Web) postAccept(w http.ResponseWriter, r *http.Request) {
 		}
 		h.render(w, r, http.StatusForbidden, v)
 		return
+	case limits.IsReachedError(err):
+		v, lerr := h.landing(r, inv)
+		if lerr != nil {
+			h.o.Kit.Fail(w, r, "web: invite accept", lerr)
+			return
+		}
+		h.joinFailed(w, r, inv, v, err)
+		return
 	case err != nil:
 		h.failed(w, r, inv, err)
 		return
@@ -329,6 +339,11 @@ func goneMessage(r Reason) string {
 func (h *Web) joinFailed(w http.ResponseWriter, r *http.Request, inv *Invite, v views.LandingData, err error) {
 	if ReasonOf(err) != "" {
 		h.failed(w, r, inv, err)
+		return
+	}
+	if re, ok := errors.AsType[*limits.ReachedError](err); ok {
+		v.Error = re.ToAppError().Message()
+		h.render(w, r, http.StatusConflict, v)
 		return
 	}
 	ae, ok := apperror.AsAppError(err)

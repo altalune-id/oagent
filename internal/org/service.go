@@ -8,6 +8,7 @@ import (
 
 	"altalune.id/oagent/apperror"
 	"altalune.id/oagent/internal/kernel/db"
+	"altalune.id/oagent/internal/kernel/limits"
 	"altalune.id/oagent/internal/kernel/tenant"
 	slugpkg "altalune.id/oagent/slug"
 )
@@ -22,6 +23,8 @@ type Service struct {
 	afterCreate     func(ctx context.Context, o *Org) error
 	creationAllowed bool
 	memberRoles     MemberRoles
+	limits          Limits
+	staff           Staff
 }
 
 // NewService builds a Service over store; Create runs as one unit of work on uow and is allowed until WithCreation(false).
@@ -56,6 +59,18 @@ func (s *Service) MemberRoles(ctx context.Context, userID uuid.UUID) (map[uuid.U
 	return roles, nil
 }
 
+// WithLimits makes Create check the user.orgs_created limit.
+func (s *Service) WithLimits(l Limits) *Service {
+	s.limits = l
+	return s
+}
+
+// WithStaffLookup exempts staff from the user.orgs_created limit.
+func (s *Service) WithStaffLookup(st Staff) *Service {
+	s.staff = st
+	return s
+}
+
 // WithAfterCreate registers a hook run after an org is created (e.g. to seed a default project).
 func (s *Service) WithAfterCreate(hook func(ctx context.Context, o *Org) error) *Service {
 	s.afterCreate = hook
@@ -83,6 +98,9 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (*Org, error) {
 		// SECURITY: orgs and their first rows are scoped by the new org's own id, never the caller's active org.
 		scoped := tenant.Into(ctx, tenant.Context{OrgID: o.ID, UserID: req.CreatedBy})
 		return o, s.uow.RunInTx(scoped, func(ctx context.Context) error {
+			if err := s.checkCreate(ctx, req.CreatedBy); err != nil {
+				return err
+			}
 			if err := s.store.Save(ctx, o); err != nil {
 				return err
 			}
@@ -107,6 +125,27 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (*Org, error) {
 		return nil, s.errOrReport(ctx, "org: create", err)
 	}
 	return o, nil
+}
+
+func (s *Service) checkCreate(ctx context.Context, userID uuid.UUID) error {
+	if s.limits == nil || userID == uuid.Nil {
+		return nil
+	}
+	if s.staff != nil {
+		staff, err := s.staff.IsStaff(ctx, userID)
+		if err != nil || staff {
+			return err
+		}
+	}
+	user := limits.Subject{Kind: limits.SubjectUser, ID: userID}
+	if err := s.limits.Lock(ctx, user); err != nil {
+		return err
+	}
+	n, err := s.store.CountCreatedBy(ctx, userID)
+	if err != nil {
+		return err
+	}
+	return s.limits.Check(ctx, limits.UserOrgsCreated, user, n)
 }
 
 // CreateSystem persists the system org, skipping the creation gate and after-create hook; an empty slug becomes "default" if free.
@@ -232,7 +271,7 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, name, slug string) (
 }
 
 func (s *Service) errOrReport(ctx context.Context, message string, err error) error {
-	if IsExpectedError(err) {
+	if IsExpectedError(err) || limits.IsReachedError(err) {
 		return err
 	}
 	return s.unexpected(ctx, message, err)

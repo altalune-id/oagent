@@ -495,5 +495,15 @@
   "apperror.WEB005": "This project already has the maximum of {max} API secrets",
   "scope.memory_read": "See memory stores and what agents remember about people",
   "scope.memory_write": "Create and delete memory stores, and delete what agents remember about people",
-  "scope.enduser_write": "Delete people and everything kept about them"
+  "scope.enduser_write": "Delete people and everything kept about them",
+  "apperror.LIM001": "The limit of {max} was reached; ask support or your administrator to raise it",
+  "apperror.LIM001_user_orgs_created": "This account has reached its limit of {max} organizations created; ask support or your administrator to raise it",
+  "apperror.LIM001_user_orgs_joined": "This account has reached its limit of {max} organizations joined; ask support or your administrator to raise it",
+  "apperror.LIM001_org_members": "This organization has reached its limit of {max} members and pending invites; ask support or your administrator to raise it",
+  "apperror.LIM001_org_projects": "This organization has reached its limit of {max} projects; ask support or your administrator to raise it",
+  "apperror.LIM001_project_agents": "This project has reached its limit of {max} agents; ask support or your administrator to raise it",
+  "apperror.LIM002": "The limit target {key} is not valid",
+  "apperror.LIM002_unknown_key": "There is no limit named {key}",
+  "apperror.LIM002_unknown_plan": "There is no plan named {plan}",
+  "apperror.LIM002_subject": "The limit {key} does not apply to this kind of target"
 }

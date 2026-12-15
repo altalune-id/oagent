@@ -36,6 +36,7 @@ type pgFixture struct {
 	svc     *invite.Service
 	org     *org.Org
 	owner   *user.User
+	schema  string
 	clock   time.Time
 	mu      sync.Mutex
 }
@@ -63,7 +64,7 @@ func newPGFixture(t *testing.T) *pgFixture {
 	pool, _, schema := pgtest.MigratedRLS(t)
 	unexpected := apperror.NewReporter(nil, false).Unexpected
 	f := &pgFixture{
-		t: t, ctx: t.Context(), pool: pool, store: invite.NewStore(pool, schema, ""),
+		t: t, ctx: t.Context(), pool: pool, schema: schema, store: invite.NewStore(pool, schema, ""),
 		users: user.NewStore(pool, schema, ""), clock: time.Now().UTC(),
 	}
 	memberStore := member.NewStore(pool, schema, "")

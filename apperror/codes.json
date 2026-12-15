@@ -127,5 +127,7 @@
   { "code": "WEB002", "name": "WebSearchSecretRequired", "kind": "invalid", "params": [], "reasons": [] },
   { "code": "WEB003", "name": "WebSecretsUnavailable", "kind": "failed_precondition", "params": [], "reasons": [] },
   { "code": "WEB004", "name": "HTTPSecretNotFound", "kind": "not_found", "params": [], "reasons": [] },
-  { "code": "WEB005", "name": "HTTPSecretLimitReached", "kind": "resource_exhausted", "params": ["max"], "reasons": [] }
+  { "code": "WEB005", "name": "HTTPSecretLimitReached", "kind": "resource_exhausted", "params": ["max"], "reasons": [] },
+  { "code": "LIM001", "name": "LimitReached", "kind": "failed_precondition", "params": ["max"], "reasons": ["user_orgs_created", "user_orgs_joined", "org_members", "org_projects", "project_agents"] },
+  { "code": "LIM002", "name": "LimitInvalidTarget", "kind": "invalid", "params": ["key", "plan"], "reasons": ["unknown_key", "unknown_plan", "subject"] }
 ]

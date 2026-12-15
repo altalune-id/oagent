@@ -27,6 +27,8 @@ type Store interface {
 	MarkAccepted(ctx context.Context, id, userID uuid.UUID, now time.Time) (*Invite, error)
 	// Revoke sets revoked_at on the invite id at now, only while it is live.
 	Revoke(ctx context.Context, id uuid.UUID, now time.Time) error
+	// CountLive counts orgID's pending non-draft invites unexpired at now, other than the one for exceptEmail.
+	CountLive(ctx context.Context, orgID uuid.UUID, exceptEmail string, now time.Time) (int64, error)
 	// ListLive returns orgID's live invites and drafts with the inviter's name, oldest first.
 	ListLive(ctx context.Context, orgID uuid.UUID) ([]*Invite, error)
 }

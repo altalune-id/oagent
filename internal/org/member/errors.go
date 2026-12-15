@@ -8,6 +8,7 @@ import (
 
 	"altalune.id/oagent/apperror"
 	"altalune.id/oagent/internal/kernel/authz"
+	"altalune.id/oagent/internal/kernel/limits"
 )
 
 // NotFoundError reports that the user is not a member of the org.
@@ -129,5 +130,6 @@ func IsSelfChangeError(err error) bool {
 // IsExpectedError reports whether err is a domain outcome callers handle, not an incident to report.
 func IsExpectedError(err error) bool {
 	return IsNotFoundError(err) || IsAlreadyMemberError(err) || IsInvalidRoleError(err) ||
-		IsLastOwnerError(err) || IsRoleNotAllowedError(err) || IsSelfChangeError(err) || authz.IsForbiddenError(err)
+		IsLastOwnerError(err) || IsRoleNotAllowedError(err) || IsSelfChangeError(err) || authz.IsForbiddenError(err) ||
+		limits.IsReachedError(err)
 }

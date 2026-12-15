@@ -495,5 +495,15 @@
   "apperror.WEB005": "Proyek ini sudah mencapai batas {max} rahasia API",
   "scope.memory_read": "Lihat penyimpanan memori dan yang diingat agen tentang orang",
   "scope.memory_write": "Buat dan hapus penyimpanan memori, serta hapus yang diingat agen tentang orang",
-  "scope.enduser_write": "Hapus orang beserta semua yang disimpan tentang mereka"
+  "scope.enduser_write": "Hapus orang beserta semua yang disimpan tentang mereka",
+  "apperror.LIM001": "Batas {max} sudah tercapai; minta dukungan atau administrator Anda untuk menaikkannya",
+  "apperror.LIM001_user_orgs_created": "Akun ini sudah mencapai batas {max} organisasi yang dibuat; minta dukungan atau administrator Anda untuk menaikkannya",
+  "apperror.LIM001_user_orgs_joined": "Akun ini sudah mencapai batas {max} organisasi yang diikuti; minta dukungan atau administrator Anda untuk menaikkannya",
+  "apperror.LIM001_org_members": "Organisasi ini sudah mencapai batas {max} anggota dan undangan yang tertunda; minta dukungan atau administrator Anda untuk menaikkannya",
+  "apperror.LIM001_org_projects": "Organisasi ini sudah mencapai batas {max} proyek; minta dukungan atau administrator Anda untuk menaikkannya",
+  "apperror.LIM001_project_agents": "Proyek ini sudah mencapai batas {max} agen; minta dukungan atau administrator Anda untuk menaikkannya",
+  "apperror.LIM002": "Target batas {key} tidak valid",
+  "apperror.LIM002_unknown_key": "Tidak ada batas bernama {key}",
+  "apperror.LIM002_unknown_plan": "Tidak ada paket bernama {plan}",
+  "apperror.LIM002_subject": "Batas {key} tidak berlaku untuk jenis target ini"
 }

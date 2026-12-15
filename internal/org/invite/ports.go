@@ -9,6 +9,7 @@ import (
 
 	"altalune.id/oagent/internal/auth"
 	"altalune.id/oagent/internal/kernel/events"
+	"altalune.id/oagent/internal/kernel/limits"
 	"altalune.id/oagent/internal/kernel/session"
 	"altalune.id/oagent/internal/legal"
 	"altalune.id/oagent/internal/org/member"
@@ -20,6 +21,13 @@ import (
 type Members interface {
 	ActorFor(ctx context.Context, r member.Requester, orgID uuid.UUID) (member.Actor, error)
 	AddFromInvite(ctx context.Context, orgID, userID uuid.UUID, role member.Role) (bool, error)
+	CountMembers(ctx context.Context, orgID uuid.UUID) (int64, error)
+}
+
+// Limits locks the org an invite counts against and checks the seat count against org.members; both join the transaction on ctx.
+type Limits interface {
+	Lock(ctx context.Context, subs ...limits.Subject) error
+	Check(ctx context.Context, key limits.Key, sub limits.Subject, used int64) error
 }
 
 // Mail queues an email; it joins the transaction on ctx.

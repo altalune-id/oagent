@@ -5,6 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"altalune.id/oagent/internal/kernel/limits"
 	"altalune.id/oagent/mailer"
 )
 
@@ -56,4 +57,15 @@ type Refs interface {
 	OrgID(ctx context.Context, publicID string) (id uuid.UUID, ok bool, err error)
 	UserID(ctx context.Context, publicID string) (id uuid.UUID, ok bool, err error)
 	UserPublicID(ctx context.Context, id uuid.UUID) (string, error)
+}
+
+// Limits locks the subjects a join counts against and checks a count against its limit; both join the transaction on ctx.
+type Limits interface {
+	Lock(ctx context.Context, subs ...limits.Subject) error
+	Check(ctx context.Context, key limits.Key, sub limits.Subject, used int64) error
+}
+
+// SystemOrg names the deployment's system org; boot adapts the org service to it.
+type SystemOrg interface {
+	SystemOrgID(ctx context.Context) (uuid.UUID, error)
 }

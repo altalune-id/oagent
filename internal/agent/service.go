@@ -13,6 +13,7 @@ import (
 	"altalune.id/oagent/apperror"
 	"altalune.id/oagent/internal/kernel/db"
 	"altalune.id/oagent/internal/kernel/events"
+	"altalune.id/oagent/internal/kernel/limits"
 	"altalune.id/oagent/internal/kernel/tenant"
 	slugpkg "altalune.id/oagent/slug"
 )
@@ -32,11 +33,18 @@ type Service struct {
 	knowledge  Knowledge
 	memory     Memory
 	webSearch  WebSearch
+	limits     Limits
 }
 
 // NewService builds a Service over store; a save and its event run as one unit of work on uow.
 func NewService(store Store, uow db.Transactor, unexpected apperror.UnexpectedFunc) *Service {
 	return &Service{store: store, uow: uow, unexpected: unexpected}
+}
+
+// WithLimits makes Create check the project.agents limit.
+func (s *Service) WithLimits(l Limits) *Service {
+	s.limits = l
+	return s
 }
 
 // WithPublisher emits agent.created/agent.updated events through p; nil disables emission.
@@ -119,10 +127,34 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (*Agent, error)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.saveAndPublish(ctx, events.AgentCreated, a); err != nil {
+	if err := s.create(ctx, a); err != nil {
 		return nil, s.errOrReport(ctx, "agent: create", err)
 	}
 	return a, nil
+}
+
+func (s *Service) create(ctx context.Context, a *Agent) error {
+	return s.uow.RunInTx(ctx, func(ctx context.Context) error {
+		if err := s.checkAgents(ctx, a.ProjectID); err != nil {
+			return err
+		}
+		return s.saveAndPublish(ctx, events.AgentCreated, a)
+	})
+}
+
+func (s *Service) checkAgents(ctx context.Context, projectID uuid.UUID) error {
+	if s.limits == nil {
+		return nil
+	}
+	project := limits.Subject{Kind: limits.SubjectProject, ID: projectID}
+	if err := s.limits.Lock(ctx, project); err != nil {
+		return err
+	}
+	n, err := s.store.CountInProject(ctx, projectID)
+	if err != nil {
+		return err
+	}
+	return s.limits.Check(ctx, limits.ProjectAgents, project, n)
 }
 
 func (s *Service) createGenerated(ctx context.Context, req CreateRequest) (*Agent, error) {
@@ -131,7 +163,7 @@ func (s *Service) createGenerated(ctx context.Context, req CreateRequest) (*Agen
 		if err != nil {
 			return nil, err
 		}
-		return a, s.saveAndPublish(ctx, events.AgentCreated, a)
+		return a, s.create(ctx, a)
 	})
 	if err != nil {
 		return nil, s.errOrReport(ctx, "agent: create", err)
@@ -501,7 +533,7 @@ func (s *Service) publish(ctx context.Context, t events.Type, a *Agent) error {
 }
 
 func (s *Service) errOrReport(ctx context.Context, message string, err error) error {
-	if IsExpectedError(err) {
+	if IsExpectedError(err) || limits.IsReachedError(err) {
 		return err
 	}
 	return s.unexpected(ctx, message, err)

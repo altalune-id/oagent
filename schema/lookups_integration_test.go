@@ -41,6 +41,8 @@ func lookups() map[string]lookup {
 		"resolve_memory_store_by_public_id(text)":       {"resolve_memory_store_by_public_id('x')", []string{"id", "org_id", "project_id"}},
 		"resolve_http_secret_by_public_id(text)":        {"resolve_http_secret_by_public_id('x')", []string{"id", "org_id", "project_id"}},
 		"resolve_invite_by_public_id(text)":             {"resolve_invite_by_public_id('x')", []string{"id", "public_id", "org_id", "email", "role", "draft", "invited_by", "expires_at", "accepted_at", "accepted_by", "revoked_at", "created_at", "updated_at"}},
+		"list_memberships_of_user(uuid)":                {"list_memberships_of_user('00000000-0000-0000-0000-000000000000')", []string{"org_id", "role"}},
+		"count_orgs_created_by(uuid)":                   {"count_orgs_created_by('00000000-0000-0000-0000-000000000000')", []string{"count_orgs_created_by"}},
 		"resolve_api_key_by_secret_hash(bytea)":         {"resolve_api_key_by_secret_hash('\\x00'::bytea)", []string{"id", "org_id", "project_id", "kind", "all_projects", "project_ids", "name", "secret_hint", "scopes", "resource_ids", "created_by", "created_at", "expires_at", "revoked_at", "last_used_at"}},
 	}
 }
@@ -221,4 +223,58 @@ func TestLookups_WorkForTheServiceRoleWithNoScope(t *testing.T) {
 	var n int
 	require.NoError(t, svc.W.QueryRowContext(t.Context(), `SELECT count(*) FROM `+schemaName+`.orgs`).Scan(&n))
 	assert.Zero(t, n, "the table itself stays hidden without a scope")
+}
+
+func TestLookups_CountOrgsCreatedBy(t *testing.T) {
+	svc, admin, schemaName := pgtest.MigratedRLS(t)
+	ctx := t.Context()
+	s := schemaName + "."
+	now := time.Now().UTC()
+	creator, other := uuid.New(), uuid.New()
+	_, err := admin.ExecContext(ctx, `INSERT INTO `+s+`users (id, public_id, email, created_at, updated_at) VALUES ($1, 'u1', 'a@example.com', $3, $3), ($2, 'u2', 'b@example.com', $3, $3)`, creator, other, now)
+	require.NoError(t, err)
+	_, err = admin.ExecContext(ctx, `INSERT INTO `+s+`orgs (id, public_id, slug, name, created_by, created_at, updated_at, is_system) VALUES
+		($1, 'o1', 'sys', 'Sys', $4, $6, $6, true),
+		($2, 'o2', 'one', 'One', $4, $6, $6, false),
+		($3, 'o3', 'two', 'Two', $4, $6, $6, false),
+		(gen_random_uuid(), 'o4', 'three', 'Three', $5, $6, $6, false)`, uuid.New(), uuid.New(), uuid.New(), creator, other, now)
+	require.NoError(t, err)
+
+	count := func(user uuid.UUID) int64 {
+		t.Helper()
+		var n int64
+		require.NoError(t, svc.W.QueryRowContext(ctx, `SELECT `+s+`count_orgs_created_by($1)`, user).Scan(&n))
+		return n
+	}
+	assert.Equal(t, int64(2), count(creator), "the system org is not counted")
+	assert.Equal(t, int64(1), count(other))
+	assert.Zero(t, count(uuid.New()))
+}
+
+func TestLookups_ListMembershipsOfUser(t *testing.T) {
+	svc, admin, schemaName := pgtest.MigratedRLS(t)
+	ctx := t.Context()
+	s := schemaName + "."
+	now := time.Now().UTC()
+	person, other, orgA, orgB := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	_, err := admin.ExecContext(ctx, `INSERT INTO `+s+`users (id, public_id, email, created_at, updated_at) VALUES ($1, 'u1', 'a@example.com', $3, $3), ($2, 'u2', 'b@example.com', $3, $3)`, person, other, now)
+	require.NoError(t, err)
+	_, err = admin.ExecContext(ctx, `INSERT INTO `+s+`orgs (id, public_id, slug, name, created_at, updated_at) VALUES ($1, 'o1', 'a', 'A', $3, $3), ($2, 'o2', 'b', 'B', $3, $3)`, orgA, orgB, now)
+	require.NoError(t, err)
+	_, err = admin.ExecContext(ctx, `INSERT INTO `+s+`memberships (id, public_id, org_id, user_id, role, created_at) VALUES
+		(gen_random_uuid(), 'm1', $1, $3, 'owner', $5), (gen_random_uuid(), 'm2', $2, $3, 'member', $5), (gen_random_uuid(), 'm3', $1, $4, 'admin', $5)`, orgA, orgB, person, other, now)
+	require.NoError(t, err)
+
+	rows, err := svc.W.QueryContext(ctx, `SELECT org_id, role FROM `+s+`list_memberships_of_user($1)`, person)
+	require.NoError(t, err)
+	defer func() { _ = rows.Close() }()
+	got := map[uuid.UUID]string{}
+	for rows.Next() {
+		var org uuid.UUID
+		var role string
+		require.NoError(t, rows.Scan(&org, &role))
+		got[org] = role
+	}
+	require.NoError(t, rows.Err())
+	assert.Equal(t, map[uuid.UUID]string{orgA: "owner", orgB: "member"}, got, "every org of the person, with no scope")
 }

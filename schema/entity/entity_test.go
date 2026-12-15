@@ -185,6 +185,11 @@ func TestBindings(t *testing.T) {
 			[]string{"id", "payload", "sealed", "status", "attempt", "next_attempt_at", "last_error", "created_at", "settled_at"},
 		},
 		{
+			"limit_overrides",
+			func(s, p string) binding { b := entity.NewLimitOverrides(s, p); return binding{b, b.AllColumns} },
+			[]string{"subject_kind", "subject_id", "key", "value", "updated_at", "updated_by"},
+		},
+		{
 			"memberships",
 			func(s, p string) binding { b := entity.NewMemberships(s, p); return binding{b, b.AllColumns} },
 			[]string{"id", "public_id", "org_id", "user_id", "role", "created_at"},
@@ -208,7 +213,7 @@ func TestBindings(t *testing.T) {
 		{
 			"orgs",
 			func(s, p string) binding { b := entity.NewOrgs(s, p); return binding{b, b.AllColumns} },
-			[]string{"id", "public_id", "slug", "name", "created_by", "created_at", "updated_at", "is_system"},
+			[]string{"id", "public_id", "slug", "name", "created_by", "created_at", "updated_at", "is_system", "plan"},
 		},
 		{
 			"outbox_entries",
@@ -217,6 +222,11 @@ func TestBindings(t *testing.T) {
 				"id", "event_id", "org_id", "project_id", "target", "payload", "attempt",
 				"next_attempt_at", "status", "last_error", "created_at", "delivered_at", "public_id", "event_public_id",
 			},
+		},
+		{
+			"plan_limits",
+			func(s, p string) binding { b := entity.NewPlanLimits(s, p); return binding{b, b.AllColumns} },
+			[]string{"plan", "key", "value", "updated_at", "updated_by"},
 		},
 		{
 			"projects",

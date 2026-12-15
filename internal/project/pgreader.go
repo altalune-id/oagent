@@ -75,3 +75,15 @@ func (s *postgresStore) Resolve(ctx context.Context, publicID string) (Ref, erro
 	}
 	return Ref{ID: row.ID, OrgID: row.OrgID}, nil
 }
+
+// Count counts orgID's projects.
+func (s *postgresStore) Count(ctx context.Context, orgID uuid.UUID) (int64, error) {
+	stmt := postgres.SELECT(postgres.COUNT(postgres.STAR).AS("count")).FROM(s.projects).WHERE(s.projects.OrgID.EQ(postgres.UUID(orgID)))
+	var res struct {
+		Count int64 `alias:"count"`
+	}
+	if err := db.Read(ctx, s.pool, func(q qrm.DB) error { return stmt.QueryContext(ctx, q, &res) }); err != nil {
+		return 0, fmt.Errorf("project.postgres: Count: %w", err)
+	}
+	return res.Count, nil
+}

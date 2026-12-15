@@ -126,8 +126,8 @@ linters:
         domain-purity:
           list-mode: strict
           files:
-            - "**/internal/{agent,apikey,auth,enduser,install,knowledge,legal,mcpserver,modelprovider,org,project,run,user,webhook,webtool}/{agent,apikey,auth,enduser,install,knowledge,legal,mcpserver,modelprovider,org,project,run,user,webhook,webtool}.go"
-            - "**/internal/{agent,apikey,auth,enduser,install,knowledge,legal,mcpserver,modelprovider,org,project,run,user,webhook,webtool}/{store,errors}.go"
+            - "**/internal/{admin,agent,apikey,auth,enduser,install,knowledge,legal,mcpserver,modelprovider,org,project,run,user,webhook,webtool}/{admin,agent,apikey,auth,enduser,install,knowledge,legal,mcpserver,modelprovider,org,project,run,user,webhook,webtool}.go"
+            - "**/internal/{admin,agent,apikey,auth,enduser,install,knowledge,legal,mcpserver,modelprovider,org,project,run,user,webhook,webtool}/{store,errors}.go"
             # org/member and org/invite are excluded: they share role and error types with their parent domain.
           allow:
             - $gostd

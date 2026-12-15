@@ -94,6 +94,27 @@ func (f *MemberStore) CountOwners(_ context.Context, orgID uuid.UUID) (int, erro
 	return n, nil
 }
 
+// CountMembers implements member.Store.
+func (f *MemberStore) CountMembers(_ context.Context, orgID uuid.UUID) (int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.Err != nil {
+		return 0, f.Err
+	}
+	var n int64
+	for _, r := range f.rows {
+		if r.OrgID == orgID {
+			n++
+		}
+	}
+	return n, nil
+}
+
+// Joined implements member.Store.
+func (f *MemberStore) Joined(ctx context.Context, userID uuid.UUID) ([]*member.Membership, error) {
+	return f.ListByUser(ctx, userID)
+}
+
 // MemberContact is the public id, email and name the fake joins into ListByOrg rows.
 type MemberContact struct{ PublicID, Email, Name string }
 
