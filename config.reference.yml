@@ -57,6 +57,8 @@ cli:
   sessionFile: ~/.oagent/session.json
 
 compliance:
+  # env: OAGENT_COMPLIANCE_CONTACT_EMAIL
+  contactEmail: ""
   # env: OAGENT_COMPLIANCE_PRIVACY_URL
   privacyURL: ""
   # env: OAGENT_COMPLIANCE_REQUIRE_ACCEPTANCE

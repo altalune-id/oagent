@@ -30,12 +30,13 @@ func TestHTTPConfig(t *testing.T) {
 }
 
 func TestBuildHTTPHandler_ServesPages(t *testing.T) {
-	cfg := config.Config{HTTP: config.HTTPConfig{BasePath: "/app"}}
+	cfg := config.Config{HTTP: config.HTTPConfig{BasePath: "/app"}, Compliance: config.ComplianceConfig{ContactEmail: "help@example.com"}}
 	h := buildHTTPHandler(httpSurfaces{basePath: "/app", routes: buildRoutes(cfg, nil, nil, nil)})
 
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/app/terms", nil))
 	assert.Equal(t, http.StatusOK, rec.Code)
+	assert.Contains(t, rec.Body.String(), `href="mailto:help@example.com"`, "boot hands the contact to the legal pages")
 
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/app/", nil))
@@ -151,6 +152,7 @@ func TestBuildCrossOrigin(t *testing.T) {
 
 func TestWarnSampleLegal(t *testing.T) {
 	prod := config.Config{Env: config.EnvProduction}
+	cloud := config.Config{Env: config.EnvProduction, Mode: config.ModeCloud}
 	set := prod
 	set.Compliance = config.ComplianceConfig{TermsURL: "https://example.com/terms", PrivacyURL: "https://example.com/privacy"}
 	dev := config.Config{Env: config.EnvDevelopment}
@@ -163,6 +165,7 @@ func TestWarnSampleLegal(t *testing.T) {
 	}{
 		{name: "production, both empty", cfg: prod, serving: true, want: "missing=\"compliance.termsURL compliance.privacyURL\""},
 		{name: "production, both set", cfg: set, serving: true},
+		{name: "cloud serves the built-in documents on purpose", cfg: cloud, serving: true},
 		{name: "development", cfg: dev, serving: true},
 		{name: "not serving http (mcp stdio, set-password)", cfg: prod, serving: false},
 	}
@@ -175,7 +178,7 @@ func TestWarnSampleLegal(t *testing.T) {
 				return
 			}
 			assert.Equal(t, 1, strings.Count(buf.String(), "level=WARN"))
-			assert.Contains(t, buf.String(), "boot: serving the built-in sample terms/privacy; set compliance.termsURL and compliance.privacyURL")
+			assert.Contains(t, buf.String(), "boot: serving the built-in terms/privacy, which name altalune.id; set compliance.termsURL and compliance.privacyURL")
 			assert.Contains(t, buf.String(), tt.want)
 		})
 	}

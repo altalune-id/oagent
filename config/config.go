@@ -48,6 +48,8 @@ type ComplianceConfig struct {
 	PrivacyURL        string `yaml:"privacyURL"        mapstructure:"privacyURL"        validate:"omitempty,url"`
 	// TermsUpdatedAt is the external terms' last change, as YYYY-MM-DD.
 	TermsUpdatedAt string `yaml:"termsUpdatedAt" mapstructure:"termsUpdatedAt" validate:"omitempty,datetime=2006-01-02"`
+	// ContactEmail is the address the built-in terms and privacy pages name for questions and requests.
+	ContactEmail string `yaml:"contactEmail" mapstructure:"contactEmail" validate:"omitempty,email"`
 }
 
 // TermsUpdated returns TermsUpdatedAt as a UTC date, or the zero time when it is unset.
@@ -190,6 +192,10 @@ func (c *Config) validateCompliance() error {
 	// SECURITY: a future date would send every person back to /welcome on every request.
 	if c.Compliance.TermsUpdated().After(time.Now()) {
 		return &InvalidSettingError{Key: "compliance.termsUpdatedAt", Reason: "must not be in the future"}
+	}
+	builtIn := c.Compliance.TermsURL == "" || c.Compliance.PrivacyURL == ""
+	if c.Mode == ModeCloud && builtIn && c.Compliance.ContactEmail == "" {
+		return &MissingSettingError{Keys: "compliance.contactEmail", Reason: "the built-in terms and privacy pages name it in mode=cloud"}
 	}
 	return nil
 }

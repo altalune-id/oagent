@@ -48,3 +48,19 @@ func TestLegalPages_URLOverride(t *testing.T) {
 	assert.Equal(t, http.StatusFound, rec.Code)
 	assert.Equal(t, "https://example.com/privacy", rec.Header().Get("Location"))
 }
+
+func TestLegalPages_NameTheContact(t *testing.T) {
+	srv := web.NewServer(web.ServerOpts{Routes: []web.Registrar{NewWeb(WebOpts{Contact: "help@example.com"})}})
+	for _, path := range []string{"/terms", "/privacy"} {
+		body := get(t, srv, path).Body.String()
+		assert.NotContains(t, body, contactToken, path)
+		assert.Contains(t, body, `href="mailto:help@example.com"`, path)
+	}
+
+	srv = web.NewServer(web.ServerOpts{Routes: []web.Registrar{NewWeb(WebOpts{})}})
+	for _, path := range []string{"/terms", "/privacy"} {
+		body := get(t, srv, path).Body.String()
+		assert.NotContains(t, body, contactToken, path)
+		assert.NotContains(t, body, "mailto:", path)
+	}
+}

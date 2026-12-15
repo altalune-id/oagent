@@ -182,7 +182,7 @@ func buildCrossOrigin(baseURL string) (*http.CrossOriginProtection, error) {
 }
 
 func warnSampleLegal(cfg config.Config, log *slog.Logger, serving bool) {
-	if log == nil || !serving || cfg.Env == config.EnvDevelopment {
+	if log == nil || !serving || cfg.Env == config.EnvDevelopment || cfg.Mode == config.ModeCloud {
 		return
 	}
 	var missing []string
@@ -195,13 +195,15 @@ func warnSampleLegal(cfg config.Config, log *slog.Logger, serving bool) {
 	if len(missing) == 0 {
 		return
 	}
-	log.Warn("boot: serving the built-in sample terms/privacy; set compliance.termsURL and compliance.privacyURL",
+	log.Warn("boot: serving the built-in terms/privacy, which name altalune.id; set compliance.termsURL and compliance.privacyURL",
 		slog.String("missing", strings.Join(missing, " ")))
 }
 
 func buildRoutes(cfg config.Config, svcs *Services, log *slog.Logger, unexpected apperror.UnexpectedFunc) []web.Registrar {
 	kit := layout.Kit{BasePath: cfg.HTTP.BasePath, Log: log, Unexpected: unexpected, Version: web.StaticVersion}
-	legalOpts := legal.WebOpts{Kit: kit, TermsURL: cfg.Compliance.TermsURL, PrivacyURL: cfg.Compliance.PrivacyURL}
+	legalOpts := legal.WebOpts{
+		Kit: kit, TermsURL: cfg.Compliance.TermsURL, PrivacyURL: cfg.Compliance.PrivacyURL, Contact: cfg.Compliance.ContactEmail,
+	}
 	if svcs == nil || !svcs.Caps.LocalLogin {
 		return []web.Registrar{legal.NewWeb(legalOpts)}
 	}

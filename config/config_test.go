@@ -55,6 +55,7 @@ func TestLoad_ModeAndEnvOverride(t *testing.T) {
 
 	t.Setenv("OAGENT_OIDC_ISSUER", "https://idp.example.com")
 	t.Setenv("OAGENT_OIDC_CLIENT_ID", "oagent")
+	t.Setenv("OAGENT_COMPLIANCE_CONTACT_EMAIL", "help@example.com")
 	c, err := Load(missingPath(t))
 	require.NoError(t, err)
 	assert.Equal(t, ModeCloud, c.Mode)

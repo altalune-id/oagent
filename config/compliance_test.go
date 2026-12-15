@@ -61,3 +61,37 @@ func TestLoad_TermsUpdatedAtFromEnv(t *testing.T) {
 	t.Setenv("OAGENT_COMPLIANCE_TERMS_UPDATED_AT", "2026-09-30")
 	assert.Equal(t, "2026-09-30", validConfig(t).Compliance.TermsUpdatedAt)
 }
+
+func TestLoad_ContactEmailFromEnv(t *testing.T) {
+	assert.Empty(t, validConfig(t).Compliance.ContactEmail)
+	t.Setenv("OAGENT_COMPLIANCE_CONTACT_EMAIL", "help@example.com")
+	assert.Equal(t, "help@example.com", validConfig(t).Compliance.ContactEmail)
+}
+
+func TestValidate_ContactEmail(t *testing.T) {
+	cloud := func(mutate func(c *Config)) error {
+		c := validConfig(t)
+		oidcOn(c)
+		c.Mode = ModeCloud
+		mutate(c)
+		return c.Validate()
+	}
+	for name, tc := range map[string]struct {
+		mutate func(c *Config)
+		check  func(t *testing.T, err error)
+	}{
+		"cloud built-in pages without a contact": {func(*Config) {}, missingSetting("compliance.contactEmail")},
+		"cloud built-in privacy page only":       {func(c *Config) { c.Compliance.TermsURL = "https://example.com/terms" }, missingSetting("compliance.contactEmail")},
+		"cloud with a contact":                   {func(c *Config) { c.Compliance.ContactEmail = "help@example.com" }, valid},
+		"cloud external pages": {func(c *Config) {
+			c.Compliance.TermsURL, c.Compliance.PrivacyURL = "https://example.com/terms", "https://example.com/privacy"
+		}, valid},
+	} {
+		t.Run(name, func(t *testing.T) { tc.check(t, cloud(tc.mutate)) })
+	}
+
+	c := validConfig(t)
+	require.NoError(t, c.Validate(), "selfhosted may leave it unset")
+	c.Compliance.ContactEmail = "not an email"
+	invalidSetting("compliance.contactEmail")(t, c.Validate())
+}

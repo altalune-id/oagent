@@ -18,6 +18,7 @@ type WebOpts struct {
 	Sessions          SessionRotator
 	TermsURL          string
 	PrivacyURL        string
+	Contact           string
 	RequireAcceptance bool
 }
 
@@ -79,6 +80,7 @@ func (h *Web) document(slug, override string) http.HandlerFunc {
 			h.o.Kit.Fail(w, r, "web: legal page", err)
 			return
 		}
+		doc = doc.WithContact(h.o.Contact)
 		data := views.DocumentData{Title: doc.Title, HTML: doc.HTML, UpdatedAt: doc.UpdatedAt}
 		h.o.Kit.Render(w, r, http.StatusOK, views.Document(h.o.Kit.Layout(doc.Title), data))
 	}
