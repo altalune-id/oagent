@@ -1,7 +1,7 @@
 # development prints emails to the log (console mail driver) and allows http:// webhook URLs.
 # For production, set production and configure mail, see the commented lines below.
 env: development
-# roles from scripts/db/provision.sh (the compose Postgres runs it on first start; dev-only passwords)
+# roles from scripts/db/provision.sh (the compose.dev.yaml Postgres runs it on first start; dev-only passwords)
 postgres:
   dsn: postgres://oagent_service:oagent-dev-service-password@localhost-pooler:5432/oagent?sslmode=disable
   migrator:

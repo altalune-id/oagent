@@ -1,5 +1,87 @@
 # Contributing
 
+Read [AGENTS.md](AGENTS.md) first: the rules and the gates every change follows.
+
+## Dev setup
+
+Requirements:
+
+- Go 1.26.12
+- Node 24.15 or newer
+- pnpm 10 (`corepack enable` picks the version pinned in `package.json`)
+- Docker, for local dependencies and the integration tests
+
+Steps:
+
+1. Clone the repo and install the JavaScript dependencies. This also installs the git hooks.
+
+   ```sh
+   git clone https://github.com/altalune-id/oagent.git && cd oagent
+   corepack enable
+   pnpm install
+   ```
+
+2. Turn on signed commits and the commit template. Pushes with unsigned commits are refused (see
+   [.husky/README.md](.husky/README.md)).
+
+   ```sh
+   git config commit.gpgsign true
+   git config commit.template .gitmessage.txt
+   ```
+
+3. Start Postgres, Redis, NATS and Mailpit.
+
+   ```sh
+   docker compose -f compose.dev.yaml up -d
+   ```
+
+   To start over with an empty database: `docker compose -f compose.dev.yaml rm -sf postgres && docker volume rm oagent-dev_postgres`,
+   then `docker compose -f compose.dev.yaml up -d` provisions the roles again on first start.
+
+4. Create your config. The example DSNs log in as the roles the dev Postgres creates on its first
+   start (`oagent_service` for the app, `oagent_migrator` as `oagent_owner` for migrations; see
+   [Postgres roles](docs/deployment.md#postgres-roles)); the app refuses to start as a superuser
+   or the schema owner. Generate the two secrets with `openssl rand -hex 32`.
+
+   ```sh
+   cp config.example.yml config.yml
+   ```
+
+   Every key can also be set from the environment: see `.env.example` and the full list in
+   `config.reference.yml`.
+
+5. Build the embedded UI (console, MCP views, sign-in page assets; the console and sign-in assets
+   also get brotli and gzip copies), then run the server.
+
+   ```sh
+   make ui
+   make run
+   ```
+
+6. Open the one-time install link printed in the log, create the first owner account, and you land
+   in the console at `http://localhost:5150/console/`.
+
+The dev NATS runs with the accounts in `docker/nats/nats-server.conf` (`OAGENT` and `OTHER`, dev
+passwords of 16 characters or more). To use the queue from the host: `OAGENT_QUEUE_ENABLED=true`,
+`OAGENT_NATS_URL=nats://localhost:4222`, `OAGENT_NATS_USER=oagent` and
+`OAGENT_NATS_PASSWORD=oagent-dev-nats-password` (the compose default). See
+[Queue (NATS)](docs/deployment.md#queue-nats).
+
+To run the whole stack in containers: `docker compose -f compose.dev.yaml --profile app up -d --build`.
+To build the image alone: `docker build -t oagent .`. It runs `serve` by default; pass any other
+command after the image name, for example `docker run --rm oagent version`.
+
+### Everyday commands
+
+| Command                      | What it does                                                         |
+| ---------------------------- | -------------------------------------------------------------------- |
+| `make check`                 | vet, every linter, unit tests                                        |
+| `make cover`                 | unit + integration tests; fails when a package is under 85% coverage |
+| `make ui-test`               | UI tests                                                             |
+| `make generate`              | regenerate protos, MCP tools, scopes, error codes and templ views    |
+| `make fmt` / `pnpm lint:fix` | format Go / fix JS, TS, Vue, JSON, Markdown and CSS                  |
+| `make help`                  | every target                                                         |
+
 ## Releasing
 
 Two workflows publish:
@@ -10,9 +92,20 @@ Two workflows publish:
   linux and darwin binaries for amd64 and arm64, tar.gz archives, `checksums.txt` with a cosign
   bundle, SBOMs and a provenance attestation. It builds two images, `oagent` from the binaries
   (`Dockerfile.release`) and `oagent-runtime` from `apps/runtime/Dockerfile`, pushes `:<version>`,
-  `:<major>.<minor>` and `:latest` for each, and signs them.
+  `:<major>.<minor>` and `:latest` for each, and signs them. It attaches the Compose install files:
+  `compose.yaml`, `compose.env.example` with `OAGENT_VERSION` pinned to the release's minor line
+  (the exact version for a prerelease), `oagent-db.tar.gz` (`scripts/db`, which the Compose
+  Postgres runs on first start) and `docs/install-with-ai.md`.
 
-CI runs `goreleaser check` and a snapshot release on every PR.
+CI runs `goreleaser check` and a snapshot release on every PR, and the `compose-quickstart` job:
+it builds both images and runs `scripts/verify-compose-quickstart.sh`, the README quick start, until
+`/healthz` answers and the first owner is installed. To run it locally, build the images first:
+
+```bash
+docker build -t ghcr.io/altalune-id/oagent:quickstart .
+docker build -f apps/runtime/Dockerfile -t ghcr.io/altalune-id/oagent-runtime:quickstart .
+QUICKSTART_PORT=5150 scripts/verify-compose-quickstart.sh quickstart
+```
 
 Releases come from release-please (`.github/workflows/release-please.yml`,
 `release-please-config.json`, `.release-please-manifest.json`):
