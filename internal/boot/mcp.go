@@ -31,6 +31,7 @@ import (
 	"altalune.id/oagent/internal/auth"
 	"altalune.id/oagent/internal/channel"
 	"altalune.id/oagent/internal/enduser"
+	"altalune.id/oagent/internal/kernel/authz"
 	"altalune.id/oagent/internal/kernel/tokens"
 	"altalune.id/oagent/internal/knowledge"
 	mcpinternal "altalune.id/oagent/internal/mcp"
@@ -90,6 +91,7 @@ func newMCPServer(cfg config.MCPConfig, registry *rootmcp.Registry, log *slog.Lo
 		rootmcp.WithImplementation("oagent", version.Default()),
 		rootmcp.WithRegistry(registry),
 		rootmcp.WithScopes(mcpinternal.ScopesFromContext),
+		rootmcp.WithCallContext(authz.WithRequired),
 		rootmcp.WithErrorMapper(mcpinternal.ErrorPayload),
 		rootmcp.WithLogger(log),
 		rootmcp.WithUI(cfg.AppsUI),

@@ -18,7 +18,8 @@ func (s *postgresStore) Save(ctx context.Context, u *User) error {
 	now := time.Now().UTC()
 	stmt := s.users.INSERT(s.users.AllColumns).
 		VALUES(u.ID, u.PublicID, u.Email, u.Name, u.AvatarURL, u.PasswordHash,
-			nullText(u.IDPIssuer), nullText(u.IDPSubject), u.Locale, termsExpr(u), u.CreatedAt.UTC(), now).
+			nullText(u.IDPIssuer), nullText(u.IDPSubject), u.Locale, termsExpr(u), u.CreatedAt.UTC(), now,
+			nullTime(u.LastSignInAt), nullTime(u.SuspendedAt)).
 		ON_CONFLICT(s.users.ID).
 		DO_UPDATE(postgres.SET(
 			s.users.Email.SET(postgres.String(u.Email)),
@@ -81,10 +82,33 @@ func nullText(v string) postgres.StringExpression {
 }
 
 func termsExpr(u *User) postgres.TimestampzExpression {
-	if u.TermsAcceptedAt == nil {
+	return nullTime(u.TermsAcceptedAt)
+}
+
+func nullTime(t *time.Time) postgres.TimestampzExpression {
+	if t == nil {
 		return entity.NullTimestampz()
 	}
-	return postgres.TimestampzT(u.TermsAcceptedAt.UTC())
+	return postgres.TimestampzT(t.UTC())
+}
+
+// RecordSignIn sets only the user's last_sign_in_at.
+func (s *postgresStore) RecordSignIn(ctx context.Context, id uuid.UUID, at time.Time) error {
+	stmt := s.users.UPDATE(s.users.LastSignInAt).
+		SET(postgres.TimestampzT(at.UTC())).
+		WHERE(s.users.ID.EQ(postgres.UUID(id))).
+		RETURNING(s.users.ID)
+	var row struct {
+		ID uuid.UUID `alias:"users.id"`
+	}
+	err := db.Write(ctx, s.pool, func(q qrm.DB) error { return stmt.QueryContext(ctx, q, &row) })
+	switch {
+	case db.IsNoRows(err):
+		return &NotFoundError{}
+	case err != nil:
+		return fmt.Errorf("user.postgres: RecordSignIn: %w", err)
+	}
+	return nil
 }
 
 // SetPasswordHash updates only password_hash, so a stale read never writes back other columns.

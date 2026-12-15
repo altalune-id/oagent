@@ -98,3 +98,21 @@ func TestReadPrimary_IsReadOnlyOnTheWriter(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "read-only transaction")
 }
+
+func TestWithReadOnly_WriteRefused(t *testing.T) {
+	pool := singleConnPool(t)
+	_, err := pool.W.ExecContext(t.Context(), `CREATE TABLE marked_probe (v int)`)
+	require.NoError(t, err)
+
+	ctx := db.WithReadOnly(t.Context())
+	err = db.Write(ctx, pool, func(q qrm.DB) error {
+		_, err := q.ExecContext(ctx, `INSERT INTO marked_probe VALUES (1)`)
+		return err
+	})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "read-only transaction")
+
+	var n int
+	require.NoError(t, pool.W.QueryRowContext(t.Context(), `SELECT count(*) FROM marked_probe`).Scan(&n))
+	assert.Zero(t, n)
+}

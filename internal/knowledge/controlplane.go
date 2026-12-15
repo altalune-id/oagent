@@ -11,7 +11,6 @@ import (
 	knowledgev1 "altalune.id/oagent/gen/go/knowledge/v1"
 	"altalune.id/oagent/gen/go/knowledge/v1/knowledgev1connect"
 	"altalune.id/oagent/internal/kernel/authz"
-	"altalune.id/oagent/internal/kernel/session"
 	"altalune.id/oagent/internal/kernel/tenant"
 	"altalune.id/oagent/scope"
 )
@@ -421,7 +420,7 @@ func (s *KnowledgeService) settingsToProto(ctx context.Context, st *Settings) (*
 
 // SECURITY: used_by names agents, so it shows only to a caller that may read agents, and only the agents that caller reaches.
 func shownAgents(ctx context.Context) func(src *Source, u UsedBy) bool {
-	if !authz.Allowed(session.PrincipalFrom(ctx), scope.AgentRead) {
+	if !authz.Allowed(ctx, scope.AgentRead) {
 		return nil
 	}
 	return func(src *Source, u UsedBy) bool { return authz.ReachResource(ctx, src.OrgID, src.ProjectID, u.AgentID) }

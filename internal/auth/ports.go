@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
@@ -19,6 +20,11 @@ import (
 type UserReader interface {
 	ByEmail(ctx context.Context, email string) (*user.User, error)
 	FindByEmail(ctx context.Context, raw string) (*user.User, error)
+}
+
+// SignInRecorder stamps a person's last sign-in time.
+type SignInRecorder interface {
+	RecordSignIn(ctx context.Context, id uuid.UUID, at time.Time) error
 }
 
 // MemberReader lists a user's memberships, oldest first.
@@ -102,6 +108,7 @@ type Deps struct {
 	Issuer string
 	// OpenSignup lets a verified OIDC sign-in with no account create one (cloud); otherwise it needs an account already.
 	OpenSignup bool
+	SignIns    SignInRecorder
 }
 
 // Seat is a usable invite an OIDC sign-in may claim: who it is for and which org it joins.

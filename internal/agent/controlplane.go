@@ -421,7 +421,7 @@ func widens(current, next MCPGrant) bool {
 
 // SECURITY: web search or an HTTP host new to the draft spends project-wide credentials, so it needs the whole project and provider:read.
 func mayBindWeb(ctx context.Context, a *Agent, w Web) error {
-	if authz.ReachWholeProject(ctx, a.OrgID, a.ProjectID) && authz.Allowed(session.PrincipalFrom(ctx), scope.ProviderRead) {
+	if authz.ReachWholeProject(ctx, a.OrgID, a.ProjectID) && authz.Allowed(ctx, scope.ProviderRead) {
 		return nil
 	}
 	if w.Search && !a.Draft.Web.Search {
@@ -440,5 +440,5 @@ func mayBind(ctx context.Context, a *Agent, refID uuid.UUID, onDraft bool, readS
 	if onDraft {
 		return true
 	}
-	return authz.ReachResource(ctx, a.OrgID, a.ProjectID, refID) && authz.Allowed(session.PrincipalFrom(ctx), readScope)
+	return authz.ReachResource(ctx, a.OrgID, a.ProjectID, refID) && authz.Allowed(ctx, readScope)
 }

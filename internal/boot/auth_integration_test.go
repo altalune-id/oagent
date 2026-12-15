@@ -55,7 +55,7 @@ func TestFirstBoot_EnvGenesis(t *testing.T) {
 
 	p, err := svcs.Auth.LoginLocal(ctx, authCredentials("root@example.com", "genesis-password"))
 	require.NoError(t, err)
-	assert.True(t, p.Operator)
+	assert.False(t, p.Operator, "selfhosted has no staff")
 }
 
 func TestFirstBoot_Basic(t *testing.T) {

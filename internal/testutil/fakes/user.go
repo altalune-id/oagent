@@ -87,6 +87,22 @@ func (f *UserStore) SetPasswordHash(_ context.Context, id uuid.UUID, hash string
 	return nil
 }
 
+// RecordSignIn implements user.Store.
+func (f *UserStore) RecordSignIn(_ context.Context, id uuid.UUID, at time.Time) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.Err != nil {
+		return f.Err
+	}
+	u, ok := f.users[id]
+	if !ok {
+		return &user.NotFoundError{}
+	}
+	u.LastSignInAt = &at
+	f.users[id] = u
+	return nil
+}
+
 // Lock implements user.Store; the fake has no rows to lock.
 func (f *UserStore) Lock(context.Context, uuid.UUID) error { return f.Err }
 

@@ -49,7 +49,7 @@ func (s *Service) LoginOIDC(ctx context.Context, in OIDCLogin) (session.Principa
 	}
 	p := principalOf(u, s.now())
 	p.Source, p.IDPIssuer, p.IDPSubject, p.IDToken = session.SourceOIDC, s.deps.Issuer, in.Subject, in.IDToken
-	return s.Refresh(ctx, p)
+	return s.signedIn(ctx, p)
 }
 
 // SECURITY: an email links only an unlinked account, once; a link is never re-pointed, so an account can't be taken over.

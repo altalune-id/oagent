@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 
 	"altalune.id/oagent/apperror"
+	"altalune.id/oagent/internal/kernel/db"
 	"altalune.id/oagent/internal/kernel/tenant"
 	slugpkg "altalune.id/oagent/slug"
 )
@@ -14,12 +15,13 @@ import (
 // Service is the project application service: the driving port surfaces call.
 type Service struct {
 	store      Store
+	uow        db.Transactor
 	unexpected apperror.UnexpectedFunc
 }
 
-// NewService builds a Service over store.
-func NewService(store Store, unexpected apperror.UnexpectedFunc) *Service {
-	return &Service{store: store, unexpected: unexpected}
+// NewService builds a Service over store that runs each create in a unit of work on uow.
+func NewService(store Store, uow db.Transactor, unexpected apperror.UnexpectedFunc) *Service {
+	return &Service{store: store, uow: uow, unexpected: unexpected}
 }
 
 // CreateRequest is the input to Create.
@@ -43,10 +45,16 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (*Project, erro
 	if err != nil {
 		return nil, err
 	}
-	if err := s.store.Save(ctx, p); err != nil {
+	if err := s.save(ctx, p); err != nil {
 		return nil, s.errOrReport(ctx, "project: create", err)
 	}
 	return p, nil
+}
+
+func (s *Service) save(ctx context.Context, p *Project) error {
+	return s.uow.RunInTx(ctx, func(ctx context.Context) error {
+		return s.store.Save(ctx, p)
+	})
 }
 
 func (s *Service) createGenerated(ctx context.Context, req CreateRequest) (*Project, error) {
@@ -55,7 +63,7 @@ func (s *Service) createGenerated(ctx context.Context, req CreateRequest) (*Proj
 		if err != nil {
 			return nil, err
 		}
-		return p, s.store.Save(ctx, p)
+		return p, s.save(ctx, p)
 	})
 	if err != nil {
 		return nil, s.errOrReport(ctx, "project: create", err)

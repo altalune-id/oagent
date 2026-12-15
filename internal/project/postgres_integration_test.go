@@ -168,7 +168,7 @@ func TestService_EnvironmentSurvivesAStaleSave(t *testing.T) {
 	stale, err := f.projects.ByID(scope, p.ID)
 	require.NoError(t, err)
 
-	svc := project.NewService(f.projects, apperror.NewReporter(nil, false).Unexpected)
+	svc := project.NewService(f.projects, db.NewTransactor(f.pool), apperror.NewReporter(nil, false).Unexpected)
 	_, err = svc.UpdateEnvironment(scope, p.ID, project.EnvironmentStaging)
 	require.NoError(t, err)
 	stale.Name = "Web renamed"

@@ -10,7 +10,6 @@ import (
 	memoryv1 "altalune.id/oagent/gen/go/memory/v1"
 	"altalune.id/oagent/gen/go/memory/v1/memoryv1connect"
 	"altalune.id/oagent/internal/kernel/authz"
-	"altalune.id/oagent/internal/kernel/session"
 	"altalune.id/oagent/internal/kernel/tenant"
 	"altalune.id/oagent/scope"
 )
@@ -174,7 +173,7 @@ func scoped(ctx context.Context, orgID, projectID uuid.UUID) context.Context {
 
 // SECURITY: an agent is named only to a caller who may read agents and reaches that one.
 func shownAgents(ctx context.Context) func(*MemoryStore, UsedBy) bool {
-	if !authz.Allowed(session.PrincipalFrom(ctx), scope.AgentRead) {
+	if !authz.Allowed(ctx, scope.AgentRead) {
 		return nil
 	}
 	return func(st *MemoryStore, u UsedBy) bool {

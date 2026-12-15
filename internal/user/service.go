@@ -2,6 +2,7 @@ package user
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -166,6 +167,14 @@ func (s *Service) AcceptTerms(ctx context.Context, id uuid.UUID) (*User, error) 
 		return nil, s.errOrReport(ctx, "user: accept terms", err)
 	}
 	return u, nil
+}
+
+// RecordSignIn stamps the user's last sign-in at at.
+func (s *Service) RecordSignIn(ctx context.Context, id uuid.UUID, at time.Time) error {
+	if err := s.store.RecordSignIn(ctx, id, at); err != nil {
+		return s.errOrReport(ctx, "user: record sign-in", err)
+	}
+	return nil
 }
 
 func (s *Service) errOrReport(ctx context.Context, message string, err error) error {

@@ -129,3 +129,16 @@ func TestAuthorize_OperatorPersonIsCapped(t *testing.T) {
 	bare := member.Actor{UserID: uuid.New(), Operator: true}
 	assert.True(t, authz.IsForbiddenError(member.Authorize(bare, owner, member.RoleMember)))
 }
+
+func TestIsStaff_OwnerOrAdminOfSystemOrgOnly(t *testing.T) {
+	sys, other := uuid.New(), uuid.New()
+	in := func(org uuid.UUID, role member.Role) []*member.Membership {
+		return []*member.Membership{{OrgID: org, UserID: uuid.New(), Role: role}}
+	}
+	assert.True(t, member.IsStaff(in(sys, member.RoleOwner), sys))
+	assert.True(t, member.IsStaff(in(sys, member.RoleAdmin), sys))
+	assert.False(t, member.IsStaff(in(sys, member.RoleMember), sys))
+	assert.False(t, member.IsStaff(in(other, member.RoleOwner), sys), "owning another org is not enough")
+	assert.False(t, member.IsStaff(in(sys, member.RoleOwner), uuid.Nil), "no system org, no staff")
+	assert.False(t, member.IsStaff(nil, sys))
+}

@@ -41,9 +41,10 @@ type Principal struct {
 	IDPIssuer       string
 	IDPSubject      string
 	IDToken         string
-	Scopes          []string `json:"-"`
-	TokenScopes     []string `json:"-"`
-	Operator        bool     `json:"-"`
+	Scopes          []string               `json:"-"`
+	TokenScopes     []string               `json:"-"`
+	Orgs            map[uuid.UUID][]string `json:"-"`
+	Operator        bool                   `json:"-"`
 	ActiveOrgID     uuid.UUID
 	ActiveProjectID uuid.UUID
 	ProjectIDs      []uuid.UUID `json:"-"`
@@ -60,7 +61,7 @@ func (p Principal) IsPerson() bool {
 }
 
 func (p Principal) withoutAuthority() Principal {
-	p.Scopes, p.TokenScopes, p.Operator, p.ProjectIDs, p.AllProjects, p.ResourceIDs = nil, nil, false, nil, false, nil
+	p.Scopes, p.TokenScopes, p.Orgs, p.Operator, p.ProjectIDs, p.AllProjects, p.ResourceIDs = nil, nil, nil, false, nil, false, nil
 	return p
 }
 

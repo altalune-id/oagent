@@ -20,6 +20,11 @@ func WithScopes(f ScopesFunc) Option {
 	return func(s *Server) { s.scopesFrom = f }
 }
 
+// WithCallContext derives each tool call's context from the tool's scopes, after the scope check passes.
+func WithCallContext(fn func(ctx context.Context, scopes []string) context.Context) Option {
+	return func(s *Server) { s.callContext = fn }
+}
+
 // WithRegistry attaches reg's tools to the server.
 func WithRegistry(reg *Registry) Option {
 	return func(s *Server) { s.registry = reg }

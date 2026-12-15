@@ -53,7 +53,7 @@ func newInstallFixtureWithConns(t *testing.T, maxOpen int) *installFixture {
 		users:    user.NewService(user.NewStore(pool, schemaName, ""), unexpected),
 		orgs:     org.NewService(org.NewStore(pool, schemaName, ""), db.NewTransactor(pool), unexpected).WithCreation(false),
 		members:  member.NewService(member.NewStore(pool, schemaName, ""), db.NewTransactor(pool), unexpected),
-		projects: project.NewService(project.NewStore(pool, schemaName, ""), unexpected),
+		projects: project.NewService(project.NewStore(pool, schemaName, ""), db.NewTransactor(pool), unexpected),
 	}
 	f.svc = install.NewService(db.NewTransactor(pool), f.users, f.orgs, f.members, f.projects).WithTerms(legal.NewService(f.users))
 	return f

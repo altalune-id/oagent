@@ -125,7 +125,7 @@ func buildServices(k kernel.Kernel, cfg config.Config) *Services {
 
 	uow := db.NewTransactor(k.Pool)
 	caps := capabilities.From(capabilitiesConfig(cfg))
-	projects := project.NewService(projectStore, k.Reporter.Unexpected)
+	projects := project.NewService(projectStore, uow, k.Reporter.Unexpected)
 	users := user.NewService(user.NewStore(k.Pool, cfg.Postgres.Schema, cfg.Postgres.TablePrefix), k.Reporter.Unexpected)
 	members := member.NewService(member.NewStore(k.Pool, cfg.Postgres.Schema, cfg.Postgres.TablePrefix), uow, k.Reporter.Unexpected).
 		WithOperatorSupport(caps.OperatorOrgSupport)
@@ -204,7 +204,8 @@ func buildServices(k kernel.Kernel, cfg config.Config) *Services {
 		OrgCreator: orgs,
 		Issuer:     cfg.OIDC.NormalizedIssuer(),
 		OpenSignup: cfg.OpenSignup(),
-	})
+		SignIns:    users,
+	}).WithStaff(caps.Staff)
 	installer := install.NewService(uow, users, orgs, members, projects)
 	if !cfg.PasswordsOn() {
 		installer.WithoutPasswords(invites)

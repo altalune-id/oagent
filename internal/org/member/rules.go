@@ -1,6 +1,8 @@
 package member
 
 import (
+	"slices"
+
 	"github.com/google/uuid"
 
 	"altalune.id/oagent/internal/kernel/authz"
@@ -18,6 +20,13 @@ type Actor struct {
 	UserID      uuid.UUID
 	Operator    bool
 	Permissions []string
+}
+
+// IsStaff reports whether ms holds the built-in owner or admin role in the system org. SECURITY: no other role or org makes staff.
+func IsStaff(ms []*Membership, systemOrgID uuid.UUID) bool {
+	return systemOrgID != uuid.Nil && slices.ContainsFunc(ms, func(m *Membership) bool {
+		return m.OrgID == systemOrgID && (m.Role == RoleOwner || m.Role == RoleAdmin)
+	})
 }
 
 // Authorize returns nil when a may move target to the role to ("" removes target); it never touches storage.

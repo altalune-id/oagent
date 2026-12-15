@@ -52,7 +52,7 @@ func TestRoot_ProjectGet_Remote(t *testing.T) {
 	refs := fakes.NewPublicIDs()
 	orgPublicID := refs.Org(p.OrgID)
 	srv := controlplane.New(controlplane.Services{
-		Projects: project.NewService(&fakes.ProjectStore{Project: p}, nil),
+		Projects: project.NewService(&fakes.ProjectStore{Project: p}, fakes.Transactor{}, nil),
 		Refs:     refs,
 	}, nil, cptest.OperatorOptions())
 	ts := httptest.NewServer(srv.Handler(""))

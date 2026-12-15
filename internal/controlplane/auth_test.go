@@ -47,7 +47,7 @@ func authServerWith(t *testing.T, refs *fakes.PublicIDs, p session.Principal) st
 	t.Helper()
 	srv := New(Services{
 		Orgs:     org.NewService(&fakes.OrgStore{}, fakes.Transactor{}, nil).WithCreation(true),
-		Projects: project.NewService(&fakes.ProjectStore{}, nil),
+		Projects: project.NewService(&fakes.ProjectStore{}, fakes.Transactor{}, nil),
 		Agents:   agent.NewService(&fakes.AgentStore{}, fakes.Transactor{}, nil),
 		Users:    user.NewService(fakes.NewUserStore(), nil),
 		Refs:     refs,

@@ -112,15 +112,24 @@ func (ids reachIDs) serviceID(service protoreflect.FullName) string {
 
 func seedReach(t *testing.T, f *apiFixture) reachOrg {
 	t.Helper()
+	a := saveReachOrg(t, f, "org-a", "Org A")
+	s := seedTenantRows(t, f, saveReachOrg(t, f, "org-b", "Org B"), "b")
+	s.orgA = a.ID
+	return s
+}
+
+func saveReachOrg(t *testing.T, f *apiFixture, slug, name string) *org.Org {
+	t.Helper()
+	o, err := org.NewOrg(slug, name, uuid.Nil)
+	require.NoError(t, err)
+	require.NoError(t, f.svcs.OrgStore.Save(tenant.WithOrg(t.Context(), o.ID), o))
+	return o
+}
+
+func seedTenantRows(t *testing.T, f *apiFixture, b *org.Org, tag string) reachOrg {
+	t.Helper()
 	ctx := t.Context()
-	var s reachOrg
-	a, err := org.NewOrg("org-a", "Org A", uuid.Nil)
-	require.NoError(t, err)
-	require.NoError(t, f.svcs.OrgStore.Save(tenant.WithOrg(ctx, a.ID), a))
-	b, err := org.NewOrg("org-b", "Org B", uuid.Nil)
-	require.NoError(t, err)
-	require.NoError(t, f.svcs.OrgStore.Save(tenant.WithOrg(ctx, b.ID), b))
-	s.orgA, s.orgB = a.ID, b.ID
+	s := reachOrg{orgB: b.ID}
 
 	prj, err := f.svcs.Projects.Create(ctx, project.CreateRequest{OrgID: b.ID, Slug: "main", Name: "Main"})
 	require.NoError(t, err)
@@ -179,11 +188,11 @@ func seedReach(t *testing.T, f *apiFixture) reachOrg {
 	require.NoError(t, f.db.QueryRowContext(ctx, `SELECT public_id, id::text FROM outbox_entries WHERE target = $1`, hook.ID.String()).
 		Scan(&delivery, &deliveryID))
 	key := f.mintKey(t, apikey.CreateRequest{OrgID: b.ID, Kind: apikey.KindOrg, Scopes: []string{scope.AgentRead}, AllProjects: true})
-	u, err := f.svcs.Users.Create(ctx, user.CreateRequest{Email: "b-member@example.com", Name: "B Member", Password: "quiet-forest-lamp-9"})
+	u, err := f.svcs.Users.Create(ctx, user.CreateRequest{Email: tag + "-member@example.com", Name: "B Member", Password: "quiet-forest-lamp-9"})
 	require.NoError(t, err)
 	_, err = f.svcs.Members.Add(ctx, b.ID, u.ID, member.RoleAdmin)
 	require.NoError(t, err)
-	c, err := f.svcs.Invites.Create(ctx, member.Requester{Operator: true}, b.ID, "b-invitee@example.com", member.RoleMember)
+	c, err := f.svcs.Invites.Create(ctx, member.Requester{Operator: true}, b.ID, tag+"-invitee@example.com", member.RoleMember)
 	require.NoError(t, err)
 	s.pub = reachIDs{
 		org: b.PublicID, project: prj.PublicID, otherProject: other.PublicID, agent: ag.PublicID, webhook: hook.PublicID, delivery: delivery,

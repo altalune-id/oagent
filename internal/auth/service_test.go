@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -94,8 +95,21 @@ func (f *fakeProjects) List(_ context.Context, orgID uuid.UUID) ([]*project.Proj
 	return f.byOrg[orgID], nil
 }
 
+type signIn struct {
+	userID uuid.UUID
+	at     time.Time
+}
+
+type fakeSignIns struct{ calls []signIn }
+
+func (f *fakeSignIns) RecordSignIn(_ context.Context, id uuid.UUID, at time.Time) error {
+	f.calls = append(f.calls, signIn{id, at})
+	return nil
+}
+
 type fixture struct {
 	svc       *Service
+	signIns   *fakeSignIns
 	users     *fakeUsers
 	members   *fakeMembers
 	orgs      *fakeOrgs
@@ -120,11 +134,12 @@ func newFixture(t *testing.T, basic BasicCredentials) *fixture {
 	}
 	f.passwords = &fakePasswords{users: f.users}
 	f.mail = &fakeMail{}
+	f.signIns = &fakeSignIns{}
 	f.svc = NewService(Deps{
 		Users: f.users, Members: f.members, Orgs: f.orgs, Projects: f.projects,
 		Sessions: f.sessions, Passwords: f.passwords, Basic: basic,
 		Profiles: fakeProfiles{f.users}, Transactor: fakes.Transactor{}, Mail: f.mail,
-		From: "noreply@example.com", BaseURL: "https://oagent.example.com",
+		From: "noreply@example.com", BaseURL: "https://oagent.example.com", SignIns: f.signIns,
 	})
 	verify, dummy := f.svc.verify, f.svc.verifyDummy
 	f.svc.verify = func(hash, plain string) error { f.verifies++; return verify(hash, plain) }
@@ -355,31 +370,48 @@ func TestRefresh_NoMemberships(t *testing.T) {
 	assert.False(t, p.Operator)
 }
 
-func TestRefresh_OperatorOnlyFromSystemOrg(t *testing.T) {
+func TestRefreshPerson_StaffIsBuiltinOwnerOrAdminOfSystemOrg(t *testing.T) {
 	f := newFixture(t, BasicCredentials{})
+	f.svc = f.svc.WithStaff(true)
 	sys := f.addOrg(t, true)
 	other := f.addOrg(t, false)
 	ctx := context.Background()
+	for name, tc := range map[string]struct {
+		org   *org.Org
+		role  member.Role
+		staff bool
+	}{
+		"system owner":  {sys, member.RoleOwner, true},
+		"system admin":  {sys, member.RoleAdmin, true},
+		"system member": {sys, member.RoleMember, false},
+		"other owner":   {other, member.RoleOwner, false},
+	} {
+		u := f.addUser(t, strings.ReplaceAll(name, " ", "-")+"@example.com", true)
+		f.join(t, tc.org, u, tc.role)
+		p, err := f.svc.Refresh(ctx, session.Principal{Source: session.SourceLocal, UserID: u.ID})
+		require.NoError(t, err)
+		assert.Equal(t, tc.staff, p.Operator, name)
+	}
 
-	otherAdmin := f.addUser(t, "other@example.com", true)
-	f.join(t, other, otherAdmin, member.RoleAdmin)
-	p, err := f.svc.Refresh(ctx, session.Principal{Source: session.SourceLocal, UserID: otherAdmin.ID})
+	both := f.addUser(t, "both@example.com", true)
+	f.join(t, other, both, member.RoleMember)
+	f.join(t, sys, both, member.RoleAdmin)
+	p, err := f.svc.Refresh(ctx, session.Principal{Source: session.SourceLocal, UserID: both.ID})
 	require.NoError(t, err)
-	assert.False(t, p.Operator, "an admin of a non-system org is not an operator")
+	assert.True(t, p.Operator)
+	assert.Equal(t, other.ID, p.ActiveOrgID, "staff status does not move the active org")
+}
 
-	sysMember := f.addUser(t, "member@example.com", true)
-	f.join(t, sys, sysMember, member.RoleMember)
-	p, err = f.svc.Refresh(ctx, session.Principal{Source: session.SourceLocal, UserID: sysMember.ID})
-	require.NoError(t, err)
-	assert.False(t, p.Operator, "a plain member of the system org is not an operator")
+func TestRefreshPerson_NoStaffInSelfhosted(t *testing.T) {
+	f := newFixture(t, BasicCredentials{})
+	sys := f.addOrg(t, true)
+	u := f.addUser(t, "owner@example.com", true)
+	f.join(t, sys, u, member.RoleOwner)
 
-	sysAdmin := f.addUser(t, "admin@example.com", true)
-	f.join(t, other, sysAdmin, member.RoleMember)
-	f.join(t, sys, sysAdmin, member.RoleAdmin)
-	p, err = f.svc.Refresh(ctx, session.Principal{Source: session.SourceLocal, UserID: sysAdmin.ID})
+	p, err := f.svc.WithStaff(false).Refresh(context.Background(), session.Principal{Source: session.SourceLocal, UserID: u.ID})
 	require.NoError(t, err)
-	assert.True(t, p.Operator, "an admin of the system org is an operator")
-	assert.Equal(t, other.ID, p.ActiveOrgID, "operator status does not move the active org")
+	assert.False(t, p.Operator, "self-hosted has no staff")
+	assert.Equal(t, []string{"*"}, p.Scopes)
 }
 
 func TestRefresh_Basic(t *testing.T) {
@@ -479,4 +511,39 @@ func (f fakeProfiles) SetName(ctx context.Context, id uuid.UUID, name string) (*
 	}
 	u.Name = strings.TrimSpace(name)
 	return u, nil
+}
+
+func TestLoginLocal_RecordsSignIn(t *testing.T) {
+	f := newFixture(t, BasicCredentials{})
+	u := f.addUser(t, "ada@example.com", true)
+	f.join(t, f.addOrg(t, false), u, member.RoleMember)
+	now := time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
+	f.svc.now = func() time.Time { return now }
+
+	_, err := f.svc.LoginLocal(context.Background(), Credentials{Email: "wrong@example.com", Password: testPassword})
+	require.Error(t, err)
+	_, err = f.svc.LoginLocal(context.Background(), Credentials{Email: "ada@example.com", Password: "wrong password"})
+	require.Error(t, err)
+	assert.Empty(t, f.signIns.calls, "a refused sign-in records nothing")
+
+	_, err = f.svc.LoginLocal(context.Background(), Credentials{Email: "ada@example.com", Password: testPassword})
+	require.NoError(t, err)
+	assert.Equal(t, []signIn{{u.ID, now}}, f.signIns.calls)
+}
+
+type failingSignIns struct{}
+
+func (failingSignIns) RecordSignIn(context.Context, uuid.UUID, time.Time) error {
+	return errors.New("db down")
+}
+
+func TestLoginLocal_SignInRecordFailureNeverBlocks(t *testing.T) {
+	f := newFixture(t, BasicCredentials{})
+	u := f.addUser(t, "ada@example.com", true)
+	f.join(t, f.addOrg(t, false), u, member.RoleMember)
+	f.svc.deps.SignIns = failingSignIns{}
+
+	p, err := f.svc.LoginLocal(context.Background(), Credentials{Email: "ada@example.com", Password: testPassword})
+	require.NoError(t, err)
+	assert.Equal(t, u.ID, p.UserID)
 }

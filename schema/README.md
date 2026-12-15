@@ -547,6 +547,8 @@ erDiagram
         timestamptz terms_accepted_at
         timestamptz created_at
         timestamptz updated_at
+        timestamptz last_sign_in_at "set at local and OIDC sign-in; NULL before the first"
+        timestamptz suspended_at "NULL unless the account is suspended"
     }
     memberships {
         uuid id PK

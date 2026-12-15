@@ -19,7 +19,7 @@ import (
 
 func newProjectServiceClient(t *testing.T, store project.Store, refs project.OrgRefs) projectv1connect.ProjectServiceClient {
 	t.Helper()
-	_, handler := projectv1connect.NewProjectServiceHandler(project.NewControlPlane(project.NewService(store, nil), refs),
+	_, handler := projectv1connect.NewProjectServiceHandler(project.NewControlPlane(project.NewService(store, fakes.Transactor{}, nil), refs),
 		connect.WithInterceptors(fakes.OperatorInterceptor()))
 	ts := httptest.NewServer(handler)
 	t.Cleanup(ts.Close)

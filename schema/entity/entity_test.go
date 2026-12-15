@@ -243,7 +243,7 @@ func TestBindings(t *testing.T) {
 			func(s, p string) binding { b := entity.NewUsers(s, p); return binding{b, b.AllColumns} },
 			[]string{
 				"id", "public_id", "email", "name", "avatar_url", "password_hash", "idp_issuer", "idp_subject",
-				"locale", "terms_accepted_at", "created_at", "updated_at",
+				"locale", "terms_accepted_at", "created_at", "updated_at", "last_sign_in_at", "suspended_at",
 			},
 		},
 		{

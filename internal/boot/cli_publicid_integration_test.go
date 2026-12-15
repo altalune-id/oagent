@@ -92,7 +92,7 @@ func TestCLI_JSONHoldsNoUUID(t *testing.T) {
 
 // SECURITY: an operator's active org is not org B, so these reads resolve B's public ids through the lookup functions, then scope to B.
 func TestCLI_OperatorReachesProjectsAndAgentsInAnotherOrg(t *testing.T) {
-	f := newAPIFixture(t)
+	f := newCloudAPIFixture(t)
 	s := seedReach(t, f)
 	cookie := f.ownerCookie(t)
 	who, err := f.whoami(t, "Cookie", cookie)

@@ -23,6 +23,7 @@ import (
 // Service signs people in, checks basic credentials and rebuilds authority.
 type Service struct {
 	deps        Deps
+	staff       bool
 	verify      func(hash, plain string) error
 	verifyDummy func(plain string)
 	now         func() time.Time
@@ -36,6 +37,12 @@ func NewService(deps Deps) *Service {
 		verifyDummy: password.VerifyDummy,
 		now:         func() time.Time { return time.Now().UTC() },
 	}
+}
+
+// WithStaff turns staff on, so owners and admins of the system org act as staff; it is off in self-hosted.
+func (s *Service) WithStaff(on bool) *Service {
+	s.staff = on
+	return s
 }
 
 // SetActiveOrg makes orgID the active org of the person's session sid and returns the refreshed Principal.
@@ -87,7 +94,18 @@ func (s *Service) LoginLocal(ctx context.Context, c Credentials) (session.Princi
 	if err := s.verify(u.PasswordHash, c.Password); err != nil {
 		return session.Principal{}, &InvalidCredentialsError{}
 	}
-	return s.Refresh(ctx, principalOf(u, s.now()))
+	return s.signedIn(ctx, principalOf(u, s.now()))
+}
+
+func (s *Service) signedIn(ctx context.Context, p session.Principal) (session.Principal, error) {
+	p, err := s.Refresh(ctx, p)
+	if err != nil {
+		return session.Principal{}, err
+	}
+	if s.deps.SignIns != nil {
+		_ = s.deps.SignIns.RecordSignIn(ctx, p.UserID, p.IssuedAt)
+	}
+	return p, nil
 }
 
 // Basic checks the shared basic-mode credentials and returns the operator Principal.
@@ -232,14 +250,14 @@ func (s *Service) refreshPerson(ctx context.Context, p session.Principal) (sessi
 	if i := slices.IndexFunc(ms, func(m *member.Membership) bool { return m.OrgID == p.ActiveOrgID }); i >= 0 {
 		active = ms[i]
 	}
-	if p.Operator, err = s.managesSystemOrg(ctx, ms); err != nil {
+	if p.Operator, err = s.isStaff(ctx, ms); err != nil {
 		return session.Principal{}, err
 	}
 	p.Scopes = member.BuiltinPermissions(active.Role)
 	return s.withActiveOrg(ctx, p, active.OrgID)
 }
 
-// SECURITY: a token acts only in the person's one org, holds what it was granted within their role there, and is never an operator.
+// SECURITY: a token holds, in each of the person's orgs, what it was granted within their role there; it is never an operator.
 func (s *Service) refreshToken(ctx context.Context, p session.Principal) (session.Principal, error) {
 	granted := p.TokenScopes
 	p = withoutAuthority(p)
@@ -248,17 +266,26 @@ func (s *Service) refreshToken(ctx context.Context, p session.Principal) (sessio
 	if err != nil {
 		return session.Principal{}, err
 	}
-	if len(ms) != 1 {
+	if len(ms) == 0 {
 		p.ActiveOrgID, p.ActiveProjectID = uuid.Nil, uuid.Nil
 		return p, nil
 	}
-	role := member.BuiltinPermissions(ms[0].Role)
+	p.Orgs = make(map[uuid.UUID][]string, len(ms))
+	for _, m := range ms {
+		p.Orgs[m.OrgID] = tokenGrant(granted, member.BuiltinPermissions(m.Role))
+	}
+	p.Scopes = p.Orgs[ms[0].OrgID]
+	return s.withActiveOrg(ctx, p, ms[0].OrgID)
+}
+
+func tokenGrant(granted, role []string) []string {
+	var out []string
 	for _, g := range granted {
-		if scope.Valid(g) && scope.Grants(role, g) && scope.Holds(g, scope.HolderPerson) && !slices.Contains(p.Scopes, g) {
-			p.Scopes = append(p.Scopes, g)
+		if scope.Valid(g) && scope.Grants(role, g) && scope.Holds(g, scope.HolderPerson) && !slices.Contains(out, g) {
+			out = append(out, g)
 		}
 	}
-	return s.withActiveOrg(ctx, p, ms[0].OrgID)
+	return out
 }
 
 func (s *Service) refreshBasic(ctx context.Context, p session.Principal) (session.Principal, error) {
@@ -270,8 +297,10 @@ func (s *Service) refreshBasic(ctx context.Context, p session.Principal) (sessio
 	return s.withActiveOrg(ctx, p, sys.ID)
 }
 
-// SECURITY: only a person who holds member:write in the system org is an operator; managing any other org is not enough.
-func (s *Service) managesSystemOrg(ctx context.Context, ms []*member.Membership) (bool, error) {
+func (s *Service) isStaff(ctx context.Context, ms []*member.Membership) (bool, error) {
+	if !s.staff {
+		return false, nil
+	}
 	sys, err := s.deps.Orgs.System(ctx)
 	if org.IsNotFoundError(err) {
 		return false, nil
@@ -279,9 +308,7 @@ func (s *Service) managesSystemOrg(ctx context.Context, ms []*member.Membership)
 	if err != nil {
 		return false, err
 	}
-	return slices.ContainsFunc(ms, func(m *member.Membership) bool {
-		return m.OrgID == sys.ID && scope.Grants(member.BuiltinPermissions(m.Role), scope.MemberWrite)
-	}), nil
+	return member.IsStaff(ms, sys.ID), nil
 }
 
 func (s *Service) withActiveOrg(ctx context.Context, p session.Principal, orgID uuid.UUID) (session.Principal, error) {
@@ -302,6 +329,6 @@ func (s *Service) withActiveOrg(ctx context.Context, p session.Principal, orgID 
 }
 
 func withoutAuthority(p session.Principal) session.Principal {
-	p.Scopes, p.TokenScopes, p.Operator, p.ProjectIDs, p.AllProjects, p.ResourceIDs = nil, nil, false, nil, false, nil
+	p.Scopes, p.TokenScopes, p.Orgs, p.Operator, p.ProjectIDs, p.AllProjects, p.ResourceIDs = nil, nil, nil, false, nil, false, nil
 	return p
 }

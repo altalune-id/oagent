@@ -12,7 +12,6 @@ import (
 	webhookv1connect "altalune.id/oagent/gen/go/webhook/v1/webhookv1connect"
 	"altalune.id/oagent/internal/kernel/authz"
 	"altalune.id/oagent/internal/kernel/events"
-	"altalune.id/oagent/internal/kernel/session"
 	"altalune.id/oagent/internal/kernel/tenant"
 	"altalune.id/oagent/scope"
 )
@@ -293,7 +292,7 @@ func requireOrgEventsReach(ctx context.Context, types []events.Type) error {
 
 func seesOrgEvents(ctx context.Context) bool {
 	tc, err := tenant.From(ctx)
-	return err == nil && authz.ReachWholeOrg(ctx, tc.OrgID) && authz.Allowed(session.PrincipalFrom(ctx), scope.MemberRead)
+	return err == nil && authz.ReachWholeOrg(ctx, tc.OrgID) && authz.Allowed(ctx, scope.MemberRead)
 }
 
 func toEventTypes(names []string) []events.Type {

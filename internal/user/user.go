@@ -30,6 +30,8 @@ type User struct {
 	IDPSubject      string
 	Locale          string
 	TermsAcceptedAt *time.Time
+	LastSignInAt    *time.Time
+	SuspendedAt     *time.Time
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
 }
@@ -98,6 +100,8 @@ type userRow struct {
 	TermsAcceptedAt *time.Time     `alias:"users.terms_accepted_at"`
 	CreatedAt       time.Time      `alias:"users.created_at"`
 	UpdatedAt       time.Time      `alias:"users.updated_at"`
+	LastSignInAt    *time.Time     `alias:"users.last_sign_in_at"`
+	SuspendedAt     *time.Time     `alias:"users.suspended_at"`
 }
 
 func (r *userRow) toUser() *User {
@@ -105,5 +109,6 @@ func (r *userRow) toUser() *User {
 		ID: r.ID, PublicID: r.PublicID, Email: r.Email, Name: r.Name, AvatarURL: r.AvatarURL,
 		PasswordHash: r.PasswordHash, IDPIssuer: r.IDPIssuer.String, IDPSubject: r.IDPSubject.String,
 		Locale: r.Locale, TermsAcceptedAt: r.TermsAcceptedAt, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		LastSignInAt: r.LastSignInAt, SuspendedAt: r.SuspendedAt,
 	}
 }

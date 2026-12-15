@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -344,4 +345,20 @@ func TestLoginOIDC_CloudInviteForAnotherEmail(t *testing.T) {
 	var none *NoConsoleAccountError
 	require.ErrorAs(t, err, &none, "selfhosted creates no account")
 	assert.Equal(t, NoConsoleNotInvited, none.Reason)
+}
+
+func TestOIDC_RecordsSignIn(t *testing.T) {
+	f := newOIDCFixture(t, false)
+	ada := f.addUser(t, "ada@example.com", true)
+	f.join(t, f.sys, ada, member.RoleOwner)
+	now := time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
+	f.svc.now = func() time.Time { return now }
+
+	_, err := f.svc.LoginOIDC(context.Background(), OIDCLogin{Subject: "sub-1", Email: "ada@example.com"})
+	require.Error(t, err, "an unverified email is refused")
+	assert.Empty(t, f.signIns.calls)
+
+	_, err = f.svc.LoginOIDC(context.Background(), oidcLogin("sub-1", "ada@example.com"))
+	require.NoError(t, err)
+	assert.Equal(t, []signIn{{ada.ID, now}}, f.signIns.calls)
 }

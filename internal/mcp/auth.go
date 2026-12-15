@@ -190,7 +190,7 @@ func ScopesFromContext(ctx context.Context) []string {
 	held := map[string]struct{}{}
 	for _, perms := range permission.Table() {
 		for _, perm := range perms {
-			if authz.Allowed(p, perm) {
+			if authz.Admits(p, perm) {
 				held[perm] = struct{}{}
 			}
 		}

@@ -10,18 +10,20 @@ import (
 
 // ProjectStore is a project.Store test double that returns its configured values or Err.
 type ProjectStore struct {
-	Err      error
-	Project  *project.Project
-	Projects []*project.Project
-	SaveFn   func(*project.Project) error
-	Saved    *project.Project
+	Err       error
+	Project   *project.Project
+	Projects  []*project.Project
+	SaveFn    func(*project.Project) error
+	Saved     *project.Project
+	SavedInTx bool
 }
 
 var _ project.Store = (*ProjectStore)(nil)
 
 // Save implements project.Store.
-func (f *ProjectStore) Save(_ context.Context, p *project.Project) error {
+func (f *ProjectStore) Save(ctx context.Context, p *project.Project) error {
 	f.Saved = p
+	f.SavedInTx = InTx(ctx)
 	if f.SaveFn != nil {
 		return f.SaveFn(p)
 	}

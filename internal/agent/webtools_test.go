@@ -1,12 +1,15 @@
 package agent
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"strings"
 	"testing"
 
 	"buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
@@ -14,6 +17,9 @@ import (
 
 	"altalune.id/oagent/apperror"
 	agentv1 "altalune.id/oagent/gen/go/agent/v1"
+	"altalune.id/oagent/internal/kernel/authz"
+	"altalune.id/oagent/internal/kernel/session"
+	"altalune.id/oagent/internal/kernel/tenant"
 )
 
 func validWeb() Web {
@@ -181,4 +187,23 @@ func TestReadsUntrusted_Web(t *testing.T) {
 	assert.True(t, readsUntrusted(Config{Web: Web{HTTP: true}}, false))
 	assert.False(t, readsUntrusted(Config{Web: Web{HTTPHosts: []string{"a.example.com"}}}, false), "settings alone are not a tool")
 	assert.True(t, readsUntrusted(Config{}, true), "a store that remembers API users still counts")
+}
+
+func TestMayBindWeb_TokenUsesTargetOrgGrant(t *testing.T) {
+	orgA, orgB, projectB := uuid.New(), uuid.New(), uuid.New()
+	admin := []string{"project:*", "agent:*", "provider:*"}
+	withoutProvider := []string{"project:*", "agent:*"}
+	p := session.Principal{Source: session.SourceToken, UserID: uuid.New(), ActiveOrgID: orgA, Scopes: admin,
+		Orgs: map[uuid.UUID][]string{orgA: admin, orgB: withoutProvider}}
+	a, err := New(orgB, projectB, "bot", "Bot", "", uuid.Nil)
+	require.NoError(t, err)
+	ctx := tenant.WithOrg(authz.WithRequired(session.PrincipalInto(context.Background(), p), []string{"agent:write"}), orgB)
+
+	err = mayBindWeb(ctx, a, Web{Search: true})
+	ige, ok := errors.AsType[*InvalidGrantError](err)
+	require.True(t, ok, "binding web search in org B needs org B's provider:read: %v", err)
+	assert.Equal(t, GrantWebSearchProvider, ige.Reason)
+
+	p.Orgs[orgB] = admin
+	assert.NoError(t, mayBindWeb(tenant.WithOrg(authz.WithRequired(session.PrincipalInto(context.Background(), p), []string{"agent:write"}), orgB), a, Web{Search: true}))
 }
