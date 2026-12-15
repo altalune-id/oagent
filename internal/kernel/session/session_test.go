@@ -66,12 +66,18 @@ func TestPrincipal_WithoutAuthority(t *testing.T) {
 	assert.NotEqual(t, uuid.Nil, p.UserID)
 }
 
+// SECURITY: the stdio principal is pinned to one org and is never an operator.
 func TestSystemPrincipal(t *testing.T) {
-	p := System()
+	orgID := uuid.New()
+	p := System(orgID)
 	assert.Equal(t, SourceSystem, p.Source)
+	assert.Equal(t, Source("system"), p.Source)
 	assert.Equal(t, "stdio", p.Name)
-	assert.True(t, p.Operator)
+	assert.Equal(t, orgID, p.ActiveOrgID)
+	assert.False(t, p.Operator)
 	assert.False(t, p.IsPerson())
+	assert.True(t, p.ReachesProject(orgID, uuid.New()))
+	assert.False(t, p.ReachesProject(uuid.New(), uuid.New()))
 }
 
 func TestSIDIntoAndFrom(t *testing.T) {

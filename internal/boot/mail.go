@@ -2,6 +2,7 @@ package boot
 
 import (
 	"fmt"
+	"io"
 	"log/slog"
 
 	"altalune.id/oagent/config"
@@ -14,7 +15,7 @@ import (
 	"altalune.id/oagent/sealer"
 )
 
-func buildMailer(cfg config.Config) (mailer.Mailer, error) {
+func buildMailer(cfg config.Config, consoleOut io.Writer) (mailer.Mailer, error) {
 	m := cfg.Mail
 	var (
 		out mailer.Mailer
@@ -22,7 +23,7 @@ func buildMailer(cfg config.Config) (mailer.Mailer, error) {
 	)
 	switch m.Driver {
 	case "", config.MailDriverConsole:
-		out = console.New(m.From, nil)
+		out = console.New(m.From, consoleOut)
 	case config.MailDriverSMTP:
 		out, err = smtp.New(m.From, smtp.Config{
 			Host:     m.SMTP.Host,

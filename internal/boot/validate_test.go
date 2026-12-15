@@ -76,11 +76,10 @@ func TestInvalidRequest_SameRefusalOverAPIAndMCP(t *testing.T) {
 func mcpSession(t *testing.T, srv *rootmcp.Server) *sdkmcp.ClientSession {
 	t.Helper()
 	require.NotNil(t, srv)
-	app := &App{MCP: srv}
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	clientT, serverT := sdkmcp.NewInMemoryTransports()
-	go func() { _ = app.runMCP(ctx, serverT) }()
+	go func() { _ = runMCP(ctx, srv, serverT, fakes.Operator()) }()
 	cs, err := sdkmcp.NewClient(&sdkmcp.Implementation{Name: "t", Version: "v0"}, nil).Connect(ctx, clientT, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = cs.Close() })

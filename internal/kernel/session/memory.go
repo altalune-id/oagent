@@ -38,6 +38,9 @@ func (s *MemoryStore) Load(_ context.Context, sid string) (Principal, bool, erro
 	if !ok || !time.Now().Before(r.exp) {
 		return Principal{}, false, nil
 	}
+	if r.p.Source == SourceSystem {
+		return Principal{}, false, nil
+	}
 	return r.p, true, nil
 }
 

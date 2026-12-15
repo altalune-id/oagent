@@ -37,6 +37,18 @@ func TestAllowed_KeyHoldsOnlyAnyScopes(t *testing.T) {
 	assert.True(t, authz.Allowed(opKey, authz.AnyAuthenticated))
 }
 
+// SECURITY: the stdio principal holds what an org-wide key may, never a person or console scope.
+func TestAllowed_SystemHoldsOnlyKeyScopes(t *testing.T) {
+	sys := session.System(uuid.New())
+	assert.True(t, authz.Allowed(sys, scope.AgentWrite))
+	assert.True(t, authz.Allowed(sys, scope.MemberRead))
+	assert.False(t, authz.Allowed(sys, scope.MemberWrite))
+	assert.False(t, authz.Allowed(sys, scope.ApikeyWrite))
+	assert.True(t, authz.Allowed(session.Principal{Source: session.Source("system"), Scopes: []string{"*"}}, scope.AgentRead))
+	assert.False(t, authz.Allowed(session.Principal{Source: session.Source("system"), Operator: true}, scope.MemberWrite),
+		"a system principal flagged operator still holds no console scope")
+}
+
 func TestAllowed_TokenNeverHoldsConsoleScopes(t *testing.T) {
 	token := session.Principal{Source: session.SourceToken, UserID: uuid.New(), Scopes: []string{"*"}}
 	assert.True(t, authz.Allowed(token, scope.AgentWrite))
@@ -49,10 +61,9 @@ func TestAllowed_TokenNeverHoldsConsoleScopes(t *testing.T) {
 
 func TestAllowed_TheWebHoldsEveryScope(t *testing.T) {
 	for name, p := range map[string]session.Principal{
-		"local":  {Source: session.SourceLocal, UserID: uuid.New(), Scopes: []string{"*"}},
-		"oidc":   {Source: session.SourceOIDC, UserID: uuid.New(), Scopes: []string{"*"}},
-		"basic":  {Source: session.SourceBasic, Operator: true},
-		"system": session.System(),
+		"local": {Source: session.SourceLocal, UserID: uuid.New(), Scopes: []string{"*"}},
+		"oidc":  {Source: session.SourceOIDC, UserID: uuid.New(), Scopes: []string{"*"}},
+		"basic": {Source: session.SourceBasic, Operator: true},
 	} {
 		for _, perm := range []string{scope.AgentRead, scope.MemberWrite, scope.ApikeyWrite} {
 			assert.True(t, authz.Allowed(p, perm), "%s %s", name, perm)
@@ -82,7 +93,7 @@ func TestAllowed_PersonOnlyNeedsAPerson(t *testing.T) {
 	for name, p := range map[string]session.Principal{
 		"key":            {Source: session.SourceAPIKey, UserID: uuid.New(), Operator: true, Scopes: []string{"*"}},
 		"basic operator": {Source: session.SourceBasic, Operator: true},
-		"system":         session.System(),
+		"system":         session.System(uuid.New()),
 		"nobody":         {},
 		"local, no user": {Source: session.SourceLocal},
 	} {

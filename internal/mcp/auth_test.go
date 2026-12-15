@@ -309,6 +309,7 @@ func allToolScopes() []string {
 func TestScopesFromContext(t *testing.T) {
 	all := allToolScopes()
 	notPerson := slices.DeleteFunc(slices.Clone(all), func(s string) bool { return s == authz.PersonOnly })
+	keyHeld := slices.DeleteFunc(slices.Clone(notPerson), func(s string) bool { return scope.Valid(s) && !scope.Holds(s, scope.HolderAny) })
 	tests := []struct {
 		name string
 		p    *session.Principal
@@ -316,7 +317,7 @@ func TestScopesFromContext(t *testing.T) {
 	}{
 		{name: "no principal holds no scope", want: nil},
 		{name: "owner", p: &session.Principal{Source: session.SourceLocal, UserID: uuid.New(), Scopes: []string{"*"}}, want: all},
-		{name: "system", p: new(session.System()), want: notPerson},
+		{name: "system holds what a key may", p: new(session.System(uuid.New())), want: keyHeld},
 		{name: "basic", p: &session.Principal{Source: session.SourceBasic, Operator: true}, want: notPerson},
 		{name: "org key with agent:read", p: &session.Principal{Source: session.SourceAPIKey, Scopes: []string{scope.AgentRead}},
 			want: []string{authz.AnyAuthenticated, scope.AgentRead}},

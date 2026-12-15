@@ -44,7 +44,7 @@ func controlPlane(t *testing.T, store *fakeStore, s testScope) *WebhookControlPl
 }
 
 func systemCtx() context.Context {
-	return session.PrincipalInto(context.Background(), session.System())
+	return session.PrincipalInto(context.Background(), session.Principal{Source: session.SourceBasic, Operator: true})
 }
 
 func TestControlPlaneCreate(t *testing.T) {

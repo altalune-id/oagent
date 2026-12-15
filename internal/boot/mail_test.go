@@ -38,7 +38,7 @@ func TestBuildMailer(t *testing.T) {
 	}
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
-			m, err := buildMailer(config.Config{Mail: tt.mail})
+			m, err := buildMailer(config.Config{Mail: tt.mail}, nil)
 			require.NoError(t, err)
 			assert.IsType(t, tt.want, m)
 		})
@@ -50,7 +50,7 @@ func TestBuildMailer(t *testing.T) {
 		"unknown driver":     {Driver: "carrier-pigeon"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			m, err := buildMailer(config.Config{Mail: mail})
+			m, err := buildMailer(config.Config{Mail: mail}, nil)
 			require.Error(t, err)
 			assert.True(t, mailer.IsMissingConfigError(err) || mailer.IsInvalidConfigError(err), "got %v", err)
 			assert.True(t, m == nil, "a failed build returns a nil Mailer, not one holding a nil driver: %#v", m)

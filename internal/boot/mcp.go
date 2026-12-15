@@ -55,6 +55,10 @@ func buildMCPServer(cfg config.MCPConfig, svcs *Services, log *slog.Logger, allo
 	if !cfg.Enabled {
 		return nil
 	}
+	return newMCPServer(cfg, mcpRegistry(svcs), log, allowedHosts...)
+}
+
+func mcpRegistry(svcs *Services) *rootmcp.Registry {
 	registry := rootmcp.NewRegistry()
 	refs := newPublicIDs(svcs)
 	validate := svcs.Validator.Validate
@@ -78,7 +82,10 @@ func buildMCPServer(cfg config.MCPConfig, svcs *Services, log *slog.Logger, allo
 	memberv1mcp.RegisterMemberServiceTools(registry, member.NewControlPlane(svcs.Members, refs), permission.For, validate)
 	invitev1mcp.RegisterInviteServiceTools(registry, invite.NewControlPlane(svcs.Invites, refs), permission.For, validate)
 	authv1mcp.RegisterAuthServiceTools(registry, auth.NewControlPlane(svcs.Orgs, svcs.Projects, svcs.Users), permission.For, validate)
+	return registry
+}
 
+func newMCPServer(cfg config.MCPConfig, registry *rootmcp.Registry, log *slog.Logger, allowedHosts ...string) *rootmcp.Server {
 	srv := rootmcp.NewServer(
 		rootmcp.WithImplementation("oagent", version.Default()),
 		rootmcp.WithRegistry(registry),

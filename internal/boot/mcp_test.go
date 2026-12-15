@@ -210,27 +210,34 @@ func TestBuildMCPHandler(t *testing.T) {
 	assert.Equal(t, "Bearer", rec.Header().Get("WWW-Authenticate"))
 }
 
-func TestApp_RunMCPActsAsSystem(t *testing.T) {
-	seen := make(chan session.Principal, 1)
-	reg := rootmcp.NewRegistry()
-	reg.Register(rootmcp.ToolSpec{Name: "probe", Scopes: []string{scope.AgentRead}, Handler: func(ctx context.Context, _ json.RawMessage) (json.RawMessage, error) {
-		seen <- session.PrincipalFrom(ctx)
-		return json.RawMessage(`{}`), nil
-	}}, nil)
-	app := &App{MCP: rootmcp.NewServer(rootmcp.WithRegistry(reg), rootmcp.WithScopes(mcpinternal.ScopesFromContext))}
+func TestMCP_KeysOnlyWithoutAnIssuer(t *testing.T) {
+	cfg := devLocalConfig()
+	cfg.MCP.Enabled = true
+	require.Equal(t, config.ModeSelfhosted, cfg.Mode)
+	require.False(t, cfg.OIDC.Enabled())
 
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-	clientT, serverT := sdkmcp.NewInMemoryTransports()
-	go func() { _ = app.runMCP(ctx, serverT) }()
-	cs, err := sdkmcp.NewClient(&sdkmcp.Implementation{Name: "t", Version: "v0"}, nil).Connect(ctx, clientT, nil)
+	verifier, err := buildMCPTokens(cfg, nil)
 	require.NoError(t, err)
-	defer func() { _ = cs.Close() }()
+	assert.Nil(t, verifier)
 
-	res, err := cs.CallTool(ctx, &sdkmcp.CallToolParams{Name: "probe"})
+	svcs := &Services{
+		Orgs: org.NewService(&fakes.OrgStore{}, fakes.Transactor{}, nil), Caps: capabilities.Capabilities{LocalLogin: true},
+		KeyScheme: apikey.NewScheme(""), KeyAuthn: &apikey.Authenticator{}, Auth: &auth.Service{}, MCPTokens: verifier,
+	}
+	srv := buildMCPServer(cfg.MCP, svcs, nil)
+	require.NotNil(t, srv)
+	resource, docs, err := buildMCPResource(cfg, srv, nil)
 	require.NoError(t, err)
-	require.False(t, res.IsError, "%+v", res.Content)
-	assert.Equal(t, session.System(), <-seen)
+	assert.Empty(t, docs, "no RFC 9728 document without an issuer")
+
+	chain := mcpChain(svcs)
+	require.Len(t, chain, 1)
+	assert.IsType(t, &apikey.Authenticator{}, chain[0])
+
+	rec := httptest.NewRecorder()
+	buildMCPHandler(srv, svcs, resource, nil).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/mcp", nil))
+	assert.Equal(t, http.StatusUnauthorized, rec.Code)
+	assert.Equal(t, "Bearer", rec.Header().Get("WWW-Authenticate"))
 }
 
 // SECURITY: every published tool takes its permissions from permission.Table, through its RPC.
@@ -327,12 +334,12 @@ func TestMCPTools_UnmappedProcedureIsDenied(t *testing.T) {
 		}
 		return permission.For(procedure)
 	}, (*controlplane.Validator)(nil).Validate)
-	app := &App{MCP: rootmcp.NewServer(rootmcp.WithRegistry(reg), rootmcp.WithScopes(mcpinternal.ScopesFromContext))}
+	srv := rootmcp.NewServer(rootmcp.WithRegistry(reg), rootmcp.WithScopes(mcpinternal.ScopesFromContext))
 
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	clientT, serverT := sdkmcp.NewInMemoryTransports()
-	go func() { _ = app.runMCP(ctx, serverT) }()
+	go func() { _ = runMCP(ctx, srv, serverT, fakes.Operator()) }()
 	cs, err := sdkmcp.NewClient(&sdkmcp.Implementation{Name: "t", Version: "v0"}, nil).Connect(ctx, clientT, nil)
 	require.NoError(t, err)
 	defer func() { _ = cs.Close() }()
@@ -343,22 +350,21 @@ func TestMCPTools_UnmappedProcedureIsDenied(t *testing.T) {
 	for _, tool := range list.Tools {
 		listed = append(listed, tool.Name)
 	}
-	assert.Equal(t, []string{orgv1mcp.OrgCreateToolName, orgv1mcp.OrgListToolName}, listed, "system sees every mapped tool, not the unmapped one")
+	assert.Equal(t, []string{orgv1mcp.OrgCreateToolName, orgv1mcp.OrgListToolName}, listed, "the operator sees every mapped tool, not the unmapped one")
 
 	res, err := cs.CallTool(ctx, &sdkmcp.CallToolParams{Name: orgv1mcp.OrgGetToolName, Arguments: map[string]any{"id": "x"}})
 	require.NoError(t, err)
-	assert.True(t, res.IsError, "even the system operator cannot call a tool whose RPC has no permission")
+	assert.True(t, res.IsError, "even the operator cannot call a tool whose RPC has no permission")
 }
 
 // SECURITY: the model must never be offered the tool that sends a drafted invite.
 func TestMCPTools_InviteConfirmIsForTheAppOnly(t *testing.T) {
 	list := func(appsUI bool) map[string]*sdkmcp.Tool {
 		srv := buildMCPServer(config.MCPConfig{Enabled: true, AppsUI: appsUI}, &Services{Orgs: org.NewService(&fakes.OrgStore{}, fakes.Transactor{}, nil)}, nil)
-		app := &App{MCP: srv}
 		ctx, cancel := context.WithCancel(t.Context())
 		t.Cleanup(cancel)
 		clientT, serverT := sdkmcp.NewInMemoryTransports()
-		go func() { _ = app.runMCP(ctx, serverT) }()
+		go func() { _ = runMCP(ctx, srv, serverT, fakes.Operator()) }()
 		cs, err := sdkmcp.NewClient(&sdkmcp.Implementation{Name: "t", Version: "v0"}, nil).Connect(ctx, clientT, nil)
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = cs.Close() })

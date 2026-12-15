@@ -99,7 +99,7 @@ func TestMcpServerReach_ListFiltersToReach(t *testing.T) {
 	}
 	_, err := list(session.Principal{})
 	assert.True(t, mcpserver.IsNotFoundError(err), "no principal reaches nothing: %v", err)
-	got, err := list(session.System())
+	got, err := list(session.Principal{Source: session.SourceBasic, Operator: true})
 	require.NoError(t, err)
 	assert.Len(t, got, 3)
 	got, err = list(session.Principal{Source: session.SourceLocal, UserID: uuid.New(), ActiveOrgID: orgA})

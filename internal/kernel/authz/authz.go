@@ -44,7 +44,7 @@ func Require(ctx context.Context, permission string) error {
 
 func heldBy(source session.Source) scope.Holder {
 	switch source {
-	case session.SourceAPIKey:
+	case session.SourceAPIKey, session.SourceSystem:
 		return scope.HolderAny
 	case session.SourceToken:
 		return scope.HolderPerson

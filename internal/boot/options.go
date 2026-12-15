@@ -1,6 +1,9 @@
 package boot
 
-import "log/slog"
+import (
+	"io"
+	"log/slog"
+)
 
 // Option tunes what Boot wires and starts.
 type Option func(*options)
@@ -12,6 +15,7 @@ type options struct {
 	consumerOnly  bool
 	installURL    bool
 	logger        *slog.Logger
+	mailOutput    io.Writer
 }
 
 func newOptions() *options { return &options{scheduler: true, consumer: true, installURL: true} }
@@ -33,3 +37,6 @@ func WithInstallURL(on bool) Option { return func(o *options) { o.installURL = o
 
 // WithLogger replaces the logger Boot uses, so an embedder or test can observe boot output.
 func WithLogger(l *slog.Logger) Option { return func(o *options) { o.logger = l } }
+
+// WithMailOutput sends console-driver mail to w instead of stdout, as the stdio MCP server needs.
+func WithMailOutput(w io.Writer) Option { return func(o *options) { o.mailOutput = w } }

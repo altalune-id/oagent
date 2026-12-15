@@ -23,6 +23,14 @@ func RunStoreContract(t *testing.T, newStore func(t *testing.T) session.Store) {
 		return session.Principal{UserID: uuid.New(), Email: "a@example.com", Source: session.SourceLocal, ActiveOrgID: uuid.New()}
 	}
 
+	t.Run("a system principal never loads", func(t *testing.T) {
+		s := newStore(t)
+		require.NoError(t, s.Save(ctx, "sid-sys", session.System(uuid.New()), live))
+		got, ok, err := s.Load(ctx, "sid-sys")
+		require.NoError(t, err)
+		assert.False(t, ok)
+		assert.Empty(t, got.Source)
+	})
 	t.Run("save then load", func(t *testing.T) {
 		s, p := newStore(t), person()
 		require.NoError(t, s.Save(ctx, "sid-a", p, live))
