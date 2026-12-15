@@ -9,12 +9,12 @@ describe('site', () => {
     ]);
   });
 
-  it('points at the oagent app, repo and the shared legal pages', () => {
+  it('points at the oagent app, repo and its legal pages', () => {
     expect(site.loginUrl).toBe('https://oagent.altalune.id/login');
     expect(site.mcpUrl).toBe('https://oagent.altalune.id/mcp');
     expect(site.githubUrl).toBe('https://github.com/altalune-id/oagent');
-    expect(site.termsUrl).toBe('https://altalune.id/terms');
-    expect(site.privacyUrl).toBe('https://altalune.id/privacy');
+    expect(site.termsUrl).toBe('https://oagent.altalune.id/terms');
+    expect(site.privacyUrl).toBe('https://oagent.altalune.id/privacy');
   });
 
   it('keeps noindex on unless the value is exactly false', () => {

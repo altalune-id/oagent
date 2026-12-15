@@ -33,8 +33,8 @@ export const site = {
   mcpUrl: 'https://oagent.altalune.id/mcp',
   githubUrl: 'https://github.com/altalune-id/oagent',
   githubRepo: 'altalune-id/oagent',
-  termsUrl: 'https://altalune.id/terms',
-  privacyUrl: 'https://altalune.id/privacy',
+  termsUrl: 'https://oagent.altalune.id/terms',
+  privacyUrl: 'https://oagent.altalune.id/privacy',
 } as const;
 
 export function pageUrl(page: SitePage): string {
