@@ -49,7 +49,7 @@ templ Landing(d layout.LayoutData, v LandingData) {
 			}
 			switch v.State {
 				case StateJoin:
-					<p>{ v.Inviter } invited you to join { v.Org } as { v.Role }. Create your account to join.</p>
+					<p>{ v.Inviter } invited you to join { v.Org } as “{ v.Role }”. Create your account to join.</p>
 					if v.OIDCURL != "" {
 						<a class="btn btn-primary btn-block" href={ templ.SafeURL(v.OIDCURL) }>{ v.OIDCLabel }</a>
 					}
@@ -72,10 +72,10 @@ templ Landing(d layout.LayoutData, v LandingData) {
 						</form>
 					}
 				case StateSignIn:
-					<p>{ v.Inviter } invited you to join { v.Org } as { v.Role }. You already have an account with { v.Email }.</p>
+					<p>{ v.Inviter } invited you to join { v.Org } as “{ v.Role }”. You already have an account with { v.Email }.</p>
 					<a class="btn btn-primary" href={ templ.SafeURL(v.LoginURL) }>Sign in to join</a>
 				case StateAccept:
-					<p>Join { v.Org } as { v.Role }, invited by { v.Inviter }.</p>
+					<p>Join { v.Org } as “{ v.Role }”, invited by { v.Inviter }.</p>
 					<form method="post" action={ d.Href("/invite/accept") }>
 						<button class="btn btn-primary w-full" type="submit">Join { v.Org }</button>
 					</form>
@@ -90,7 +90,7 @@ templ Landing(d layout.LayoutData, v LandingData) {
 						<button class="btn btn-primary w-full" type="submit">Sign out and continue</button>
 					</form>
 				case StateNoMethod:
-					<p>{ v.Inviter } invited you to join { v.Org } as { v.Role }, but this server has no way to sign in yet. Please contact { v.Inviter }.</p>
+					<p>{ v.Inviter } invited you to join { v.Org } as “{ v.Role }”, but this server has no way to sign in yet. Please contact { v.Inviter }.</p>
 			}
 		}
 	}

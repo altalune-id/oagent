@@ -48,12 +48,19 @@ func TestLastOwnerError_SendsItsReason(t *testing.T) {
 }
 
 func TestRoleNotAllowedError_EchoesTheRole(t *testing.T) {
-	ae := (&RoleNotAllowedError{Role: "owner"}).ToAppError()
+	ae := (&RoleNotAllowedError{Role: "owner", Permission: "org:write"}).ToAppError()
 	assert.Equal(t, "owner", ae.Meta()["role"])
-	assert.Equal(t, "Only an owner can grant, change or remove the owner role", ae.Message())
+	assert.Equal(t, "You can't give or change a role that includes org:write, because you don't hold it", ae.Message())
 	assert.NotContains(t, (&RoleNotAllowedError{}).ToAppError().Meta(), "role", "removal has no target role")
 }
 
 func TestSelfChangeError_Message(t *testing.T) {
 	assert.Equal(t, "Use Leave to leave the organization", (&SelfChangeError{}).ToAppError().Message())
+}
+
+func TestRoleNotAllowedError_NamesTheMissingPermission(t *testing.T) {
+	ae := (&RoleNotAllowedError{Role: "custom", Permission: "org:write"}).ToAppError()
+	assert.Equal(t, apperror.CodeMemberRoleNotAllowed, ae.Code())
+	assert.Equal(t, map[string]string{"role": "custom", "permission": "org:write"}, ae.Meta())
+	assert.Equal(t, "You can't give or change a role that includes org:write, because you don't hold it", ae.Error())
 }

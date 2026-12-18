@@ -72,10 +72,18 @@ func (f *fakePasswords) SetPassword(_ context.Context, id uuid.UUID, plain strin
 
 type fakeMembers struct {
 	byUser map[uuid.UUID][]*member.Membership
+	custom map[uuid.UUID][]string
 }
 
 func (f *fakeMembers) ListByUser(_ context.Context, userID uuid.UUID) ([]*member.Membership, error) {
 	return f.byUser[userID], nil
+}
+
+func (f *fakeMembers) PermissionsOf(_ context.Context, m *member.Membership) ([]string, error) {
+	if m.Role == member.RoleCustom {
+		return f.custom[m.RoleID], nil
+	}
+	return member.BuiltinPermissions(m.Role), nil
 }
 
 type fakeOrgs struct{ system *org.Org }
@@ -168,6 +176,19 @@ func (f *fixture) addOrg(t *testing.T, system bool) *org.Org {
 		f.orgs.system = o
 	}
 	return o
+}
+
+func (f *fixture) joinCustom(t *testing.T, o *org.Org, u *user.User, perms ...string) *member.Membership {
+	t.Helper()
+	roleID := uuid.New()
+	m, err := member.NewHolding(o.ID, u.ID, member.RoleCustom, roleID)
+	require.NoError(t, err)
+	if f.members.custom == nil {
+		f.members.custom = map[uuid.UUID][]string{}
+	}
+	f.members.custom[roleID] = perms
+	f.members.byUser[u.ID] = append(f.members.byUser[u.ID], m)
+	return m
 }
 
 func (f *fixture) join(t *testing.T, o *org.Org, u *user.User, role member.Role) *member.Membership {

@@ -26,7 +26,7 @@ func lookups() map[string]lookup {
 		"resolve_system_org()":                          {"resolve_system_org()", orgColumns},
 		"resolve_org_by_slug(text)":                     {"resolve_org_by_slug('x')", orgColumns},
 		"resolve_org_by_public_id(text)":                {"resolve_org_by_public_id('x')", orgColumns},
-		"resolve_invite_by_token_hash(text)":            {"resolve_invite_by_token_hash('x')", []string{"id", "public_id", "org_id", "email", "role", "draft", "invited_by", "expires_at", "accepted_at", "accepted_by", "revoked_at", "created_at", "updated_at"}},
+		"resolve_invite_by_token_hash(text)":            {"resolve_invite_by_token_hash('x')", []string{"id", "public_id", "org_id", "email", "role", "draft", "invited_by", "expires_at", "accepted_at", "accepted_by", "revoked_at", "created_at", "updated_at", "role_id"}},
 		"resolve_project_by_public_id(text)":            {"resolve_project_by_public_id('x')", []string{"id", "org_id"}},
 		"resolve_agent_by_public_id(text)":              {"resolve_agent_by_public_id('x')", []string{"id", "org_id", "project_id"}},
 		"resolve_mcp_server_by_public_id(text)":         {"resolve_mcp_server_by_public_id('x')", []string{"id", "org_id", "project_id"}},
@@ -40,7 +40,8 @@ func lookups() map[string]lookup {
 		"resolve_knowledge_document_by_public_id(text)": {"resolve_knowledge_document_by_public_id('x')", []string{"id", "org_id", "project_id", "source_id"}},
 		"resolve_memory_store_by_public_id(text)":       {"resolve_memory_store_by_public_id('x')", []string{"id", "org_id", "project_id"}},
 		"resolve_http_secret_by_public_id(text)":        {"resolve_http_secret_by_public_id('x')", []string{"id", "org_id", "project_id"}},
-		"resolve_invite_by_public_id(text)":             {"resolve_invite_by_public_id('x')", []string{"id", "public_id", "org_id", "email", "role", "draft", "invited_by", "expires_at", "accepted_at", "accepted_by", "revoked_at", "created_at", "updated_at"}},
+		"resolve_invite_by_public_id(text)":             {"resolve_invite_by_public_id('x')", []string{"id", "public_id", "org_id", "email", "role", "draft", "invited_by", "expires_at", "accepted_at", "accepted_by", "revoked_at", "created_at", "updated_at", "role_id"}},
+		"resolve_role_by_public_id(text)":               {"resolve_role_by_public_id('x')", []string{"id", "org_id"}},
 		"list_memberships_of_user(uuid)":                {"list_memberships_of_user('00000000-0000-0000-0000-000000000000')", []string{"org_id", "role"}},
 		"count_orgs_created_by(uuid)":                   {"count_orgs_created_by('00000000-0000-0000-0000-000000000000')", []string{"count_orgs_created_by"}},
 		"admin_list_orgs()":                             {"admin_list_orgs()", []string{"public_id", "slug", "name", "plan", "is_system", "created_at", "member_count", "project_count", "last_active_at"}},
@@ -121,6 +122,8 @@ func TestLookups_ResolveTheMatchingRowOnly(t *testing.T) {
 	exec(`INSERT INTO `+s+`memory_stores (id, public_id, org_id, project_id, name, backend, created_at, updated_at) VALUES ($1, 'ms1', $2, $3, 'People', 'native', $4, $4)`, store, other, project, now)
 	secret := uuid.New()
 	exec(`INSERT INTO `+s+`http_secrets (id, public_id, org_id, project_id, host, header, value_sealed, created_at, updated_at) VALUES ($1, 'hs1', $2, $3, 'api.example.com', 'x-api-key', '\x01'::bytea, $4, $4)`, secret, other, project, now)
+	role := uuid.New()
+	exec(`INSERT INTO `+s+`roles (id, public_id, org_id, name, permissions, created_at, updated_at) VALUES ($1, 'ro1', $2, 'Viewer', '{agent:read}', $3, $3)`, role, other, now)
 	invite := uuid.New()
 	exec(`INSERT INTO `+s+`invites (id, public_id, org_id, email, role, token_hash, expires_at, created_at, updated_at, email_only) VALUES ($1, 'i1', $2, 'a@example.com', 'member', 'tok', $3, $3, $3, false)`, invite, other, now.Add(time.Hour))
 	exec(`INSERT INTO `+s+`api_keys (id, org_id, kind, all_projects, name, secret_hash, secret_hint, created_at) VALUES ($1, $2, 'org', true, 'k', '\x01'::bytea, 'abcd', $3)`, uuid.New(), other, now)
@@ -160,6 +163,8 @@ func TestLookups_ResolveTheMatchingRowOnly(t *testing.T) {
 	assert.Empty(t, ids(`SELECT * FROM `+s+`resolve_invite_by_token_hash($1)`, "nope"))
 	assert.Equal(t, []uuid.UUID{invite}, ids(`SELECT * FROM `+s+`resolve_invite_by_public_id($1)`, "i1"))
 	assert.Empty(t, ids(`SELECT * FROM `+s+`resolve_invite_by_public_id($1)`, "nope"))
+	assert.Equal(t, []uuid.UUID{role}, ids(`SELECT * FROM `+s+`resolve_role_by_public_id($1)`, "ro1"))
+	assert.Empty(t, ids(`SELECT * FROM `+s+`resolve_role_by_public_id($1)`, "nope"))
 	assert.Equal(t, []uuid.UUID{project}, ids(`SELECT * FROM `+s+`resolve_project_by_public_id($1)`, "p1"))
 	assert.Empty(t, ids(`SELECT * FROM `+s+`resolve_project_by_public_id($1)`, "nope"))
 	assert.Equal(t, []uuid.UUID{agent}, ids(`SELECT * FROM `+s+`resolve_agent_by_public_id($1)`, "a1"))

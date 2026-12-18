@@ -21,7 +21,9 @@ import (
 // Members resolves who asks and adds the person who accepts; both join the transaction on ctx.
 type Members interface {
 	ActorFor(ctx context.Context, r member.Requester, orgID uuid.UUID) (member.Actor, error)
-	AddFromInvite(ctx context.Context, orgID, userID uuid.UUID, role member.Role) (bool, error)
+	AddFromInvite(ctx context.Context, orgID, userID uuid.UUID, role member.Role, roleID uuid.UUID) (bool, error)
+	GrantOf(ctx context.Context, orgID uuid.UUID, role member.Role, roleID uuid.UUID) (member.Grant, error)
+	Describe(ctx context.Context, orgID uuid.UUID, role member.Role, roleID uuid.UUID) (member.Grant, error)
 	CountMembers(ctx context.Context, orgID uuid.UUID) (int64, error)
 }
 
@@ -60,6 +62,7 @@ type SignIn interface {
 // OrgIDs resolves an org's public id to its id; an unknown public id is an *org.NotFoundError.
 type OrgIDs interface {
 	IDByPublicID(ctx context.Context, publicID string) (uuid.UUID, error)
+	RoleID(ctx context.Context, publicID string) (id, orgID uuid.UUID, ok bool, err error)
 	// MembersURL is the org's members page in the console, where a person confirms a draft.
 	MembersURL(ctx context.Context, orgID uuid.UUID) (string, error)
 }

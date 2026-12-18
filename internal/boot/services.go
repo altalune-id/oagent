@@ -40,6 +40,7 @@ import (
 	"altalune.id/oagent/internal/org"
 	"altalune.id/oagent/internal/org/invite"
 	"altalune.id/oagent/internal/org/member"
+	"altalune.id/oagent/internal/org/role"
 	"altalune.id/oagent/internal/project"
 	"altalune.id/oagent/internal/run"
 	"altalune.id/oagent/internal/user"
@@ -104,6 +105,7 @@ type Services struct {
 	MailQueue  mailqueue.Store
 	Users      *user.Service
 	Members    *member.Service
+	Roles      *role.Service
 	Invites    *invite.Service
 	Sessions   session.Store
 	Auth       *auth.Service
@@ -139,6 +141,11 @@ func buildServices(k kernel.Kernel, cfg config.Config) *Services {
 		WithLimits(lim).
 		WithStaff(caps.Staff).
 		WithAuditor(auditor)
+	roles := role.NewService(role.NewStore(k.Pool, cfg.Postgres.Schema, cfg.Postgres.TablePrefix), uow, k.Reporter.Unexpected).
+		WithActors(members).
+		WithLimits(lim).
+		WithAuditor(auditor)
+	members.WithRoles(customRoles{roles: roles})
 	orgs := org.NewService(orgStore, uow, k.Reporter.Unexpected).
 		WithCreation(caps.OrgCreation).
 		WithAuditor(auditor).
@@ -153,6 +160,7 @@ func buildServices(k kernel.Kernel, cfg config.Config) *Services {
 			return err
 		})
 	members.WithSystemOrg(systemOrgID{orgs: orgs})
+	roles.WithSystemOrg(systemOrgID{orgs: orgs}, cfg.Mode == config.ModeCloud)
 
 	sl := buildSealer(cfg.Secrets)
 	outboxStore := outbox.NewStore(k.Pool, cfg.Postgres.Schema, cfg.Postgres.TablePrefix)
@@ -259,6 +267,7 @@ func buildServices(k kernel.Kernel, cfg config.Config) *Services {
 		MailQueue:      mailQueue,
 		Users:          users,
 		Members:        members,
+		Roles:          roles,
 		Sessions:       sessions,
 		Auth:           authn,
 		Install:        installer,
@@ -465,15 +474,19 @@ func (o ownerRoles) Suspended(ctx context.Context, userID uuid.UUID) (bool, erro
 	return u.Suspended(), nil
 }
 
-func (o ownerRoles) Role(ctx context.Context, orgID, userID uuid.UUID) (member.Role, bool, error) {
+func (o ownerRoles) Permissions(ctx context.Context, orgID, userID uuid.UUID) (perms []string, ok bool, err error) {
 	m, err := o.members.Find(ctx, orgID, userID)
 	if member.IsNotFoundError(err) {
-		return "", false, nil
+		return nil, false, nil
 	}
 	if err != nil {
-		return "", false, err
+		return nil, false, err
 	}
-	return m.Role, true, nil
+	perms, err = o.members.PermissionsOf(ctx, m)
+	if err != nil {
+		return nil, false, err
+	}
+	return perms, true, nil
 }
 
 type projectOrgs struct{ projects *project.Service }
@@ -613,6 +626,23 @@ func (r adminRefs) project(ctx context.Context, id uuid.UUID) (*project.Project,
 
 func limitsConfig(cfg config.Config) limits.Config {
 	return limits.Config{Cloud: cfg.Mode == config.ModeCloud, Contact: cfg.Compliance.ContactEmail}
+}
+
+type customRoles struct{ roles *role.Service }
+
+func (c customRoles) Role(ctx context.Context, orgID, roleID uuid.UUID) (member.CustomRole, error) {
+	return asCustomRole(c.roles.Get(ctx, orgID, roleID))
+}
+
+func (c customRoles) HoldRole(ctx context.Context, orgID, roleID uuid.UUID) (member.CustomRole, error) {
+	return asCustomRole(c.roles.Hold(ctx, orgID, roleID))
+}
+
+func asCustomRole(r *role.Role, err error) (member.CustomRole, error) {
+	if err != nil {
+		return member.CustomRole{}, err
+	}
+	return member.CustomRole{PublicID: r.PublicID, Name: r.Name, Permissions: r.Permissions}, nil
 }
 
 type orgMemberRoles struct{ members *member.Service }

@@ -56,16 +56,22 @@ message Invite {
   // The invite's public id.
   string id = 1;
   string email = 2;
-  // owner, admin or member.
+  // owner, admin, member or custom.
   string role = 3;
   // pending, expired or draft.
   string status = 4;
   string invited_by_name = 5;
   google.protobuf.Timestamp expires_at = 6;
   google.protobuf.Timestamp created_at = 7;
+  // The custom role's public id; empty for a built-in role.
+  string role_id = 8;
 }
 
 message CreateInviteRequest {
+  option (buf.validate.message).cel = {
+    id: "invite.role_id.custom"
+    expression: "(this.role == 'custom') == (this.role_id != '') ? '' : 'role_id is set exactly when role is custom'"
+  };
   // The organization's public id.
   string org_id = 1 [
     (buf.validate.field).required = true,
@@ -75,11 +81,15 @@ message CreateInviteRequest {
     (buf.validate.field).required = true,
     (buf.validate.field).string.(oagent.v1.email) = true
   ];
-  // owner, admin or member; you can only invite to a role whose permissions you hold.
+  // owner, admin, member or custom; you can only invite to a role whose permissions you hold.
   string role = 3 [
     (buf.validate.field).required = true,
-    (buf.validate.field).string = {in: ["owner", "admin", "member"]}
+    (buf.validate.field).string = {
+      in: ["owner", "admin", "member", "custom"]
+    }
   ];
+  // The custom role's public id, set exactly when role is custom.
+  string role_id = 4 [(buf.validate.field).string.(oagent.v1.public_id) = true];
 }
 
 message CreateInviteResponse {

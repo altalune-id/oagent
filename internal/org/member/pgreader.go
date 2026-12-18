@@ -90,9 +90,9 @@ func (s *postgresStore) Joined(ctx context.Context, userID uuid.UUID) ([]*Member
 
 // ListByOrg returns orgID's members with their email and name, owners first, then admins, then members, each by email.
 func (s *postgresStore) ListByOrg(ctx context.Context, orgID uuid.UUID) ([]Member, error) {
-	t, u := s.memberships, s.users
-	stmt := postgres.SELECT(t.AllColumns, u.PublicID, u.Email, u.Name).
-		FROM(t.INNER_JOIN(u, u.ID.EQ(t.UserID))).
+	t, u, r := s.memberships, s.users, s.roles
+	stmt := postgres.SELECT(t.AllColumns, u.PublicID, u.Email, u.Name, r.PublicID, r.Name).
+		FROM(t.INNER_JOIN(u, u.ID.EQ(t.UserID)).LEFT_JOIN(r, r.OrgID.EQ(t.OrgID).AND(r.ID.EQ(t.RoleID)))).
 		WHERE(t.OrgID.EQ(postgres.UUID(orgID))).
 		ORDER_BY(
 			t.Role.EQ(postgres.String(string(RoleOwner))).DESC(),
@@ -107,6 +107,7 @@ func (s *postgresStore) ListByOrg(ctx context.Context, orgID uuid.UUID) ([]Membe
 	for i := range rows {
 		out = append(out, Member{
 			Membership: *rows[i].Membership.toMembership(), UserPublicID: rows[i].UserPublicID, Email: rows[i].Email, Name: rows[i].Name,
+			RolePublicID: rows[i].RolePublicID.String, RoleName: rows[i].RoleName.String,
 		})
 	}
 	return out, nil

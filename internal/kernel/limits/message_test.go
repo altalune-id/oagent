@@ -42,6 +42,7 @@ func TestMessage_OneIsSingular(t *testing.T) {
 		limits.UserOrgsJoined:  "This account has reached its limit of 1 organization joined.",
 		limits.OrgMembers:      "This organization has reached its limit of 1 member or pending invite.",
 		limits.OrgProjects:     "This organization has reached its limit of 1 project.",
+		limits.OrgCustomRoles:  "This organization has reached its limit of 1 custom role.",
 		limits.ProjectAgents:   "This project has reached its limit of 1 agent.",
 		"org.nope":             "The limit of 1 was reached.",
 	} {

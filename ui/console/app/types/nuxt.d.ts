@@ -14,6 +14,7 @@ import type { MemoryService } from '#gen/memory/v1/memory_pb';
 import type { ModelProviderService } from '#gen/modelprovider/v1/modelprovider_pb';
 import type { OrgService } from '#gen/org/v1/org_pb';
 import type { ProjectService } from '#gen/project/v1/project_pb';
+import type { RoleService } from '#gen/role/v1/role_pb';
 import type { ThreadService } from '#gen/thread/v1/thread_pb';
 import type { WebhookService } from '#gen/webhook/v1/webhook_pb';
 import type { WebToolService } from '#gen/webtool/v1/webtool_pb';
@@ -32,6 +33,7 @@ declare module '#app' {
     $apiKeyClient: Client<typeof APIKeyService>;
     $webhookClient: Client<typeof WebhookService>;
     $memberClient: Client<typeof MemberService>;
+    $roleClient: Client<typeof RoleService>;
     $inviteClient: Client<typeof InviteService>;
     $knowledgeClient: Client<typeof KnowledgeService>;
     $memoryClient: Client<typeof MemoryService>;

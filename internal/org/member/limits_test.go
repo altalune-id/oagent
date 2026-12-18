@@ -101,19 +101,19 @@ func TestAddFromInvite_ChecksBoth(t *testing.T) {
 	f := newLimitsFixture(t, map[limits.Key]int64{limits.OrgMembers: 5, limits.UserOrgsJoined: 5})
 	org, person := uuid.New(), uuid.New()
 
-	added, err := f.svc.AddFromInvite(t.Context(), org, person, member.RoleMember)
+	added, err := f.svc.AddFromInvite(t.Context(), org, person, member.RoleMember, uuid.Nil)
 	require.NoError(t, err)
 	assert.True(t, added)
 	assert.ElementsMatch(t, []limits.Key{limits.UserOrgsJoined, limits.OrgMembers}, f.lim.Checked)
 
 	full := uuid.New()
 	f.join(full, 5)
-	added, err = f.svc.AddFromInvite(t.Context(), org, full, member.RoleMember)
+	added, err = f.svc.AddFromInvite(t.Context(), org, full, member.RoleMember, uuid.Nil)
 	assert.Equal(t, limits.UserOrgsJoined, reachedKey(t, err))
 	assert.False(t, added)
 
 	f.lim.Max[limits.UserOrgsJoined] = 0
-	added, err = f.svc.AddFromInvite(t.Context(), org, person, member.RoleMember)
+	added, err = f.svc.AddFromInvite(t.Context(), org, person, member.RoleMember, uuid.Nil)
 	require.NoError(t, err, "an existing member is never refused")
 	assert.False(t, added)
 }

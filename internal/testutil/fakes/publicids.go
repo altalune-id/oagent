@@ -30,6 +30,7 @@ const (
 	kindServer   = "mcpserver"
 	kindSource   = "knowledge_source"
 	kindStore    = "memory_store"
+	kindRole     = "role"
 )
 
 // NewPublicIDs returns an empty lookup.
@@ -250,4 +251,13 @@ func (f *PublicIDs) Remove(id uuid.UUID) {
 			delete(f.refs[kind], pub)
 		}
 	}
+}
+
+// Role registers a custom role of orgID and returns its public id.
+func (f *PublicIDs) Role(id, orgID uuid.UUID) string { return f.add(kindRole, id, orgID) }
+
+// RoleID implements role.Refs and member.Refs; it answers the role's org.
+func (f *PublicIDs) RoleID(_ context.Context, publicID string) (id, orgID uuid.UUID, ok bool, err error) {
+	r, ok, err := f.find(kindRole, publicID)
+	return r.id, r.orgID, ok, err
 }

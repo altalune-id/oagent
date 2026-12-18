@@ -41,6 +41,11 @@ func (o orgIDs) IDByPublicID(_ context.Context, publicID string) (uuid.UUID, err
 	return uuid.Nil, &org.NotFoundError{}
 }
 
+func (o orgIDs) RoleID(_ context.Context, publicID string) (id, orgID uuid.UUID, ok bool, err error) {
+	id, ok = o["role:"+publicID]
+	return id, o["roleorg:"+publicID], ok, nil
+}
+
 func (o orgIDs) MembersURL(_ context.Context, _ uuid.UUID) (string, error) {
 	return "https://oagent.example.com/console/o/acme/settings/members", nil
 }
@@ -333,4 +338,32 @@ func TestMCPMemberInvite_DraftsOnly(t *testing.T) {
 	assert.Contains(t, string(sent), `"pending"`)
 	assert.NotContains(t, string(sent), "link", "the invite link never reaches a model")
 	assert.NotContains(t, string(sent), "/invite/")
+}
+
+func TestCreateInvite_CustomRole(t *testing.T) {
+	f := newCPFixture(t)
+	viewer, foreign := uuid.New(), uuid.New()
+	f.members.WithRoles(roleBook{viewer: {org: f.org, name: "Viewer", perms: []string{"agent:read"}}, foreign: {org: f.other, name: "X"}})
+	const viewerPub, foreignPub = "viewerPublicId0000001", "foreignPublicId000001"
+	f.ids["role:"+viewerPub], f.ids["roleorg:"+viewerPub] = viewer, f.org
+	f.ids["role:"+foreignPub], f.ids["roleorg:"+foreignPub] = foreign, f.other
+	c := f.client(f.as(f.owner))
+	ctx := context.Background()
+
+	resp, err := c.CreateInvite(ctx, connect.NewRequest(&invitev1.CreateInviteRequest{
+		OrgId: orgPublicID, Email: "bob@x.io", Role: "custom", RoleId: viewerPub,
+	}))
+	require.NoError(t, err)
+	assert.Equal(t, "custom", resp.Msg.GetInvite().GetRole())
+	assert.Equal(t, viewerPub, resp.Msg.GetInvite().GetRoleId())
+	assertNoUUID(t, resp.Msg)
+
+	_, err = c.CreateInvite(ctx, connect.NewRequest(&invitev1.CreateInviteRequest{
+		OrgId: orgPublicID, Email: "carol@x.io", Role: "custom", RoleId: foreignPub,
+	}))
+	assert.Equal(t, apperror.CodeMemberInvalidRole, errCode(t, err), "a role of another org")
+	_, err = c.CreateInvite(ctx, connect.NewRequest(&invitev1.CreateInviteRequest{
+		OrgId: orgPublicID, Email: "carol@x.io", Role: "custom", RoleId: "unknownPublicId000001",
+	}))
+	assert.Equal(t, apperror.CodeMemberInvalidRole, errCode(t, err), "an unknown role answers the same")
 }

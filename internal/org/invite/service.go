@@ -83,19 +83,30 @@ func (s *Service) WithLimits(l Limits) *Service {
 	return s
 }
 
-// Create invites email to orgID with role on behalf of r and queues the email; a live invite for that email is replaced.
+// Create invites email to orgID with the built-in role on behalf of r and queues the email; a live invite for that email is replaced.
 func (s *Service) Create(ctx context.Context, r member.Requester, orgID uuid.UUID, email string, role member.Role) (*Created, error) {
+	return s.CreateWithRole(ctx, r, orgID, email, role, uuid.Nil)
+}
+
+// CreateWithRole is Create with role, and roleID for a custom role.
+func (s *Service) CreateWithRole(
+	ctx context.Context, r member.Requester, orgID uuid.UUID, email string, role member.Role, roleID uuid.UUID,
+) (*Created, error) {
 	ctx = tenant.WithOrg(ctx, orgID)
 	email, err := user.NormalizeEmail(email)
 	if err != nil {
 		return nil, err
 	}
-	if !role.IsValid() {
-		return nil, &member.InvalidRoleError{Role: string(role)}
+	if err := member.CheckGrant(role, roleID); err != nil {
+		return nil, err
 	}
 	var out *Created
 	err = s.uow.RunInTx(ctx, func(ctx context.Context) error {
-		a, err := s.actor(ctx, r, orgID, role)
+		g, err := s.members.GrantOf(ctx, orgID, role, roleID)
+		if err != nil {
+			return err
+		}
+		a, err := s.actor(ctx, r, orgID, g)
 		if err != nil {
 			return err
 		}
@@ -106,7 +117,7 @@ func (s *Service) Create(ctx context.Context, r member.Requester, orgID uuid.UUI
 		if err := s.checkSeats(ctx, orgID, email); err != nil {
 			return err
 		}
-		inv.Role = role
+		inv.Role, inv.RoleID = role, roleID
 		out, err = s.issue(ctx, inv)
 		if err != nil {
 			return err
@@ -250,7 +261,7 @@ func (s *Service) Draft(ctx context.Context, r member.Requester, orgID uuid.UUID
 	}
 	var out *Invite
 	err = s.uow.RunInTx(ctx, func(ctx context.Context) error {
-		a, err := s.actor(ctx, r, orgID, member.RoleMember)
+		a, err := s.actor(ctx, r, orgID, member.Builtin(member.RoleMember))
 		if err != nil {
 			return err
 		}
@@ -418,7 +429,7 @@ func (s *Service) accept(ctx context.Context, inviteID, userID uuid.UUID) (Outco
 	if err != nil {
 		return 0, err
 	}
-	added, err := s.members.AddFromInvite(ctx, inv.OrgID, userID, inv.Role)
+	added, err := s.members.AddFromInvite(ctx, inv.OrgID, userID, inv.Role, inv.RoleID)
 	if err != nil {
 		return 0, err
 	}
@@ -449,12 +460,28 @@ func (s *Service) whyNotUsable(ctx context.Context, inviteID uuid.UUID) error {
 	return &NotUsableError{Reason: ReasonNotFound}
 }
 
-func (s *Service) actor(ctx context.Context, r member.Requester, orgID uuid.UUID, role member.Role) (member.Actor, error) {
+func (s *Service) actor(ctx context.Context, r member.Requester, orgID uuid.UUID, g member.Grant) (member.Actor, error) {
 	a, err := s.members.ActorFor(ctx, r, orgID)
 	if err != nil {
 		return member.Actor{}, err
 	}
-	return a, Authorize(a, role)
+	return a, Authorize(a, g)
+}
+
+func (s *Service) roleName(ctx context.Context, inv *Invite) (string, error) {
+	g, err := s.members.Describe(ctx, inv.OrgID, inv.Role, inv.RoleID)
+	if err != nil {
+		return "", err
+	}
+	return g.Name, nil
+}
+
+func (s *Service) authorizeOn(ctx context.Context, a member.Actor, inv *Invite) error {
+	g, err := s.members.GrantOf(ctx, inv.OrgID, inv.Role, inv.RoleID)
+	if err != nil {
+		return err
+	}
+	return Authorize(a, g)
 }
 
 func (s *Service) claim(ctx context.Context, a member.Actor, orgID uuid.UUID, email string) (*Invite, error) {
@@ -471,7 +498,7 @@ func (s *Service) claim(ctx context.Context, a member.Actor, orgID uuid.UUID, em
 	case err != nil:
 		return nil, err
 	}
-	if err := Authorize(a, inv.Role); err != nil {
+	if err := s.authorizeOn(ctx, a, inv); err != nil {
 		return nil, err
 	}
 	inv.InvitedBy, inv.EmailOnly = a.UserID, false
@@ -509,7 +536,7 @@ func (s *Service) locked(ctx context.Context, r member.Requester, orgID, inviteI
 	if inv.OrgID != orgID || !inv.live() || inv.Draft != wantDraft {
 		return nil, &NotFoundError{}
 	}
-	if err := Authorize(a, inv.Role); err != nil {
+	if err := s.authorizeOn(ctx, a, inv); err != nil {
 		return nil, err
 	}
 	return inv, nil
@@ -566,10 +593,15 @@ func (s *Service) audit(ctx context.Context, action string, inv *Invite) error {
 	if s.auditor == nil {
 		return nil
 	}
-	return s.auditor.Record(ctx, audit.Event{
-		OrgID: inv.OrgID, Action: action, TargetKind: "invite", TargetID: inv.PublicID,
-		Detail: map[string]string{"email": inv.Email, "role": string(inv.Role)},
-	})
+	g, err := s.members.Describe(ctx, inv.OrgID, inv.Role, inv.RoleID)
+	if err != nil {
+		return err
+	}
+	detail := map[string]string{"email": inv.Email, "role": string(inv.Role), "role_name": g.Name}
+	if g.PublicID != "" {
+		detail["role_id"] = g.PublicID
+	}
+	return s.auditor.Record(ctx, audit.Event{OrgID: inv.OrgID, Action: action, TargetKind: "invite", TargetID: inv.PublicID, Detail: detail})
 }
 
 func (s *Service) emit(ctx context.Context, orgID uuid.UUID, t events.Type, data any) error {
@@ -597,7 +629,10 @@ func (s *Service) send(ctx context.Context, inv *Invite, link string) error {
 	}
 	org = strings.Join(strings.Fields(org), " ")
 	inviter := s.inviterName(ctx, inv.InvitedBy)
-	role := inv.Role.Label()
+	role, err := s.roleName(ctx, inv)
+	if err != nil {
+		return err
+	}
 	expires := inv.ExpiresAt.UTC().Format("2 January 2006, 15:04 UTC")
 	var html strings.Builder
 	if err := views.InviteHTML(org, inviter, role, link, expires).Render(ctx, &html); err != nil {

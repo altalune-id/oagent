@@ -42,7 +42,7 @@
   { "code": "MBR002", "name": "MemberAlreadyExists", "kind": "already_exists", "params": [], "reasons": [] },
   { "code": "MBR003", "name": "MemberInvalidRole", "kind": "invalid", "params": ["role"], "reasons": [] },
   { "code": "MBR004", "name": "MemberLastOwner", "kind": "failed_precondition", "params": [], "reasons": ["remove", "demote", "leave"] },
-  { "code": "MBR005", "name": "MemberRoleNotAllowed", "kind": "forbidden", "params": ["role"], "reasons": [] },
+  { "code": "MBR005", "name": "MemberRoleNotAllowed", "kind": "forbidden", "params": ["role", "permission"], "reasons": [] },
   { "code": "MBR006", "name": "MemberSelfChange", "kind": "failed_precondition", "params": [], "reasons": [] },
   { "code": "INV001", "name": "InviteNotUsable", "kind": "failed_precondition", "params": [], "reasons": ["expired", "revoked", "used", "not_found"] },
   { "code": "INV002", "name": "InviteEmailMismatch", "kind": "forbidden", "params": [], "reasons": [] },
@@ -130,10 +130,15 @@
   { "code": "WEB003", "name": "WebSecretsUnavailable", "kind": "failed_precondition", "params": [], "reasons": [] },
   { "code": "WEB004", "name": "HTTPSecretNotFound", "kind": "not_found", "params": [], "reasons": [] },
   { "code": "WEB005", "name": "HTTPSecretLimitReached", "kind": "resource_exhausted", "params": ["max"], "reasons": [] },
-  { "code": "LIM001", "name": "LimitReached", "kind": "failed_precondition", "params": ["max"], "reasons": ["user_orgs_created", "user_orgs_joined", "org_members", "org_projects", "project_agents"] },
+  { "code": "LIM001", "name": "LimitReached", "kind": "failed_precondition", "params": ["max"], "reasons": ["user_orgs_created", "user_orgs_joined", "org_members", "org_projects", "project_agents", "org_custom_roles"] },
   { "code": "LIM002", "name": "LimitInvalidTarget", "kind": "invalid", "params": ["key", "plan"], "reasons": ["unknown_key", "unknown_plan", "subject"] },
   { "code": "SUP001", "name": "SupportReadOnly", "kind": "forbidden", "params": [], "reasons": [] },
   { "code": "SUP002", "name": "SupportNotAllowed", "kind": "failed_precondition", "params": [], "reasons": ["member"] },
   { "code": "SUP003", "name": "SupportExpired", "kind": "failed_precondition", "params": [], "reasons": [] },
-  { "code": "SUP004", "name": "SupportStaffOnly", "kind": "forbidden", "params": [], "reasons": [] }
+  { "code": "SUP004", "name": "SupportStaffOnly", "kind": "forbidden", "params": [], "reasons": [] },
+  { "code": "ROL001", "name": "RoleNotFound", "kind": "not_found", "params": [], "reasons": [] },
+  { "code": "ROL002", "name": "RoleAlreadyExists", "kind": "already_exists", "params": ["name"], "reasons": [] },
+  { "code": "ROL003", "name": "RoleInUse", "kind": "failed_precondition", "params": [], "reasons": [] },
+  { "code": "ROL004", "name": "RoleInvalidPermission", "kind": "invalid", "params": ["permission"], "reasons": [] },
+  { "code": "ROL005", "name": "RoleSystemOrg", "kind": "failed_precondition", "params": [], "reasons": [] }
 ]

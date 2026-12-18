@@ -221,9 +221,13 @@ func (h *Web) landing(r *http.Request, inv *Invite) (views.LandingData, error) {
 	if err != nil {
 		return views.LandingData{}, err
 	}
+	role, err := h.o.Invites.roleName(ctx, inv)
+	if err != nil {
+		return views.LandingData{}, err
+	}
 	v := views.LandingData{
 		Org: strings.Join(strings.Fields(org), " "), Inviter: h.o.Invites.inviterName(ctx, inv.InvitedBy),
-		Role: inv.Role.Label(), Email: inv.Email, Consent: h.o.Consent,
+		Role: role, Email: inv.Email, Consent: h.o.Consent,
 	}
 	p := session.PrincipalFrom(ctx)
 	switch {

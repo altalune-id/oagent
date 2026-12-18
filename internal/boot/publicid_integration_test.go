@@ -39,6 +39,9 @@ func fillProbe(msg *dynamicpb.Message) {
 		case fd.IsList() && fd.Name() == "event_types":
 			list := msg.Mutable(fd).List()
 			list.Append(protoreflect.ValueOfString("agent.created"))
+		case fd.IsList() && fd.Name() == "permissions":
+			list := msg.Mutable(fd).List()
+			list.Append(protoreflect.ValueOfString("agent:read"))
 		case fd.IsList() && fd.Name() == "scopes":
 			list := msg.Mutable(fd).List()
 			list.Append(protoreflect.ValueOfString("agent:read"))

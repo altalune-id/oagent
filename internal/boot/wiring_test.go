@@ -68,17 +68,17 @@ func TestOwnerRoles(t *testing.T) {
 	require.NoError(t, err)
 	r := ownerRoles{members: members}
 
-	role, ok, err := r.Role(context.Background(), orgID, userID)
+	perms, ok, err := r.Permissions(context.Background(), orgID, userID)
 	require.NoError(t, err)
 	assert.True(t, ok)
-	assert.Equal(t, member.RoleAdmin, role)
+	assert.Equal(t, member.BuiltinPermissions(member.RoleAdmin), perms)
 
-	_, ok, err = r.Role(context.Background(), orgID, uuid.New())
+	_, ok, err = r.Permissions(context.Background(), orgID, uuid.New())
 	require.NoError(t, err)
 	assert.False(t, ok)
 
 	store.Err = errors.New("db down")
-	_, _, err = r.Role(context.Background(), orgID, userID)
+	_, _, err = r.Permissions(context.Background(), orgID, userID)
 	assert.Error(t, err)
 }
 

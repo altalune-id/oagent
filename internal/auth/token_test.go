@@ -36,6 +36,10 @@ func (failingMembers) ListByUser(context.Context, uuid.UUID) ([]*member.Membersh
 	return nil, errors.New("db down")
 }
 
+func (failingMembers) PermissionsOf(context.Context, *member.Membership) ([]string, error) {
+	return nil, errors.New("db down")
+}
+
 func tokenFor(subject string, granted ...string) session.Principal {
 	return session.Principal{Source: session.SourceToken, IDPIssuer: testIssuer, IDPSubject: subject, Scopes: granted}
 }

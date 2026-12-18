@@ -10,6 +10,7 @@ type postgresStore struct {
 	pool        db.Pool
 	memberships *entity.Memberships
 	users       *entity.Users
+	roles       *entity.Roles
 	joinedStmt  string
 }
 
@@ -20,6 +21,7 @@ func NewStore(pool db.Pool, schema, tablePrefix string) *postgresStore {
 	}
 	return &postgresStore{
 		pool: pool, memberships: entity.NewMemberships(schema, tablePrefix), users: entity.NewUsers(schema, tablePrefix),
+		roles: entity.NewRoles(schema, tablePrefix),
 		joinedStmt: `SELECT m.org_id AS "memberships.org_id", m.role AS "memberships.role" FROM ` +
 			schema + "." + tablePrefix + "list_memberships_of_user(#user) AS m",
 	}

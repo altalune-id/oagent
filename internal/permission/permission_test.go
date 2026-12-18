@@ -24,6 +24,7 @@ import (
 	modelproviderv1 "altalune.id/oagent/gen/go/modelprovider/v1"
 	orgv1 "altalune.id/oagent/gen/go/org/v1"
 	projectv1 "altalune.id/oagent/gen/go/project/v1"
+	rolev1 "altalune.id/oagent/gen/go/role/v1"
 	threadv1 "altalune.id/oagent/gen/go/thread/v1"
 	webhookv1 "altalune.id/oagent/gen/go/webhook/v1"
 	webtoolv1 "altalune.id/oagent/gen/go/webtool/v1"
@@ -47,6 +48,7 @@ func allProcedures() []string {
 		memoryv1.File_memory_v1_memory_proto,
 		mcpserverv1.File_mcpserver_v1_mcpserver_proto,
 		memberv1.File_member_v1_member_proto,
+		rolev1.File_role_v1_role_proto,
 		modelproviderv1.File_modelprovider_v1_modelprovider_proto,
 		orgv1.File_org_v1_org_proto,
 		projectv1.File_project_v1_project_proto,
@@ -67,7 +69,7 @@ func allProcedures() []string {
 
 func TestEveryRPCHasAPermission(t *testing.T) {
 	procs := allProcedures()
-	require.Len(t, procs, 117, "Org 5, Project 5, Agent 8, APIKey 3, Webhook 11, Auth 6, Member 4, Invite 7, ModelProvider 5, McpServer 6, Thread 6, Channel 7, EndUser 3, Approval 3, Knowledge 13, Memory 7, WebTool 6, Admin 12")
+	require.Len(t, procs, 121, "Org 5, Project 5, Agent 8, APIKey 3, Webhook 11, Auth 6, Member 4, Role 4, Invite 7, ModelProvider 5, McpServer 6, Thread 6, Channel 7, EndUser 3, Approval 3, Knowledge 13, Memory 7, WebTool 6, Admin 12")
 	table := Table()
 	for _, proc := range procs {
 		perms := table[proc]
@@ -163,6 +165,10 @@ func TestPermissionTable_Spec15(t *testing.T) {
 		"/member.v1.MemberService/SetMemberRole":                     "member:write",
 		"/member.v1.MemberService/RemoveMember":                      "member:write",
 		"/member.v1.MemberService/LeaveOrg":                          authz.PersonOnly,
+		"/role.v1.RoleService/ListRoles":                             "member:read",
+		"/role.v1.RoleService/CreateRole":                            "role:write",
+		"/role.v1.RoleService/UpdateRole":                            "role:write",
+		"/role.v1.RoleService/DeleteRole":                            "role:write",
 		"/invite.v1.InviteService/ListInvites":                       "member:read",
 		"/invite.v1.InviteService/CreateInvite":                      "member:write",
 		"/invite.v1.InviteService/ResendInvite":                      "member:write",

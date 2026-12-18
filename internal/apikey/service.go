@@ -12,7 +12,6 @@ import (
 	"altalune.id/oagent/internal/kernel/authz"
 	"altalune.id/oagent/internal/kernel/db"
 	"altalune.id/oagent/internal/kernel/tenant"
-	"altalune.id/oagent/internal/org/member"
 	"altalune.id/oagent/scope"
 )
 
@@ -161,14 +160,13 @@ func (s *Service) requireWithinRole(ctx context.Context, orgID, userID uuid.UUID
 	if s.owners == nil {
 		return &ScopeExceedsRoleError{}
 	}
-	role, ok, err := s.owners.Role(ctx, orgID, userID)
+	granted, ok, err := s.owners.Permissions(ctx, orgID, userID)
 	if err != nil {
 		return s.errOrReport(ctx, "apikey: creator role", err)
 	}
 	if !ok {
 		return &ScopeExceedsRoleError{}
 	}
-	granted := member.BuiltinPermissions(role)
 	for _, sc := range scopes {
 		if !scope.Grants(granted, sc) {
 			return &ScopeExceedsRoleError{Scope: sc}

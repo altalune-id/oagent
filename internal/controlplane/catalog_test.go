@@ -44,6 +44,7 @@ import (
 	"altalune.id/oagent/internal/org"
 	"altalune.id/oagent/internal/org/invite"
 	"altalune.id/oagent/internal/org/member"
+	"altalune.id/oagent/internal/org/role"
 	"altalune.id/oagent/internal/project"
 	"altalune.id/oagent/internal/run"
 	"altalune.id/oagent/internal/user"
@@ -134,7 +135,7 @@ func samples() []error {
 		&member.LastOwnerError{Reason: member.LastOwnerRemove},
 		&member.LastOwnerError{Reason: member.LastOwnerDemote},
 		&member.LastOwnerError{Reason: member.LastOwnerLeave},
-		&member.RoleNotAllowedError{Role: string(member.RoleOwner)},
+		&member.RoleNotAllowedError{Role: string(member.RoleOwner), Permission: "org:write"},
 		&member.SelfChangeError{},
 
 		&invite.NotUsableError{Reason: invite.ReasonExpired},
@@ -277,6 +278,12 @@ func samples() []error {
 		&limits.ReachedError{Key: limits.OrgMembers, Max: 5},
 		&limits.ReachedError{Key: limits.OrgProjects, Max: 4},
 		&limits.ReachedError{Key: limits.ProjectAgents, Max: 5},
+		&limits.ReachedError{Key: limits.OrgCustomRoles, Max: 10},
+		&role.NotFoundError{},
+		&role.AlreadyExistsError{Name: "Viewer"},
+		&role.InUseError{},
+		&role.InvalidPermissionError{Permission: "agent:*"},
+		&role.SystemOrgError{},
 		&limits.InvalidTargetError{Key: "org.nope", Reason: limits.TargetUnknownKey},
 		&limits.InvalidTargetError{Key: limits.OrgProjects, Plan: "pro", Reason: limits.TargetUnknownPlan},
 		&limits.InvalidTargetError{Key: limits.OrgProjects, Reason: limits.TargetSubject},

@@ -22,7 +22,7 @@ type Store interface {
 	LockOwners(ctx context.Context, orgID uuid.UUID) ([]uuid.UUID, error)
 	// LockMember returns userID's membership in orgID, locked FOR SHARE until the transaction on ctx ends; it fails outside a transaction.
 	LockMember(ctx context.Context, orgID, userID uuid.UUID) (*Membership, error)
-	UpdateRole(ctx context.Context, orgID, userID uuid.UUID, role Role) error
+	UpdateRole(ctx context.Context, orgID, userID uuid.UUID, role Role, roleID uuid.UUID) error
 	Delete(ctx context.Context, orgID, userID uuid.UUID) error
 	// ListByOrg returns orgID's members with their email and name, owners first, then admins, then members, each by email.
 	ListByOrg(ctx context.Context, orgID uuid.UUID) ([]Member, error)

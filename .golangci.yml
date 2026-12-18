@@ -128,6 +128,7 @@ linters:
           files:
             - "**/internal/{admin,agent,apikey,auth,enduser,install,knowledge,legal,mcpserver,modelprovider,org,project,run,user,webhook,webtool}/{admin,agent,apikey,auth,enduser,install,knowledge,legal,mcpserver,modelprovider,org,project,run,user,webhook,webtool}.go"
             - "**/internal/{admin,agent,apikey,auth,enduser,install,knowledge,legal,mcpserver,modelprovider,org,project,run,user,webhook,webtool}/{store,errors}.go"
+            - "**/internal/org/role/{role,store,errors}.go"
             # org/member and org/invite are excluded: they share role and error types with their parent domain.
           allow:
             - $gostd

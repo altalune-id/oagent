@@ -21,7 +21,7 @@ import (
 type roleKey struct{ org, user uuid.UUID }
 
 type fakeOwners struct {
-	roles     map[roleKey]member.Role
+	roles     map[roleKey][]string
 	suspended map[uuid.UUID]bool
 	err       error
 }
@@ -30,19 +30,23 @@ func (f *fakeOwners) Suspended(_ context.Context, userID uuid.UUID) (bool, error
 	return f.suspended[userID], f.err
 }
 
-func (f *fakeOwners) Role(_ context.Context, orgID, userID uuid.UUID) (member.Role, bool, error) {
+func (f *fakeOwners) Permissions(_ context.Context, orgID, userID uuid.UUID) ([]string, bool, error) {
 	if f.err != nil {
-		return "", false, f.err
+		return nil, false, f.err
 	}
 	r, ok := f.roles[roleKey{orgID, userID}]
 	return r, ok, nil
 }
 
 func (f *fakeOwners) set(orgID, userID uuid.UUID, r member.Role) {
+	f.setPerms(orgID, userID, member.BuiltinPermissions(r)...)
+}
+
+func (f *fakeOwners) setPerms(orgID, userID uuid.UUID, perms ...string) {
 	if f.roles == nil {
-		f.roles = map[roleKey]member.Role{}
+		f.roles = map[roleKey][]string{}
 	}
-	f.roles[roleKey{orgID, userID}] = r
+	f.roles[roleKey{orgID, userID}] = perms
 }
 
 func TestScheme_MintPersonal(t *testing.T) {
@@ -290,4 +294,30 @@ func TestAuthenticate_PersonalKeyOwnerSuspended(t *testing.T) {
 	a = apikey.NewAuthenticator(&fakes.APIKeyStore{Key: orgKey}, nil, apikey.NewScheme(""), owners, nil)
 	_, err = a.Authenticate(context.Background(), keyCred(orgPlain))
 	require.NoError(t, err, "an org key acts for the org, not its creator")
+}
+
+func TestRequireWithinRole_CustomRole(t *testing.T) {
+	orgID, owner := uuid.New(), uuid.New()
+	owners := &fakeOwners{}
+	owners.setPerms(orgID, owner, scope.AgentRead, scope.ProjectRead)
+	svc := personalService(&fakes.APIKeyStore{}, owners, true)
+
+	_, _, err := svc.Create(context.Background(), personalReq(orgID, owner, scope.AgentRead))
+	require.NoError(t, err)
+	_, _, err = svc.Create(context.Background(), personalReq(orgID, owner, scope.AgentRead, scope.AgentWrite))
+	se, ok := errors.AsType[*apikey.ScopeExceedsRoleError](err)
+	require.True(t, ok, "got %v", err)
+	assert.Equal(t, scope.AgentWrite, se.Scope)
+}
+
+func TestActAsOwner_CustomRole(t *testing.T) {
+	orgID, owner := uuid.New(), uuid.New()
+	k, plain := personalKey(t, orgID, owner, scope.AgentRead, scope.AgentWrite)
+	owners := &fakeOwners{}
+	owners.setPerms(orgID, owner, scope.AgentRead, scope.ProjectRead)
+	a := apikey.NewAuthenticator(&fakes.APIKeyStore{Key: k}, nil, apikey.NewScheme(""), owners, nil)
+
+	p, err := a.Authenticate(context.Background(), keyCred(plain))
+	require.NoError(t, err)
+	assert.Equal(t, []string{scope.AgentRead}, p.Scopes, "the key never exceeds its owner's custom role")
 }

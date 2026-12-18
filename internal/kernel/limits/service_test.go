@@ -91,6 +91,7 @@ func TestCatalogue_LaunchValues(t *testing.T) {
 		limits.UserOrgsJoined:  {limits.SubjectUser, int64(5), limits.Unlimited},
 		limits.OrgMembers:      {limits.SubjectOrg, int64(5), limits.Unlimited},
 		limits.OrgProjects:     {limits.SubjectOrg, int64(4), limits.Unlimited},
+		limits.OrgCustomRoles:  {limits.SubjectOrg, int64(10), limits.Unlimited},
 		limits.ProjectAgents:   {limits.SubjectProject, int64(5), limits.Unlimited},
 	}
 	require.Len(t, limits.Catalogue(), len(want))

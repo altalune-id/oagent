@@ -163,6 +163,12 @@ const (
 	CodeSupportNotAllowed Code = "SUP002"
 	CodeSupportExpired    Code = "SUP003"
 	CodeSupportStaffOnly  Code = "SUP004"
+
+	CodeRoleNotFound          Code = "ROL001"
+	CodeRoleAlreadyExists     Code = "ROL002"
+	CodeRoleInUse             Code = "ROL003"
+	CodeRoleInvalidPermission Code = "ROL004"
+	CodeRoleSystemOrg         Code = "ROL005"
 )
 
 var kinds = map[Code]Kind{
@@ -325,4 +331,10 @@ var kinds = map[Code]Kind{
 	CodeSupportNotAllowed: KindFailedPrecondition,
 	CodeSupportExpired:    KindFailedPrecondition,
 	CodeSupportStaffOnly:  KindForbidden,
+
+	CodeRoleNotFound:          KindNotFound,
+	CodeRoleAlreadyExists:     KindAlreadyExists,
+	CodeRoleInUse:             KindFailedPrecondition,
+	CodeRoleInvalidPermission: KindInvalid,
+	CodeRoleSystemOrg:         KindFailedPrecondition,
 }

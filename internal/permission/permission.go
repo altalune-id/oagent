@@ -17,6 +17,7 @@ import (
 	modelproviderv1connect "altalune.id/oagent/gen/go/modelprovider/v1/modelproviderv1connect"
 	orgv1connect "altalune.id/oagent/gen/go/org/v1/orgv1connect"
 	projectv1connect "altalune.id/oagent/gen/go/project/v1/projectv1connect"
+	rolev1connect "altalune.id/oagent/gen/go/role/v1/rolev1connect"
 	threadv1connect "altalune.id/oagent/gen/go/thread/v1/threadv1connect"
 	webhookv1connect "altalune.id/oagent/gen/go/webhook/v1/webhookv1connect"
 	"altalune.id/oagent/gen/go/webtool/v1/webtoolv1connect"
@@ -126,6 +127,10 @@ func Table() map[string][]string {
 		memberv1connect.MemberServiceSetMemberRoleProcedure: {scope.MemberWrite},
 		memberv1connect.MemberServiceRemoveMemberProcedure:  {scope.MemberWrite},
 		memberv1connect.MemberServiceLeaveOrgProcedure:      {authz.PersonOnly},
+		rolev1connect.RoleServiceListRolesProcedure:         {scope.MemberRead},
+		rolev1connect.RoleServiceCreateRoleProcedure:        {scope.RoleWrite},
+		rolev1connect.RoleServiceUpdateRoleProcedure:        {scope.RoleWrite},
+		rolev1connect.RoleServiceDeleteRoleProcedure:        {scope.RoleWrite},
 
 		invitev1connect.InviteServiceListInvitesProcedure:        {scope.MemberRead},
 		invitev1connect.InviteServiceCreateInviteProcedure:       {scope.MemberWrite},

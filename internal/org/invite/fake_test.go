@@ -163,6 +163,12 @@ func (b *mailBox) Enqueue(_ context.Context, m mailer.Message) (uuid.UUID, error
 	return uuid.New(), nil
 }
 
+func (b *mailBox) last() mailer.Message {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.sent[len(b.sent)-1]
+}
+
 func (b *mailBox) count() int {
 	b.mu.Lock()
 	defer b.mu.Unlock()

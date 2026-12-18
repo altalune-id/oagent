@@ -582,7 +582,8 @@ func TestService_ActorForMatchesTheRoleChangePath(t *testing.T) {
 
 	for _, to := range []member.Role{member.RoleOwner, member.RoleAdmin, member.RoleMember} {
 		_, viaService := f.svc.SetRole(f.ctx, admin, f.org, target.UserID, to)
-		viaActor := member.Authorize(a, tm, to)
+		g := member.Builtin(to)
+		viaActor := member.Authorize(a, tm.UserID, member.Builtin(tm.Role), &g)
 		assert.Equal(t, viaActor == nil, viaService == nil, "role %s", to)
 		_, _ = f.svc.SetRole(f.ctx, operator, f.org, target.UserID, member.RoleMember)
 	}
@@ -593,21 +594,21 @@ func TestService_AddFromInvite(t *testing.T) {
 	owner := f.add(member.RoleOwner)
 	newcomer := uuid.New()
 
-	added, err := f.svc.AddFromInvite(f.ctx, f.org, newcomer, member.RoleAdmin)
+	added, err := f.svc.AddFromInvite(f.ctx, f.org, newcomer, member.RoleAdmin, uuid.Nil)
 	require.NoError(t, err)
 	assert.True(t, added)
 	assert.Equal(t, member.RoleAdmin, f.role(newcomer))
 
-	added, err = f.svc.AddFromInvite(f.ctx, f.org, owner.UserID, member.RoleMember)
+	added, err = f.svc.AddFromInvite(f.ctx, f.org, owner.UserID, member.RoleMember, uuid.Nil)
 	require.NoError(t, err)
 	assert.False(t, added, "an existing member is left alone")
 	assert.Equal(t, member.RoleOwner, f.role(owner.UserID), "an owner is never downgraded by an invite")
 
-	_, err = f.svc.AddFromInvite(f.ctx, f.org, uuid.New(), member.Role("root"))
+	_, err = f.svc.AddFromInvite(f.ctx, f.org, uuid.New(), member.Role("root"), uuid.Nil)
 	assert.True(t, member.IsInvalidRoleError(err))
 
 	f.store.Err = errors.New("db down")
-	_, err = f.svc.AddFromInvite(f.ctx, f.org, uuid.New(), member.RoleMember)
+	_, err = f.svc.AddFromInvite(f.ctx, f.org, uuid.New(), member.RoleMember, uuid.Nil)
 	assert.True(t, isUnexpected(err))
 }
 

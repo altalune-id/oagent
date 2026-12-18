@@ -6,7 +6,6 @@ import (
 	"github.com/google/uuid"
 
 	"altalune.id/oagent/internal/kernel/audit"
-	"altalune.id/oagent/internal/org/member"
 )
 
 // Projects resolves an organization's project ids so a grant can only name its own projects.
@@ -14,9 +13,9 @@ type Projects interface {
 	ProjectIDs(ctx context.Context, orgID uuid.UUID) ([]uuid.UUID, error)
 }
 
-// OwnerRoles finds a person's role in an org (ok is false when they are not a member) and whether they are suspended.
+// OwnerRoles finds what a person's role grants in an org (ok is false for a non-member) and whether they are suspended.
 type OwnerRoles interface {
-	Role(ctx context.Context, orgID, userID uuid.UUID) (role member.Role, ok bool, err error)
+	Permissions(ctx context.Context, orgID, userID uuid.UUID) (perms []string, ok bool, err error)
 	Suspended(ctx context.Context, userID uuid.UUID) (bool, error)
 }
 

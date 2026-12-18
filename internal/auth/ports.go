@@ -28,9 +28,10 @@ type SignInRecorder interface {
 	RecordSignIn(ctx context.Context, id uuid.UUID, at time.Time) error
 }
 
-// MemberReader lists a user's memberships, oldest first.
+// MemberReader lists a user's memberships, oldest first, and reads what each grants.
 type MemberReader interface {
 	ListByUser(ctx context.Context, userID uuid.UUID) ([]*member.Membership, error)
+	PermissionsOf(ctx context.Context, m *member.Membership) ([]string, error)
 }
 
 // SystemOrgReader returns the deployment's system org.

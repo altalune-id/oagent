@@ -12,6 +12,7 @@ type Memberships struct {
 	UserID    postgres.ColumnString
 	Role      postgres.ColumnString
 	CreatedAt postgres.ColumnTimestampz
+	RoleID    postgres.ColumnString
 
 	AllColumns postgres.ColumnList
 }
@@ -28,7 +29,8 @@ func NewMemberships(schema, tablePrefix string) *Memberships {
 		userID    = postgres.StringColumn("user_id")
 		role      = postgres.StringColumn("role")
 		createdAt = postgres.TimestampzColumn("created_at")
-		all       = postgres.ColumnList{id, publicID, orgID, userID, role, createdAt}
+		roleID    = postgres.StringColumn("role_id")
+		all       = postgres.ColumnList{id, publicID, orgID, userID, role, createdAt, roleID}
 	)
 	return &Memberships{
 		Table:      postgres.NewTable(schema, tablePrefix+"memberships", "memberships", all...),
@@ -38,6 +40,7 @@ func NewMemberships(schema, tablePrefix string) *Memberships {
 		UserID:     userID,
 		Role:       role,
 		CreatedAt:  createdAt,
+		RoleID:     roleID,
 		AllColumns: all,
 	}
 }

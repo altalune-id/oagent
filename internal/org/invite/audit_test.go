@@ -19,7 +19,17 @@ func (f *fixture) auditor() *fakes.Auditor {
 }
 
 func inviteEvent(f *fixture, action, id, email, role string) audit.Event {
-	return audit.Event{OrgID: f.org, Action: action, TargetKind: "invite", TargetID: id, Detail: map[string]string{"email": email, "role": role}}
+	detail := map[string]string{"email": email, "role": role, "role_name": member.Role(role).Label()}
+	return audit.Event{OrgID: f.org, Action: action, TargetKind: "invite", TargetID: id, Detail: detail}
+}
+
+func TestInviteCreate_AuditsTheCustomRole(t *testing.T) {
+	f, viewer, _ := newCustomFixture(t)
+	a := f.auditor()
+	c, err := f.svc.CreateWithRole(f.ctx, f.owner, f.org, "bob@x.io", member.RoleCustom, viewer)
+	require.NoError(t, err)
+	assert.Equal(t, audit.Event{OrgID: f.org, Action: "invite.sent", TargetKind: "invite", TargetID: c.Invite.PublicID,
+		Detail: map[string]string{"email": "bob@x.io", "role": "custom", "role_name": "Viewer", "role_id": "pub-" + viewer.String()[:8]}}, a.Last())
 }
 
 func TestInviteCreate_Audits(t *testing.T) {

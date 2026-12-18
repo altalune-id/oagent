@@ -31,7 +31,7 @@ func TestSetRole_Audits(t *testing.T) {
 	_, err := f.svc.SetRole(f.ctx, owner, f.org, target, member.RoleAdmin)
 	require.NoError(t, err)
 	assert.Equal(t, audit.Event{OrgID: f.org, Action: "member.role_changed", TargetKind: "user", TargetID: pub(target),
-		Detail: map[string]string{"email": mail(target), "from_role": "member", "to_role": "admin"}}, a.Last())
+		Detail: map[string]string{"email": mail(target), "from_role": "member", "to_role": "admin", "from_role_name": "Member", "to_role_name": "Admin"}}, a.Last())
 
 	_, err = f.svc.SetRole(f.ctx, owner, f.org, target, member.RoleAdmin)
 	require.NoError(t, err)
@@ -66,13 +66,13 @@ func TestAddExisting_Audits(t *testing.T) {
 func TestAccept_Audits(t *testing.T) {
 	f, a, _ := newAuditFixture(t)
 	person := uuid.New()
-	added, err := f.svc.AddFromInvite(f.ctx, f.org, person, member.RoleAdmin)
+	added, err := f.svc.AddFromInvite(f.ctx, f.org, person, member.RoleAdmin, uuid.Nil)
 	require.NoError(t, err)
 	require.True(t, added)
 	assert.Equal(t, audit.Event{OrgID: f.org, Action: "member.added", TargetKind: "user", TargetID: pub(person),
 		Detail: map[string]string{"email": mail(person), "role": "admin", "via": "invite"}}, a.Last())
 
-	added, err = f.svc.AddFromInvite(f.ctx, f.org, person, member.RoleAdmin)
+	added, err = f.svc.AddFromInvite(f.ctx, f.org, person, member.RoleAdmin, uuid.Nil)
 	require.NoError(t, err)
 	require.False(t, added)
 	assert.Len(t, a.Events, 1, "a person already in the org records nothing")

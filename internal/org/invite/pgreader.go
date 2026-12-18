@@ -75,9 +75,9 @@ func (s *postgresStore) CountLive(ctx context.Context, orgID uuid.UUID, exceptEm
 
 // ListLive returns orgID's live invites and drafts with the inviter's name, or their email when the name is empty.
 func (s *postgresStore) ListLive(ctx context.Context, orgID uuid.UUID) ([]*Invite, error) {
-	t, u := s.invites, s.users
-	stmt := postgres.SELECT(t.AllColumns, u.Name, u.Email).
-		FROM(t.LEFT_JOIN(u, u.ID.EQ(t.InvitedBy))).
+	t, u, r := s.invites, s.users, s.roles
+	stmt := postgres.SELECT(t.AllColumns, u.Name, u.Email, r.PublicID).
+		FROM(t.LEFT_JOIN(u, u.ID.EQ(t.InvitedBy)).LEFT_JOIN(r, r.OrgID.EQ(t.OrgID).AND(r.ID.EQ(t.RoleID)))).
 		WHERE(t.OrgID.EQ(postgres.UUID(orgID)).AND(t.AcceptedAt.IS_NULL()).AND(t.RevokedAt.IS_NULL())).
 		ORDER_BY(t.CreatedAt.ASC(), t.Email.ASC())
 	var rows []listedRow
@@ -87,7 +87,7 @@ func (s *postgresStore) ListLive(ctx context.Context, orgID uuid.UUID) ([]*Invit
 	out := make([]*Invite, 0, len(rows))
 	for i := range rows {
 		inv := rows[i].Invite.toInvite()
-		inv.InviterName = rows[i].InviterName.String
+		inv.InviterName, inv.RolePublicID = rows[i].InviterName.String, rows[i].RolePublicID.String
 		if inv.InviterName == "" {
 			inv.InviterName = rows[i].InviterEmail.String
 		}

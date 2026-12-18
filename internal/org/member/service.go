@@ -34,6 +34,7 @@ type Service struct {
 	auditor    Auditor
 	systemOrg  SystemOrg
 	staff      bool
+	roles      Roles
 }
 
 // NewService builds a Service over store; role changes and removals run as units of work on uow.
@@ -75,6 +76,69 @@ func (s *Service) WithSystemOrg(o SystemOrg) *Service {
 func (s *Service) WithStaff(on bool) *Service {
 	s.staff = on
 	return s
+}
+
+// WithRoles sets how custom roles are read; without it a custom role grants nothing and cannot be assigned.
+func (s *Service) WithRoles(r Roles) *Service {
+	s.roles = r
+	return s
+}
+
+// PermissionsOf returns the permissions m grants: its built-in role's, or its custom role's; it joins the transaction on ctx.
+func (s *Service) PermissionsOf(ctx context.Context, m *Membership) ([]string, error) {
+	if m.Role != RoleCustom {
+		return BuiltinPermissions(m.Role), nil
+	}
+	if s.roles == nil {
+		return nil, nil
+	}
+	r, err := s.roles.Role(tenant.WithOrg(ctx, m.OrgID), m.OrgID, m.RoleID)
+	if err != nil {
+		return nil, s.errOrReport(ctx, "member: permissions", err)
+	}
+	return r.Permissions, nil
+}
+
+// PermissionsIn returns the permissions userID holds in orgID; none outside their orgs. It joins the transaction on ctx.
+func (s *Service) PermissionsIn(ctx context.Context, orgID, userID uuid.UUID) ([]string, error) {
+	m, err := s.Find(ctx, orgID, userID)
+	if IsNotFoundError(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s.PermissionsOf(ctx, m)
+}
+
+// GrantOf resolves role (roleID for a custom one) in orgID to what it grants; it joins the transaction on ctx and holds the role.
+func (s *Service) GrantOf(ctx context.Context, orgID uuid.UUID, role Role, roleID uuid.UUID) (Grant, error) {
+	if err := CheckGrant(role, roleID); err != nil {
+		return Grant{}, err
+	}
+	if role != RoleCustom {
+		return Builtin(role), nil
+	}
+	if s.roles == nil {
+		return Grant{}, &InvalidRoleError{Role: string(role)}
+	}
+	r, err := s.roles.HoldRole(tenant.WithOrg(ctx, orgID), orgID, roleID)
+	if err != nil {
+		return Grant{}, s.errOrReport(ctx, "member: grant", err)
+	}
+	return Grant{Role: role, RoleID: roleID, PublicID: r.PublicID, Name: r.Name, Permissions: r.Permissions}, nil
+}
+
+// Describe resolves role, with roleID for a custom role, in orgID for display, without locking it.
+func (s *Service) Describe(ctx context.Context, orgID uuid.UUID, role Role, roleID uuid.UUID) (Grant, error) {
+	if role != RoleCustom || s.roles == nil {
+		return s.GrantOf(ctx, orgID, role, roleID)
+	}
+	r, err := s.roles.Role(tenant.WithOrg(ctx, orgID), orgID, roleID)
+	if err != nil {
+		return Grant{}, s.errOrReport(ctx, "member: describe", err)
+	}
+	return Grant{Role: role, RoleID: roleID, PublicID: r.PublicID, Name: r.Name, Permissions: r.Permissions}, nil
 }
 
 // IsStaff reports whether userID is staff: staff is on and they hold the built-in owner or admin role in the system org.
@@ -213,34 +277,54 @@ func (s *Service) List(ctx context.Context, orgID uuid.UUID) ([]Member, error) {
 	return ms, nil
 }
 
-// SetRole changes userID's role in orgID to the role to, on behalf of r; the org always keeps an owner.
+// SetRole changes userID's role in orgID to the built-in role to, on behalf of r; the org always keeps an owner.
 func (s *Service) SetRole(ctx context.Context, r Requester, orgID, userID uuid.UUID, to Role) (*Membership, error) {
+	return s.SetGrant(ctx, r, orgID, userID, to, uuid.Nil)
+}
+
+// SetGrant changes userID's role in orgID to the role to, with roleID for a custom role, on behalf of r; the org always keeps an owner.
+func (s *Service) SetGrant(ctx context.Context, r Requester, orgID, userID uuid.UUID, to Role, roleID uuid.UUID) (*Membership, error) {
 	ctx = tenant.WithOrg(ctx, orgID)
-	if !to.IsValid() {
-		return nil, &InvalidRoleError{Role: string(to)}
-	}
 	reason := LastOwnerDemote
 	if to == RoleOwner {
 		reason = ""
 	}
 	var out *Membership
-	err := s.guarded(ctx, orgID, userID, reason, s.authorizer(r, orgID, to),
-		func(ctx context.Context, m *Membership) error {
-			from := m.Role
-			if err := s.store.UpdateRole(ctx, orgID, userID, to); err != nil {
-				return err
-			}
-			m.Role = to
-			out = m
-			if from == to {
-				return nil
-			}
-			detail := map[string]string{"from_role": string(from), "to_role": string(to)}
-			if err := s.audit(ctx, orgID, userID, "member.role_changed", detail); err != nil {
-				return err
-			}
-			return s.roleChanged(ctx, orgID, userID, to, !scope.Covers(BuiltinPermissions(to), BuiltinPermissions(from)))
-		})
+	err := s.uow.RunInTx(ctx, func(ctx context.Context) error {
+		g, err := s.GrantOf(ctx, orgID, to, roleID)
+		if err != nil {
+			return err
+		}
+		return s.guarded(ctx, orgID, userID, reason, s.authorizer(r, orgID, &g),
+			func(ctx context.Context, m *Membership) error {
+				from, fromID := m.Role, m.RoleID
+				was, err := s.Describe(ctx, orgID, from, fromID)
+				if err != nil {
+					return err
+				}
+				if err := s.store.UpdateRole(ctx, orgID, userID, to, roleID); err != nil {
+					return err
+				}
+				m.Role, m.RoleID = to, roleID
+				out = m
+				if from == to && fromID == roleID {
+					return nil
+				}
+				detail := map[string]string{
+					"from_role": string(from), "to_role": string(to), "from_role_name": was.Name, "to_role_name": g.Name,
+				}
+				if was.PublicID != "" {
+					detail["from_role_id"] = was.PublicID
+				}
+				if g.PublicID != "" {
+					detail["to_role_id"] = g.PublicID
+				}
+				if err := s.audit(ctx, orgID, userID, "member.role_changed", detail); err != nil {
+					return err
+				}
+				return s.roleChanged(ctx, orgID, userID, g.Name, !scope.Covers(g.Permissions, was.Permissions))
+			})
+	})
 	if err != nil {
 		return nil, s.errOrReport(ctx, "member: set role", err)
 	}
@@ -250,7 +334,7 @@ func (s *Service) SetRole(ctx context.Context, r Requester, orgID, userID uuid.U
 // Remove takes userID out of orgID on behalf of r; the org always keeps an owner.
 func (s *Service) Remove(ctx context.Context, r Requester, orgID, userID uuid.UUID) error {
 	ctx = tenant.WithOrg(ctx, orgID)
-	err := s.guarded(ctx, orgID, userID, LastOwnerRemove, s.authorizer(r, orgID, ""),
+	err := s.guarded(ctx, orgID, userID, LastOwnerRemove, s.authorizer(r, orgID, nil),
 		func(ctx context.Context, m *Membership) error {
 			if err := s.store.Delete(ctx, orgID, userID); err != nil {
 				return err
@@ -295,7 +379,8 @@ func (s *Service) AddExisting(ctx context.Context, r Requester, orgID, userID uu
 	if err != nil {
 		return nil, err
 	}
-	authorize := s.authorizer(r, orgID, role)
+	g := Builtin(role)
+	authorize := s.authorizer(r, orgID, &g)
 	err = s.uow.RunInTx(ctx, func(ctx context.Context) error {
 		if err := authorize(ctx, nil, &Membership{OrgID: orgID, UserID: userID}); err != nil {
 			return err
@@ -314,10 +399,10 @@ func (s *Service) AddExisting(ctx context.Context, r Requester, orgID, userID uu
 	return m, nil
 }
 
-// AddFromInvite makes userID a member of orgID with role unless they already belong to it; it joins the transaction on ctx.
-func (s *Service) AddFromInvite(ctx context.Context, orgID, userID uuid.UUID, role Role) (added bool, err error) {
+// AddFromInvite makes userID a member of orgID with role (roleID for a custom one) unless already one; it joins the transaction on ctx.
+func (s *Service) AddFromInvite(ctx context.Context, orgID, userID uuid.UUID, role Role, roleID uuid.UUID) (added bool, err error) {
 	ctx = tenant.WithOrg(ctx, orgID)
-	m, err := New(orgID, userID, role)
+	m, err := NewHolding(orgID, userID, role, roleID)
 	if err != nil {
 		return false, err
 	}
@@ -399,13 +484,17 @@ func (s *Service) guarded(
 	})
 }
 
-func (s *Service) authorizer(r Requester, orgID uuid.UUID, to Role) func(context.Context, []uuid.UUID, *Membership) error {
+func (s *Service) authorizer(r Requester, orgID uuid.UUID, to *Grant) func(context.Context, []uuid.UUID, *Membership) error {
 	return func(ctx context.Context, owners []uuid.UUID, target *Membership) error {
 		a, err := s.actor(ctx, r, orgID, owners)
 		if err != nil {
 			return err
 		}
-		return Authorize(a, target, to)
+		perms, err := s.PermissionsOf(ctx, target)
+		if err != nil {
+			return err
+		}
+		return Authorize(a, target.UserID, Grant{Role: target.Role, RoleID: target.RoleID, Permissions: perms}, to)
 	}
 }
 
@@ -429,7 +518,9 @@ func (s *Service) actor(ctx context.Context, r Requester, orgID uuid.UUID, owner
 	if err != nil {
 		return Actor{}, err
 	}
-	a.Permissions = BuiltinPermissions(m.Role)
+	if a.Permissions, err = s.PermissionsOf(ctx, m); err != nil {
+		return Actor{}, err
+	}
 	return a, nil
 }
 
@@ -465,7 +556,7 @@ func (s *Service) removed(ctx context.Context, orgID, userID uuid.UUID) error {
 	})
 }
 
-func (s *Service) roleChanged(ctx context.Context, orgID, userID uuid.UUID, to Role, demoted bool) error {
+func (s *Service) roleChanged(ctx context.Context, orgID, userID uuid.UUID, role string, demoted bool) error {
 	if s.effects == nil {
 		return nil
 	}
@@ -475,7 +566,6 @@ func (s *Service) roleChanged(ctx context.Context, orgID, userID uuid.UUID, to R
 		}
 	}
 	console := strings.TrimSuffix(s.effects.BaseURL, "/") + "/console/"
-	role := to.Label()
 	return s.notify(ctx, orgID, userID, func(org string) mailer.Message {
 		var html strings.Builder
 		_ = views.RoleChangedHTML(org, role, console).Render(ctx, &html)

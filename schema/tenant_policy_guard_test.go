@@ -69,8 +69,8 @@ func TestMigrations_EveryOrgOwnedTableForcesItsPolicy(t *testing.T) {
 			t.Errorf("%s: missing a FOR ALL policy %s_tenant with USING and a WITH CHECK on current_org_id()", table, table)
 		}
 	}
-	if tables != 32 {
-		t.Fatalf("found %d org-owned tables, want 32; add the new table to the tenant list in schema/README.md and to this guard", tables)
+	if tables != 33 {
+		t.Fatalf("found %d org-owned tables, want 33; add the new table to the tenant list in schema/README.md and to this guard", tables)
 	}
 }
 

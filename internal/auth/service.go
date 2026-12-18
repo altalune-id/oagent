@@ -355,7 +355,9 @@ func (s *Service) refreshPerson(ctx context.Context, p session.Principal) (sessi
 	if i := slices.IndexFunc(ms, func(m *member.Membership) bool { return m.OrgID == p.ActiveOrgID }); i >= 0 {
 		active = ms[i]
 	}
-	p.Scopes = member.BuiltinPermissions(active.Role)
+	if p.Scopes, err = s.deps.Members.PermissionsOf(ctx, active); err != nil {
+		return session.Principal{}, err
+	}
 	return s.withActiveOrg(ctx, p, active.OrgID)
 }
 
@@ -374,7 +376,11 @@ func (s *Service) refreshToken(ctx context.Context, p session.Principal) (sessio
 	}
 	p.Orgs = make(map[uuid.UUID][]string, len(ms))
 	for _, m := range ms {
-		p.Orgs[m.OrgID] = tokenGrant(granted, member.BuiltinPermissions(m.Role))
+		perms, err := s.deps.Members.PermissionsOf(ctx, m)
+		if err != nil {
+			return session.Principal{}, err
+		}
+		p.Orgs[m.OrgID] = tokenGrant(granted, perms)
 	}
 	p.Scopes = p.Orgs[ms[0].OrgID]
 	return s.withActiveOrg(ctx, p, ms[0].OrgID)

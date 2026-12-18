@@ -129,3 +129,13 @@ func Covers(have, want []string) bool {
 	}
 	return true
 }
+
+// Missing returns the first catalog permission want grants and have does not, or "" when have covers want.
+func Missing(have, want []string) string {
+	for _, s := range catalog {
+		if Grants(want, s.Name) && !Grants(have, s.Name) {
+			return s.Name
+		}
+	}
+	return ""
+}

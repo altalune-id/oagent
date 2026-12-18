@@ -102,6 +102,7 @@ func buildAPIHandler(
 		ApprovalNames:  approvalNames{svcs: svcs},
 		Users:          svcs.Users,
 		Members:        svcs.Members,
+		Roles:          svcs.Roles,
 		Invites:        svcs.Invites,
 		Admin:          svcs.Admin,
 		Auth:           svcs.Auth,

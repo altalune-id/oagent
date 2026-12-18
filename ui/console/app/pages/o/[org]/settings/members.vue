@@ -19,9 +19,8 @@ const orgs = useOrgsStore();
 await orgs.ensureLoaded();
 const org = computed(() => orgs.bySlug(route.params.org as string));
 const members = useMembers(org.value?.id ?? '');
-const { rows, canLeave, loading, loadError, busy, error, confirming, confirmMessage } = members;
-const viewerRole = computed(() => members.viewer.value.role);
-const invite = useInvite(org.value?.id ?? '', viewerRole);
+const { rows, canLeave, loading, loadError, busy, error, confirming, confirmMessage, roleNames } = members;
+const invite = useInvite(org.value?.id ?? '', members.viewer, members.custom);
 const {
   pending,
   drafts,
@@ -61,6 +60,8 @@ const labels = computed(() => ({
   roleTitle: t('members.role_title'),
   changeRole: t('members.change_role'),
   empty: t('members.empty'),
+  builtin: t('members.roles_builtin'),
+  custom: t('members.roles_custom'),
 }));
 
 const roleLabels = computed(() => ({ owner: t('members.role_owner'), admin: t('members.role_admin'), member: t('members.role_member') }));
@@ -74,6 +75,8 @@ const modalLabels = computed(() => ({
   done: t('invites.done'),
   linkHint: t('invites.link_hint'),
   copy: t('invites.copy'),
+  builtin: t('members.roles_builtin'),
+  custom: t('members.roles_custom'),
 }));
 const inviteLabels = computed(() => ({
   title: t('invites.title'),
@@ -131,6 +134,7 @@ useHead({ title: () => `${org.value?.name ?? t('org.title')} · ${t('members.tit
       :confirming="confirming"
       :confirm-message="confirmMessage"
       :labels="labels"
+      :role-names="roleNames"
       @role="members.askRole"
       @remove="members.askRemove"
       @leave="members.askLeave"
@@ -150,6 +154,7 @@ useHead({ title: () => `${org.value?.name ?? t('org.title')} · ${t('members.tit
       :confirming="inviteConfirming"
       :confirm-message="inviteConfirmMessage"
       :labels="inviteLabels"
+      :role-names="roleNames"
       :moment="moment"
       @resend="invite.resend"
       @revoke="invite.askRevoke"
@@ -169,6 +174,7 @@ useHead({ title: () => `${org.value?.name ?? t('org.title')} · ${t('members.tit
       :sent-link="sent?.link ?? ''"
       :sent-message="sentMessage"
       :labels="modalLabels"
+      :role-names="roleNames"
       @submit="invite.submit"
       @close="invite.close"
     />

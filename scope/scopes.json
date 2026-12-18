@@ -25,5 +25,6 @@
   { "name": "member:read", "level": "org", "labelKey": "scope.member_read" },
   { "name": "member:write", "level": "org", "labelKey": "scope.member_write", "holder": "person" },
   { "name": "apikey:read", "level": "org", "labelKey": "scope.apikey_read" },
-  { "name": "apikey:write", "level": "org", "labelKey": "scope.apikey_write", "holder": "console" }
+  { "name": "apikey:write", "level": "org", "labelKey": "scope.apikey_write", "holder": "console" },
+  { "name": "role:write", "level": "org", "labelKey": "scope.role_write", "holder": "console" }
 ]

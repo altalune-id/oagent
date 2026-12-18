@@ -1,0 +1,99 @@
+syntax = "proto3";
+
+package role.v1;
+
+import "buf/validate/validate.proto";
+import "oagent/v1/rules.proto";
+
+option go_package = "altalune.id/oagent/gen/go/role/v1;rolev1";
+
+// RoleService manages an organization's custom roles: a name and an explicit list of permissions.
+service RoleService {
+  rpc ListRoles(ListRolesRequest) returns (ListRolesResponse);
+  rpc CreateRole(CreateRoleRequest) returns (CreateRoleResponse);
+  rpc UpdateRole(UpdateRoleRequest) returns (UpdateRoleResponse);
+  rpc DeleteRole(DeleteRoleRequest) returns (DeleteRoleResponse);
+}
+
+message Role {
+  // The role's public id.
+  string id = 1;
+  // The organization's public id.
+  string org_id = 2;
+  string name = 3;
+  string description = 4;
+  // Scope names from the catalog; never a wildcard.
+  repeated string permissions = 5;
+  // How many members hold the role.
+  int64 member_count = 6;
+}
+
+message ListRolesRequest {
+  string org_id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.public_id) = true
+  ];
+}
+
+message ListRolesResponse {
+  repeated Role roles = 1;
+}
+
+message CreateRoleRequest {
+  string org_id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.public_id) = true
+  ];
+  string name = 2 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.name) = true
+  ];
+  string description = 3 [(buf.validate.field).cel = {
+    id: "role.description.max_len.500"
+    expression: "this.size() <= 500 ? '' : 'must be at most 500 characters'"
+  }];
+  repeated string permissions = 4 [
+    (buf.validate.field).repeated.min_items = 1,
+    (buf.validate.field).repeated.max_items = 64,
+    (buf.validate.field).repeated.items.string.max_len = 64
+  ];
+}
+
+message CreateRoleResponse {
+  Role role = 1;
+}
+
+message UpdateRoleRequest {
+  // The role's public id.
+  string id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.public_id) = true
+  ];
+  string name = 2 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.name) = true
+  ];
+  string description = 3 [(buf.validate.field).cel = {
+    id: "role.description.max_len.500"
+    expression: "this.size() <= 500 ? '' : 'must be at most 500 characters'"
+  }];
+  repeated string permissions = 4 [
+    (buf.validate.field).repeated.min_items = 1,
+    (buf.validate.field).repeated.max_items = 64,
+    (buf.validate.field).repeated.items.string.max_len = 64
+  ];
+}
+
+message UpdateRoleResponse {
+  Role role = 1;
+}
+
+message DeleteRoleRequest {
+  // The role's public id.
+  string id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.public_id) = true
+  ];
+}
+
+message DeleteRoleResponse {}

@@ -9,9 +9,9 @@ import (
 )
 
 // Authorize returns nil when a may invite someone with role, or renew, revoke or confirm an invite with role; it never touches storage.
-func Authorize(a member.Actor, role member.Role) error {
-	if !role.IsValid() {
-		return &member.InvalidRoleError{Role: string(role)}
+func Authorize(a member.Actor, g member.Grant) error {
+	if err := member.CheckGrant(g.Role, g.RoleID); err != nil {
+		return err
 	}
 	if a.Operator && a.UserID == uuid.Nil {
 		return nil
@@ -20,8 +20,8 @@ func Authorize(a member.Actor, role member.Role) error {
 		return &authz.ForbiddenError{Permission: scope.MemberWrite}
 	}
 	// SECURITY: no one grants more than they hold.
-	if !scope.Covers(a.Permissions, member.BuiltinPermissions(role)) {
-		return &member.RoleNotAllowedError{Role: string(role)}
+	if p := scope.Missing(a.Permissions, g.Permissions); p != "" {
+		return &member.RoleNotAllowedError{Role: string(g.Role), Permission: p}
 	}
 	return nil
 }

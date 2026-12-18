@@ -453,3 +453,52 @@ func TestRequesterFrom_PersonNeverOperator(t *testing.T) {
 	assert.False(t, got.Operator)
 	assert.Equal(t, p.UserID, got.UserID)
 }
+
+func TestSetMemberRole_Custom(t *testing.T) {
+	f := newCPFixture(t)
+	viewer, foreign := uuid.New(), uuid.New()
+	f.svc.WithRoles(roleBook{viewer: {org: f.org, name: "Viewer", perms: []string{"agent:read"}}, foreign: {org: uuid.New(), name: "X"}})
+	owner := f.add(member.RoleOwner, "owner@example.com")
+	target := f.add(member.RoleMember, "member@example.com")
+	c := f.client(personIn(owner, f.org))
+	ctx := context.Background()
+
+	resp, err := c.SetMemberRole(ctx, connect.NewRequest(&memberv1.SetMemberRoleRequest{
+		OrgId: f.orgPub(), UserId: f.user(target), Role: "custom", RoleId: f.ids.Role(viewer, f.org),
+	}))
+	require.NoError(t, err)
+	assert.Equal(t, "custom", resp.Msg.GetMember().GetRole())
+	m, err := f.svc.Find(ctx, f.org, target)
+	require.NoError(t, err)
+	assert.Equal(t, viewer, m.RoleID)
+
+	_, err = c.SetMemberRole(ctx, connect.NewRequest(&memberv1.SetMemberRoleRequest{
+		OrgId: f.orgPub(), UserId: f.user(target), Role: "custom", RoleId: f.ids.Role(foreign, uuid.New()),
+	}))
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err), "a role of another org is an invalid role")
+	_, err = c.SetMemberRole(ctx, connect.NewRequest(&memberv1.SetMemberRoleRequest{
+		OrgId: f.orgPub(), UserId: f.user(target), Role: "custom", RoleId: "abcdefghjkmnpqrstuvwx",
+	}))
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err), "an unknown role answers the same")
+	m, err = f.svc.Find(ctx, f.org, target)
+	require.NoError(t, err)
+	assert.Equal(t, viewer, m.RoleID, "unchanged")
+}
+
+// SECURITY: the console hides roles above the caller, so only the API meets this refusal; it must say what is missing.
+func TestSetMemberRole_EscalationNamesTheMissingPermission(t *testing.T) {
+	f := newCPFixture(t)
+	wide := uuid.New()
+	f.svc.WithRoles(roleBook{wide: {org: f.org, name: "Wide", perms: []string{"agent:read", "org:write"}}})
+	admin := f.add(member.RoleAdmin, "admin@example.com")
+	target := f.add(member.RoleMember, "member@example.com")
+
+	_, err := f.client(personIn(admin, f.org)).SetMemberRole(context.Background(), connect.NewRequest(&memberv1.SetMemberRoleRequest{
+		OrgId: f.orgPub(), UserId: f.user(target), Role: "custom", RoleId: f.ids.Role(wide, f.org),
+	}))
+	assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+	d := errDetail(t, err)
+	assert.Equal(t, "MBR005", d.GetCode())
+	assert.Equal(t, "org:write", d.GetMeta()["permission"])
+	assert.Contains(t, err.Error(), "includes org:write, because you don't hold it")
+}

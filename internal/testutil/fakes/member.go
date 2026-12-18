@@ -151,7 +151,7 @@ func (f *MemberStore) LockMember(ctx context.Context, orgID, userID uuid.UUID) (
 }
 
 // UpdateRole implements member.Store.
-func (f *MemberStore) UpdateRole(_ context.Context, orgID, userID uuid.UUID, role member.Role) error {
+func (f *MemberStore) UpdateRole(_ context.Context, orgID, userID uuid.UUID, role member.Role, roleID uuid.UUID) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.Err != nil {
@@ -159,7 +159,7 @@ func (f *MemberStore) UpdateRole(_ context.Context, orgID, userID uuid.UUID, rol
 	}
 	for i := range f.rows {
 		if f.rows[i].OrgID == orgID && f.rows[i].UserID == userID {
-			f.rows[i].Role = role
+			f.rows[i].Role, f.rows[i].RoleID = role, roleID
 			return nil
 		}
 	}

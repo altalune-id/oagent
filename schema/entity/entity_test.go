@@ -179,8 +179,13 @@ func TestBindings(t *testing.T) {
 			func(s, p string) binding { b := entity.NewInvites(s, p); return binding{b, b.AllColumns} },
 			[]string{
 				"id", "public_id", "org_id", "email", "role", "token_hash", "draft", "email_only", "invited_by",
-				"expires_at", "accepted_at", "accepted_by", "revoked_at", "created_at", "updated_at",
+				"expires_at", "accepted_at", "accepted_by", "revoked_at", "created_at", "updated_at", "role_id",
 			},
+		},
+		{
+			"roles",
+			func(s, p string) binding { b := entity.NewRoles(s, p); return binding{b, b.AllColumns} },
+			[]string{"id", "public_id", "org_id", "name", "description", "permissions", "created_at", "updated_at"},
 		},
 		{
 			"legal_documents",
@@ -200,7 +205,7 @@ func TestBindings(t *testing.T) {
 		{
 			"memberships",
 			func(s, p string) binding { b := entity.NewMemberships(s, p); return binding{b, b.AllColumns} },
-			[]string{"id", "public_id", "org_id", "user_id", "role", "created_at"},
+			[]string{"id", "public_id", "org_id", "user_id", "role", "created_at", "role_id"},
 		},
 		{
 			"mcp_servers",
@@ -314,6 +319,7 @@ func TestBindings_EveryColumnFieldIsSet(t *testing.T) {
 		"end_user_identities": entity.NewEndUserIdentities("s", ""),
 		"channel_connections": entity.NewChannelConnections("s", ""), "ingest_deliveries": entity.NewIngestDeliveries("s", ""),
 		"approvals": entity.NewApprovals("s", ""), "audit_events": entity.NewAuditEvents("s", ""),
+		"roles": entity.NewRoles("s", ""), "memberships": entity.NewMemberships("s", ""), "invites": entity.NewInvites("s", ""),
 		"web_search_providers": entity.NewWebSearchProviders("s", ""), "http_secrets": entity.NewHTTPSecrets("s", ""),
 	} {
 		v := reflect.ValueOf(b).Elem()

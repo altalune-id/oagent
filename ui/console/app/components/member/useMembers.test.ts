@@ -283,4 +283,18 @@ describe('useMembers', () => {
     expect(client.removeMember).not.toHaveBeenCalled();
     expect(client.leaveOrg).not.toHaveBeenCalled();
   });
+
+  it('offers custom roles and sends role custom with its id', async () => {
+    setClient('$roleClient', { listRoles: vi.fn().mockResolvedValue({ roles: [{ id: 'R3StGXR8Z5jdHj6BmyT2a', name: 'Viewer', description: '', permissions: ['agent:read'], memberCount: 0n }] }) });
+    client.setMemberRole!.mockResolvedValue({ member: create(MemberSchema, { ...member, role: 'custom', roleId: 'R3StGXR8Z5jdHj6BmyT2a', roleName: 'Viewer' }) });
+    const m = await loaded();
+    const cy = m.rows.value.find(r => r.userId === 'jzdsjzt2UHJ3Cmr3uN2VP');
+    expect(cy?.roles).toEqual(['admin', 'member', 'custom:R3StGXR8Z5jdHj6BmyT2a']);
+    expect(m.roleNames.value).toEqual({ 'custom:R3StGXR8Z5jdHj6BmyT2a': 'Viewer' });
+    m.askRole('jzdsjzt2UHJ3Cmr3uN2VP', 'custom:R3StGXR8Z5jdHj6BmyT2a');
+    expect(m.confirmMessage.value).toContain('Viewer');
+    await m.confirm();
+    expect(client.setMemberRole).toHaveBeenCalledWith({ orgId: 'V3StGXR8Z5jdHj6BmyT2a', userId: 'jzdsjzt2UHJ3Cmr3uN2VP', role: 'custom', roleId: 'R3StGXR8Z5jdHj6BmyT2a' });
+    expect(m.rows.value.find(r => r.userId === 'jzdsjzt2UHJ3Cmr3uN2VP')?.role).toBe('custom:R3StGXR8Z5jdHj6BmyT2a');
+  });
 });

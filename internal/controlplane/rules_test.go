@@ -540,3 +540,28 @@ func freeWhen(edit func([]*agentv1.FreeCondition) []*agentv1.FreeCondition) *age
 		ServerId: goodID, Tools: []*agentv1.AgentTool{{Name: "record_expense", RequireApproval: true, FreeWhen: conds}},
 	}}}}
 }
+
+func TestRules_RoleIDOnlyWithCustom(t *testing.T) {
+	v := newTestValidator(t)
+	for _, tc := range []ruleCase{
+		{"a custom member role without its id", &memberv1.SetMemberRoleRequest{OrgId: goodID, UserId: goodID, Role: "custom"}, "role_id", apperror.FieldInvalid},
+		{"a built-in member role with an id", &memberv1.SetMemberRoleRequest{OrgId: goodID, UserId: goodID, Role: "admin", RoleId: goodID}, "role_id", apperror.FieldInvalid},
+		{"a custom invite without its id", &invitev1.CreateInviteRequest{OrgId: goodID, Email: "a@b.io", Role: "custom"}, "role_id", apperror.FieldInvalid},
+		{"a built-in invite with an id", &invitev1.CreateInviteRequest{OrgId: goodID, Email: "a@b.io", Role: "member", RoleId: goodID}, "role_id", apperror.FieldInvalid},
+		{"a role id that is not a public id", &memberv1.SetMemberRoleRequest{OrgId: goodID, UserId: goodID, Role: "custom", RoleId: "x"}, "role_id", apperror.FieldInvalidFormat},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ae, ok := apperror.AsAppError(v.Validate(tc.msg))
+			require.True(t, ok, "want a refusal")
+			assert.Equal(t, []apperror.Violation{{Field: tc.field, Reason: tc.reason}}, ae.Violations())
+		})
+	}
+	for name, msg := range map[string]proto.Message{
+		"custom member":  &memberv1.SetMemberRoleRequest{OrgId: goodID, UserId: goodID, Role: "custom", RoleId: goodID},
+		"built-in":       &memberv1.SetMemberRoleRequest{OrgId: goodID, UserId: goodID, Role: "member"},
+		"custom invite":  &invitev1.CreateInviteRequest{OrgId: goodID, Email: "a@b.io", Role: "custom", RoleId: goodID},
+		"built-in owner": &invitev1.CreateInviteRequest{OrgId: goodID, Email: "a@b.io", Role: "owner"},
+	} {
+		assert.NoError(t, v.Validate(msg), name)
+	}
+}

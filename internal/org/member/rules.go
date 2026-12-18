@@ -29,12 +29,14 @@ func IsStaff(ms []*Membership, systemOrgID uuid.UUID) bool {
 	})
 }
 
-// Authorize returns nil when a may move target to the role to ("" removes target); it never touches storage.
-func Authorize(a Actor, target *Membership, to Role) error {
-	if to != "" && !to.IsValid() {
-		return &InvalidRoleError{Role: string(to)}
+// Authorize returns nil when a may move userID from the grant target to the grant to (nil removes them); it never touches storage.
+func Authorize(a Actor, userID uuid.UUID, target Grant, to *Grant) error {
+	if to != nil {
+		if err := CheckGrant(to.Role, to.RoleID); err != nil {
+			return err
+		}
 	}
-	if a.UserID != uuid.Nil && a.UserID == target.UserID {
+	if a.UserID != uuid.Nil && a.UserID == userID {
 		return &SelfChangeError{}
 	}
 	if a.Operator && a.UserID == uuid.Nil {
@@ -44,9 +46,21 @@ func Authorize(a Actor, target *Membership, to Role) error {
 		return &authz.ForbiddenError{Permission: scope.MemberWrite}
 	}
 	// SECURITY: no one acts on, or grants, more than they hold; this is what keeps admins away from owners.
-	if !scope.Covers(a.Permissions, BuiltinPermissions(target.Role)) ||
-		(to != "" && !scope.Covers(a.Permissions, BuiltinPermissions(to))) {
-		return &RoleNotAllowedError{Role: string(to)}
+	if p := scope.Missing(a.Permissions, target.Permissions); p != "" {
+		return &RoleNotAllowedError{Role: roleOf(to), Permission: p}
+	}
+	if to == nil {
+		return nil
+	}
+	if p := scope.Missing(a.Permissions, to.Permissions); p != "" {
+		return &RoleNotAllowedError{Role: string(to.Role), Permission: p}
 	}
 	return nil
+}
+
+func roleOf(g *Grant) string {
+	if g == nil {
+		return ""
+	}
+	return string(g.Role)
 }

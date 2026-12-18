@@ -26,6 +26,8 @@ func sentence(key Key, n string) string {
 		return "This organization has reached its limit of " + n + plural(one, " member or pending invite", " members and pending invites") + "."
 	case OrgProjects:
 		return "This organization has reached its limit of " + n + plural(one, " project", " projects") + "."
+	case OrgCustomRoles:
+		return "This organization has reached its limit of " + n + plural(one, " custom role", " custom roles") + "."
 	}
 	if s, ok := appSentence(key, n); ok {
 		return s

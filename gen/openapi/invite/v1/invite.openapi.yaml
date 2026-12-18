@@ -462,13 +462,22 @@ components:
             - owner
             - admin
             - member
-          description: owner, admin or member; you can only invite to a role whose permissions you hold.
+            - custom
+          description: owner, admin, member or custom; you can only invite to a role whose permissions you hold.
+        roleId:
+          type: string
+          title: role_id
+          description: |
+            The custom role's public id, set exactly when role is custom.
+            oagent.public_id = true
       title: CreateInviteRequest
       required:
         - orgId
         - email
         - role
       additionalProperties: false
+      description: |
+        invite.role_id.custom
     invite.v1.CreateInviteResponse:
       type: object
       properties:
@@ -558,7 +567,7 @@ components:
         role:
           type: string
           title: role
-          description: owner, admin or member.
+          description: owner, admin, member or custom.
         status:
           type: string
           title: status
@@ -572,6 +581,10 @@ components:
         createdAt:
           title: created_at
           $ref: '#/components/schemas/google.protobuf.Timestamp'
+        roleId:
+          type: string
+          title: role_id
+          description: The custom role's public id; empty for a built-in role.
       title: Invite
       additionalProperties: false
     invite.v1.ListInvitesRequest:

@@ -242,7 +242,7 @@ func TestWeb_NewPersonJoinsInOneStep(t *testing.T) {
 	page := f.get("/invite", ck)
 	require.Equal(t, http.StatusOK, page.Code)
 	body := page.Body.String()
-	assert.Contains(t, body, "Olga invited you to join Acme as Admin.")
+	assert.Contains(t, body, "Olga invited you to join Acme as “Admin”.")
 	assert.Contains(t, body, `name="email" value="bob@x.io"`)
 	assert.Contains(t, body, `readonly`)
 	assert.Contains(t, body, `name="name"`)
@@ -342,7 +342,7 @@ func TestWeb_SignedInAsTheInvitedEmail(t *testing.T) {
 	s := f.sessionFor(t, "bob@x.io")
 
 	page := f.get("/invite", ck, s)
-	assert.Contains(t, page.Body.String(), "Join Acme as Member, invited by Olga.")
+	assert.Contains(t, page.Body.String(), "Join Acme as “Member”, invited by Olga.")
 	assert.Contains(t, page.Body.String(), `action="/invite/accept"`)
 
 	rec := f.post("/invite/accept", nil, ck, s)
@@ -591,4 +591,15 @@ func TestPostAccept_ShowsLimitRefusal(t *testing.T) {
 
 func (pt passThrough) RefreshSession(ctx context.Context, _ string, p session.Principal) (session.Principal, error) {
 	return pt.Refresh(ctx, p)
+}
+
+func TestWeb_LandingNamesTheCustomRole(t *testing.T) {
+	f := newWebFixture(t, true)
+	viewer := uuid.New()
+	f.members.WithRoles(roleBook{viewer: {org: f.org, name: "Agent editor", perms: []string{"agent:read"}}})
+	c, err := f.svc.CreateWithRole(f.ctx, f.owner, f.org, "bob@x.io", member.RoleCustom, viewer)
+	require.NoError(t, err)
+	page := f.get("/invite", f.open(t, c))
+	require.Equal(t, http.StatusOK, page.Code)
+	assert.Contains(t, page.Body.String(), "invited you to join Acme as “Agent editor”.")
 }

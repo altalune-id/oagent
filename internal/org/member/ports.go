@@ -59,6 +59,7 @@ type Refs interface {
 	OrgID(ctx context.Context, publicID string) (id uuid.UUID, ok bool, err error)
 	UserID(ctx context.Context, publicID string) (id uuid.UUID, ok bool, err error)
 	UserPublicID(ctx context.Context, id uuid.UUID) (string, error)
+	RoleID(ctx context.Context, publicID string) (id, orgID uuid.UUID, ok bool, err error)
 }
 
 // Limits locks the subjects a join counts against and checks a count against its limit; both join the transaction on ctx.
@@ -75,4 +76,17 @@ type SystemOrg interface {
 // Auditor records a membership change; it joins the transaction on ctx.
 type Auditor interface {
 	Record(ctx context.Context, e audit.Event) error
+}
+
+// CustomRole is what a membership reads of a custom role.
+type CustomRole struct {
+	PublicID    string
+	Name        string
+	Permissions []string
+}
+
+// Roles reads a custom role of an org; HoldRole also locks it FOR SHARE until the transaction on ctx ends.
+type Roles interface {
+	Role(ctx context.Context, orgID, roleID uuid.UUID) (CustomRole, error)
+	HoldRole(ctx context.Context, orgID, roleID uuid.UUID) (CustomRole, error)
 }

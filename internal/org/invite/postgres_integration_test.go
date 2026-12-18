@@ -5,6 +5,7 @@ package invite_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -22,8 +23,10 @@ import (
 	"altalune.id/oagent/internal/org"
 	"altalune.id/oagent/internal/org/invite"
 	"altalune.id/oagent/internal/org/member"
+	"altalune.id/oagent/internal/org/role"
 	"altalune.id/oagent/internal/testutil/pgtest"
 	"altalune.id/oagent/internal/user"
+	"altalune.id/oagent/scope"
 )
 
 type pgFixture struct {
@@ -487,4 +490,65 @@ func TestService_PendingOwner(t *testing.T) {
 
 	f.invite("co@example.com", member.RoleOwner)
 	assert.True(t, pending(), "a live owner invite")
+}
+
+type roleBridge struct{ roles *role.Service }
+
+func (b roleBridge) Role(ctx context.Context, orgID, roleID uuid.UUID) (member.CustomRole, error) {
+	r, err := b.roles.Get(ctx, orgID, roleID)
+	if err != nil {
+		return member.CustomRole{}, err
+	}
+	return member.CustomRole{PublicID: r.PublicID, Name: r.Name, Permissions: r.Permissions}, nil
+}
+
+func (b roleBridge) HoldRole(ctx context.Context, orgID, roleID uuid.UUID) (member.CustomRole, error) {
+	r, err := b.roles.Hold(ctx, orgID, roleID)
+	if err != nil {
+		return member.CustomRole{}, err
+	}
+	return member.CustomRole{PublicID: r.PublicID, Name: r.Name, Permissions: r.Permissions}, nil
+}
+
+func TestPostgres_CustomRoleInviteRoundTrips(t *testing.T) {
+	f := newPGFixture(t)
+	roles := role.NewService(role.NewStore(f.pool, f.schema, ""), db.NewTransactor(f.pool), apperror.NewReporter(nil, false).Unexpected)
+	f.members.WithRoles(roleBridge{roles: roles})
+	viewer, err := roles.Create(f.ctx, member.Requester{Operator: true}, f.org.ID, role.Input{Name: "Viewer", Permissions: []string{scope.AgentRead}})
+	require.NoError(t, err)
+
+	c, err := f.svc.CreateWithRole(f.ctx, member.Requester{UserID: f.owner.ID}, f.org.ID, "bob@example.com", member.RoleCustom, viewer.ID)
+	require.NoError(t, err)
+	live, err := f.store.ListLive(f.scoped(), f.org.ID)
+	require.NoError(t, err)
+	require.Len(t, live, 1)
+	assert.Equal(t, viewer.ID, live[0].RoleID)
+	assert.Equal(t, viewer.PublicID, live[0].RolePublicID)
+	shown, err := f.members.Describe(f.ctx, f.org.ID, member.RoleCustom, viewer.ID)
+	require.NoError(t, err, "the landing page names the role with no transaction open")
+	assert.Equal(t, "Viewer", shown.Name)
+	got, err := f.store.ResolveByPublicID(f.ctx, c.Invite.PublicID)
+	require.NoError(t, err)
+	assert.Equal(t, viewer.ID, got.RoleID, "the definer returns role_id")
+
+	bob := f.user("bob@example.com")
+	_, err = f.svc.Accept(f.ctx, f.org.ID, c.Invite.ID, bob.ID)
+	require.NoError(t, err)
+	ms, err := f.members.List(f.ctx, f.org.ID)
+	require.NoError(t, err)
+	i := slices.IndexFunc(ms, func(m member.Member) bool { return m.UserID == bob.ID })
+	require.GreaterOrEqual(t, i, 0)
+	assert.Equal(t, member.RoleCustom, ms[i].Role)
+	assert.Equal(t, viewer.ID, ms[i].RoleID)
+	assert.Equal(t, viewer.PublicID, ms[i].RolePublicID)
+	assert.Equal(t, "Viewer", ms[i].RoleName)
+	perms, err := f.members.PermissionsIn(f.ctx, f.org.ID, bob.ID)
+	require.NoError(t, err)
+	assert.Equal(t, []string{scope.AgentRead}, perms)
+
+	err = roles.Delete(f.ctx, member.Requester{Operator: true}, f.org.ID, viewer.ID)
+	assert.True(t, role.IsInUseError(err), "held by bob: %v", err)
+	_, err = f.members.SetRole(f.ctx, member.Requester{UserID: f.owner.ID}, f.org.ID, bob.ID, member.RoleMember)
+	require.NoError(t, err)
+	require.NoError(t, roles.Delete(f.ctx, member.Requester{Operator: true}, f.org.ID, viewer.ID), "the accepted invite goes with the role")
 }
