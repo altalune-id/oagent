@@ -21,6 +21,7 @@ import (
 	"google.golang.org/protobuf/reflect/protoregistry"
 	"google.golang.org/protobuf/types/dynamicpb"
 
+	adminv1connect "altalune.id/oagent/gen/go/admin/v1/adminv1connect"
 	authv1connect "altalune.id/oagent/gen/go/auth/v1/authv1connect"
 	channelv1connect "altalune.id/oagent/gen/go/channel/v1/channelv1connect"
 	orgv1connect "altalune.id/oagent/gen/go/org/v1/orgv1connect"
@@ -32,6 +33,7 @@ import (
 	"altalune.id/oagent/internal/approval"
 	"altalune.id/oagent/internal/channel"
 	"altalune.id/oagent/internal/enduser"
+	"altalune.id/oagent/internal/kernel/authz"
 	"altalune.id/oagent/internal/kernel/events"
 	"altalune.id/oagent/internal/kernel/tenant"
 	"altalune.id/oagent/internal/mcpserver"
@@ -58,6 +60,14 @@ var noTenantInput = map[string]string{
 	orgv1connect.OrgServiceListOrgsProcedure:                   "lists only the orgs a person belongs to, or any other caller reaches; takes no id",
 	orgv1connect.OrgServiceCreateOrgProcedure:                  "makes a new org; names no existing one",
 	channelv1connect.ChannelServiceGetChannelSettingsProcedure: "server-wide defaults for a new connection; reads no tenant row",
+	adminv1connect.AdminServiceRenewSupportProcedure:           "staff only; renews the caller's own support session",
+	adminv1connect.AdminServiceExitSupportProcedure:            "staff only; ends the caller's own support session",
+	adminv1connect.AdminServiceListOrgsProcedure:               "staff only; lists every org on purpose, the platform portal",
+	adminv1connect.AdminServiceListUsersProcedure:              "staff only; lists every user on purpose, the platform portal",
+	adminv1connect.AdminServiceListLimitsProcedure:             "staff only; names a plan, not a tenant",
+	adminv1connect.AdminServiceSetLimitProcedure:               "staff only; the target is a nested message, checked by the admin tests",
+	adminv1connect.AdminServiceClearLimitProcedure:             "staff only; the target is a nested message, checked by the admin tests",
+	adminv1connect.AdminServiceListPlatformActivityProcedure:   "staff only; reads the system org's events",
 }
 
 // SECURITY: limitedKeyAllowed lists the procedures a key limited to other projects of the org may still call.
@@ -438,6 +448,9 @@ func TestReach_UUIDsAndGarbageAreRefused(t *testing.T) {
 	} {
 		for _, proc := range reachOrder() {
 			if _, skip := noTenantInput[proc]; skip {
+				continue
+			}
+			if slices.Contains(permission.For(proc), authz.StaffOnly) {
 				continue
 			}
 			method, msg, aimed := tc.ids.request(t, proc)

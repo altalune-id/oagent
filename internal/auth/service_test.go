@@ -390,7 +390,8 @@ func TestRefreshPerson_StaffIsBuiltinOwnerOrAdminOfSystemOrg(t *testing.T) {
 		f.join(t, tc.org, u, tc.role)
 		p, err := f.svc.Refresh(ctx, session.Principal{Source: session.SourceLocal, UserID: u.ID})
 		require.NoError(t, err)
-		assert.Equal(t, tc.staff, p.Operator, name)
+		assert.Equal(t, tc.staff, p.Staff, name)
+		assert.False(t, p.Operator, name)
 	}
 
 	both := f.addUser(t, "both@example.com", true)
@@ -398,7 +399,7 @@ func TestRefreshPerson_StaffIsBuiltinOwnerOrAdminOfSystemOrg(t *testing.T) {
 	f.join(t, sys, both, member.RoleAdmin)
 	p, err := f.svc.Refresh(ctx, session.Principal{Source: session.SourceLocal, UserID: both.ID})
 	require.NoError(t, err)
-	assert.True(t, p.Operator)
+	assert.True(t, p.Staff)
 	assert.Equal(t, other.ID, p.ActiveOrgID, "staff status does not move the active org")
 }
 
@@ -410,7 +411,7 @@ func TestRefreshPerson_NoStaffInSelfhosted(t *testing.T) {
 
 	p, err := f.svc.WithStaff(false).Refresh(context.Background(), session.Principal{Source: session.SourceLocal, UserID: u.ID})
 	require.NoError(t, err)
-	assert.False(t, p.Operator, "self-hosted has no staff")
+	assert.False(t, p.Staff, "self-hosted has no staff")
 	assert.Equal(t, []string{"*"}, p.Scopes)
 }
 

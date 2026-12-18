@@ -14,6 +14,7 @@ import (
 
 	"altalune.id/oagent/apperror"
 	"altalune.id/oagent/internal/auth/views"
+	"altalune.id/oagent/internal/kernel/authn"
 	"altalune.id/oagent/internal/kernel/limits"
 	"altalune.id/oagent/internal/kernel/session"
 	"altalune.id/oagent/internal/user"
@@ -299,7 +300,7 @@ func (h *Web) signInFailed(w http.ResponseWriter, r *http.Request, err error, em
 	if IsNoConsoleAccountError(err) {
 		status = http.StatusForbidden
 	}
-	if limits.IsReachedError(err) {
+	if limits.IsReachedError(err) || authn.IsSuspendedError(err) {
 		status, v.Message = http.StatusForbidden, ae.Message()
 	}
 	if IsNoConsoleAccountError(err) || IsIdentityConflictError(err) {

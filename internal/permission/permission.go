@@ -2,6 +2,7 @@
 package permission
 
 import (
+	adminv1connect "altalune.id/oagent/gen/go/admin/v1/adminv1connect"
 	agentv1connect "altalune.id/oagent/gen/go/agent/v1/agentv1connect"
 	apikeyv1connect "altalune.id/oagent/gen/go/apikey/v1/apikeyv1connect"
 	approvalv1connect "altalune.id/oagent/gen/go/approval/v1/approvalv1connect"
@@ -140,6 +141,19 @@ func Table() map[string][]string {
 		authv1connect.AuthServiceSignOutEverywhereProcedure: {authz.PersonOnly},
 		authv1connect.AuthServiceSetActiveOrgProcedure:      {authz.PersonOnly},
 		authv1connect.AuthServiceCreateOwnOrgProcedure:      {authz.PersonOnly},
+
+		adminv1connect.AdminServiceStartSupportProcedure:         {authz.StaffOnly},
+		adminv1connect.AdminServiceRenewSupportProcedure:         {authz.StaffOnly},
+		adminv1connect.AdminServiceExitSupportProcedure:          {authz.StaffOnly},
+		adminv1connect.AdminServiceListOrgsProcedure:             {authz.StaffOnly},
+		adminv1connect.AdminServiceGetOrgProcedure:               {authz.StaffOnly},
+		adminv1connect.AdminServiceListUsersProcedure:            {authz.StaffOnly},
+		adminv1connect.AdminServiceSuspendUserProcedure:          {authz.StaffOnly},
+		adminv1connect.AdminServiceUnsuspendUserProcedure:        {authz.StaffOnly},
+		adminv1connect.AdminServiceListLimitsProcedure:           {authz.StaffOnly},
+		adminv1connect.AdminServiceSetLimitProcedure:             {authz.StaffOnly},
+		adminv1connect.AdminServiceClearLimitProcedure:           {authz.StaffOnly},
+		adminv1connect.AdminServiceListPlatformActivityProcedure: {authz.StaffOnly},
 	}
 }
 

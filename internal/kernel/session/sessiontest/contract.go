@@ -188,4 +188,22 @@ func RunStoreContract(t *testing.T, newStore func(t *testing.T) session.Store) {
 		require.NoError(t, err)
 		assert.True(t, ok)
 	})
+	t.Run("load for update reads a live session and its support", func(t *testing.T) {
+		s, p := newStore(t), person()
+		p.Support = &session.Support{OrgID: uuid.New(), Reason: "why", Mode: session.SupportRead, ExpiresAt: live.UTC().Truncate(time.Second)}
+		require.NoError(t, s.Save(ctx, "sid-a", p, live))
+		got, ok, err := s.LoadForUpdate(ctx, "sid-a")
+		require.NoError(t, err)
+		require.True(t, ok)
+		assert.Equal(t, p.UserID, got.UserID)
+		require.NotNil(t, got.Support)
+		assert.Equal(t, *p.Support, *got.Support)
+		require.NoError(t, s.Save(ctx, "sid-old", person(), past))
+		_, ok, err = s.LoadForUpdate(ctx, "sid-old")
+		require.NoError(t, err)
+		assert.False(t, ok, "an expired session")
+		_, ok, err = s.LoadForUpdate(ctx, "sid-missing")
+		require.NoError(t, err)
+		assert.False(t, ok)
+	})
 }

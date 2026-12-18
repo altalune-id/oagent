@@ -25,6 +25,7 @@ type Authenticator struct {
 	scheme     Scheme
 	owners     OwnerRoles
 	unexpected apperror.UnexpectedFunc
+	contact    string
 	now        func() time.Time
 }
 
@@ -48,7 +49,13 @@ func NewAuthenticator(
 	}
 }
 
-// Authenticate implements authn.Authenticator. SECURITY: every rejection is one opaque *authn.UnauthorizedError.
+// WithContact names who the owner of a personal key is told to ask when they are suspended.
+func (a *Authenticator) WithContact(contact string) *Authenticator {
+	a.contact = contact
+	return a
+}
+
+// Authenticate implements authn.Authenticator. SECURITY: every rejection is one opaque *authn.UnauthorizedError, but a suspended owner.
 func (a *Authenticator) Authenticate(ctx context.Context, c authn.Credential) (session.Principal, error) {
 	if c.Kind != authn.KindAPIKey || !strings.HasPrefix(c.Token, a.scheme.Prefix()) {
 		return session.Principal{}, &authn.UnauthorizedError{}
@@ -90,6 +97,16 @@ func (a *Authenticator) actAsOwner(ctx context.Context, k *APIKey, p session.Pri
 	}
 	if !ok {
 		return session.Principal{}, &authn.UnauthorizedError{}
+	}
+	suspended, err := a.owners.Suspended(ctx, k.CreatedBy)
+	if err != nil {
+		if a.unexpected != nil {
+			_ = a.unexpected(ctx, "apikey: owner suspended", err)
+		}
+		return session.Principal{}, &authn.UnauthorizedError{}
+	}
+	if suspended {
+		return session.Principal{}, &authn.SuspendedError{Contact: a.contact}
 	}
 	granted := member.BuiltinPermissions(role)
 	p.Scopes = slices.DeleteFunc(p.Scopes, func(s string) bool { return !scope.Grants(granted, s) })

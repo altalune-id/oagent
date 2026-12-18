@@ -744,7 +744,7 @@ Global tables, with no org and no row level security: `users`, `sessions`, `pass
 
 ## Lookup functions
 
-`017_tenant_lookups.sql` (and, for model providers, MCP servers, knowledge and limits, `020_model_providers.sql`, `021_mcp_servers.sql`, `031_knowledge.sql` and `041_limits.sql`) holds the `SECURITY DEFINER` functions for reads that must run before a tenant scope
+`017_tenant_lookups.sql` (and, for model providers, MCP servers, knowledge, limits and the admin portal, `020_model_providers.sql`, `021_mcp_servers.sql`, `031_knowledge.sql`, `041_limits.sql` and `043_admin_lookups.sql`) holds the `SECURITY DEFINER` functions for reads that must run before a tenant scope
 exists, or across every org. Each one runs as the owner with `search_path = <schema>, pg_catalog, pg_temp`,
 matches one key, returns public columns only (never a hash), and is closed to `PUBLIC`; the service role gets
 `EXECUTE` through the owner's default privileges. `lookups_integration_test.go` checks all of this and that no
@@ -755,6 +755,8 @@ other definer exists.
 | `list_org_ids()`                                | every org id and creation time                                                                                                               | the outbox worker and an operator's `ListOrgs`, then scoped                                           |
 | `count_orgs_created_by(uuid)`                   | how many orgs a user created, the system org aside                                                                                           | the `user.orgs_created` limit at org create, before the new org's scope exists                        |
 | `list_memberships_of_user(uuid)`                | every org a user belongs to and the role held there; no other column                                                                         | the `user.orgs_joined` limit and the staff check on every join, whatever the transaction's user scope |
+| `admin_list_orgs()`                             | every org by public id: slug, name, plan, system flag, created time, member and project counts, the latest sign-in of its members            | the admin portal's organization list, read by staff across every tenant                               |
+| `admin_list_users()`                            | every user by public id: email, name, created, last sign-in and suspended times, org count, and staff (owner or admin of the system org)     | the admin portal's user list, read by staff across every tenant                                       |
 | `resolve_system_org()`                          | the system org                                                                                                                               | install and sign-in                                                                                   |
 | `resolve_org_by_slug(text)`                     | one org                                                                                                                                      | slug routes and the system slug check                                                                 |
 | `resolve_org_by_public_id(text)`                | one org                                                                                                                                      | public id resolution on every surface                                                                 |

@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"altalune.id/oagent/apperror"
+	"altalune.id/oagent/internal/kernel/authn"
 	"altalune.id/oagent/internal/kernel/session"
 	"altalune.id/oagent/internal/testutil/fakes"
 	"altalune.id/oagent/internal/web"
@@ -413,4 +414,21 @@ func TestLogin_WithoutPasswords(t *testing.T) {
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/forgot-password", nil))
 	assert.Equal(t, http.StatusNotFound, rec.Code)
+}
+
+func (f *fakeAuth) RefreshSession(ctx context.Context, _ string, p session.Principal) (session.Principal, error) {
+	return f.Refresh(ctx, p)
+}
+
+func TestLogin_SuspendedIsForbidden(t *testing.T) {
+	f := newLoginFixture(t, "")
+	f.auth.loginErr = &authn.SuspendedError{Contact: "help@example.com"}
+	rec := f.do(loginPost("", url.Values{"email": {"ada@example.com"}, "password": {"correct horse battery"}}))
+	assert.Equal(t, http.StatusForbidden, rec.Code)
+	assert.Contains(t, rec.Body.String(), "This account is suspended; contact help@example.com")
+	assert.Nil(t, cookieNamed(rec, session.CookieName))
+
+	rec = f.do(jsonLogin("", url.Values{"email": {"ada@example.com"}, "password": {"correct horse battery"}}))
+	assert.Equal(t, http.StatusForbidden, rec.Code)
+	assert.JSONEq(t, `{"code":"AUT008","message":"This account is suspended; contact help@example.com"}`, rec.Body.String())
 }

@@ -30,7 +30,6 @@ type Service struct {
 	effects    *Effects
 	directory  Directory
 	afterLock  func()
-	opSupport  bool
 	limits     Limits
 	auditor    Auditor
 	systemOrg  SystemOrg
@@ -51,12 +50,6 @@ func (s *Service) WithEffects(e Effects) *Service {
 // WithDirectory sets how AddByEmail finds people and orgs.
 func (s *Service) WithDirectory(d Directory) *Service {
 	s.directory = d
-	return s
-}
-
-// WithOperatorSupport sets whether staff (an operator who is a person) may manage, as an admin, the members of orgs they do not belong to.
-func (s *Service) WithOperatorSupport(on bool) *Service {
-	s.opSupport = on
 	return s
 }
 
@@ -416,7 +409,7 @@ func (s *Service) authorizer(r Requester, orgID uuid.UUID, to Role) func(context
 	}
 }
 
-// SECURITY: a person acts with their role's permissions, read under the lock; staff act as admin only outside their orgs, with support on.
+// SECURITY: a person acts with their role's permissions, read under the lock; outside their orgs they hold none.
 func (s *Service) actor(ctx context.Context, r Requester, orgID uuid.UUID, owners []uuid.UUID) (Actor, error) {
 	if r.UserID == uuid.Nil {
 		if r.Operator {
@@ -430,16 +423,13 @@ func (s *Service) actor(ctx context.Context, r Requester, orgID uuid.UUID, owner
 		return a, nil
 	}
 	m, err := s.store.LockMember(ctx, orgID, r.UserID)
-	switch {
-	case err == nil:
-		a.Permissions = BuiltinPermissions(m.Role)
-	case IsNotFoundError(err):
-		if r.Operator && s.opSupport {
-			a.Permissions = BuiltinPermissions(RoleAdmin)
-		}
-	default:
+	if IsNotFoundError(err) {
+		return a, nil
+	}
+	if err != nil {
 		return Actor{}, err
 	}
+	a.Permissions = BuiltinPermissions(m.Role)
 	return a, nil
 }
 

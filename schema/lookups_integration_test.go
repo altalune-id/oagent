@@ -43,6 +43,8 @@ func lookups() map[string]lookup {
 		"resolve_invite_by_public_id(text)":             {"resolve_invite_by_public_id('x')", []string{"id", "public_id", "org_id", "email", "role", "draft", "invited_by", "expires_at", "accepted_at", "accepted_by", "revoked_at", "created_at", "updated_at"}},
 		"list_memberships_of_user(uuid)":                {"list_memberships_of_user('00000000-0000-0000-0000-000000000000')", []string{"org_id", "role"}},
 		"count_orgs_created_by(uuid)":                   {"count_orgs_created_by('00000000-0000-0000-0000-000000000000')", []string{"count_orgs_created_by"}},
+		"admin_list_orgs()":                             {"admin_list_orgs()", []string{"public_id", "slug", "name", "plan", "is_system", "created_at", "member_count", "project_count", "last_active_at"}},
+		"admin_list_users()":                            {"admin_list_users()", []string{"public_id", "email", "name", "created_at", "last_sign_in_at", "suspended_at", "org_count", "staff"}},
 		"resolve_api_key_by_secret_hash(bytea)":         {"resolve_api_key_by_secret_hash('\\x00'::bytea)", []string{"id", "org_id", "project_id", "kind", "all_projects", "project_ids", "name", "secret_hint", "scopes", "resource_ids", "created_by", "created_at", "expires_at", "revoked_at", "last_used_at"}},
 	}
 }
@@ -277,4 +279,100 @@ func TestLookups_ListMembershipsOfUser(t *testing.T) {
 	}
 	require.NoError(t, rows.Err())
 	assert.Equal(t, map[uuid.UUID]string{orgA: "owner", orgB: "member"}, got, "every org of the person, with no scope")
+}
+
+func TestLookups_AdminListOrgs(t *testing.T) {
+	svc, admin, schemaName := pgtest.MigratedRLS(t)
+	ctx := t.Context()
+	s := schemaName + "."
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	early, late := now.Add(-2*time.Hour), now.Add(-time.Hour)
+	u1, u2, sys, acme := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	exec := func(q string, args ...any) {
+		t.Helper()
+		_, err := admin.ExecContext(ctx, q, args...)
+		require.NoError(t, err)
+	}
+	exec(`INSERT INTO `+s+`users (id, public_id, email, created_at, updated_at, last_sign_in_at) VALUES ($1, 'u1', 'a@example.com', $3, $3, $4), ($2, 'u2', 'b@example.com', $3, $3, $5)`, u1, u2, now, early, late)
+	exec(`INSERT INTO `+s+`orgs (id, public_id, slug, name, created_at, updated_at, is_system) VALUES ($1, 'osys', 'sys', 'Sys', $3, $3, true), ($2, 'oacme', 'acme', 'Acme', $3, $3, false)`, sys, acme, now)
+	exec(`INSERT INTO `+s+`memberships (id, public_id, org_id, user_id, role, created_at) VALUES
+		(gen_random_uuid(), 'm1', $1, $3, 'owner', $5), (gen_random_uuid(), 'm2', $2, $3, 'owner', $5), (gen_random_uuid(), 'm3', $2, $4, 'member', $5)`, sys, acme, u1, u2, now)
+	exec(`INSERT INTO `+s+`projects (id, public_id, org_id, slug, name, created_at, updated_at) VALUES (gen_random_uuid(), 'p1', $1, 'a', 'A', $2, $2), (gen_random_uuid(), 'p2', $1, 'b', 'B', $2, $2)`, acme, now)
+
+	rows, err := svc.W.QueryContext(ctx, `SELECT public_id, slug, name, plan, is_system, member_count, project_count, last_active_at FROM `+s+`admin_list_orgs()`)
+	require.NoError(t, err)
+	defer func() { _ = rows.Close() }()
+	type row struct {
+		slug, name, plan  string
+		system            bool
+		members, projects int64
+		lastActive        *time.Time
+	}
+	got := map[string]row{}
+	for rows.Next() {
+		var id string
+		var r row
+		require.NoError(t, rows.Scan(&id, &r.slug, &r.name, &r.plan, &r.system, &r.members, &r.projects, &r.lastActive))
+		got[id] = r
+	}
+	require.NoError(t, rows.Err())
+	require.Len(t, got, 2, "every org, with no scope")
+	assert.Equal(t, "acme", got["oacme"].slug)
+	assert.Equal(t, "first", got["oacme"].plan)
+	assert.False(t, got["oacme"].system)
+	assert.Equal(t, int64(2), got["oacme"].members)
+	assert.Equal(t, int64(2), got["oacme"].projects)
+	require.NotNil(t, got["oacme"].lastActive)
+	assert.True(t, late.Equal(*got["oacme"].lastActive), "the latest sign-in of its members")
+	assert.True(t, got["osys"].system)
+	assert.Equal(t, int64(1), got["osys"].members)
+	assert.Zero(t, got["osys"].projects)
+}
+
+func TestLookups_AdminListUsers(t *testing.T) {
+	svc, admin, schemaName := pgtest.MigratedRLS(t)
+	ctx := t.Context()
+	s := schemaName + "."
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	owner, adm, plain, sys, acme := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	exec := func(q string, args ...any) {
+		t.Helper()
+		_, err := admin.ExecContext(ctx, q, args...)
+		require.NoError(t, err)
+	}
+	exec(`INSERT INTO `+s+`users (id, public_id, email, name, created_at, updated_at, last_sign_in_at, suspended_at) VALUES
+		($1, 'u1', 'a@example.com', 'Ada', $4, $4, $4, NULL), ($2, 'u2', 'b@example.com', 'Bob', $4, $4, NULL, NULL), ($3, 'u3', 'c@example.com', '', $4, $4, NULL, $4)`, owner, adm, plain, now)
+	exec(`INSERT INTO `+s+`orgs (id, public_id, slug, name, created_at, updated_at, is_system) VALUES ($1, 'osys', 'sys', 'Sys', $3, $3, true), ($2, 'oacme', 'acme', 'Acme', $3, $3, false)`, sys, acme, now)
+	exec(`INSERT INTO `+s+`memberships (id, public_id, org_id, user_id, role, created_at) VALUES
+		(gen_random_uuid(), 'm1', $1, $3, 'owner', $6), (gen_random_uuid(), 'm2', $2, $3, 'owner', $6),
+		(gen_random_uuid(), 'm3', $1, $4, 'admin', $6), (gen_random_uuid(), 'm4', $1, $5, 'member', $6), (gen_random_uuid(), 'm5', $2, $5, 'member', $6)`, sys, acme, owner, adm, plain, now)
+
+	rows, err := svc.W.QueryContext(ctx, `SELECT public_id, email, name, last_sign_in_at, suspended_at, org_count, staff FROM `+s+`admin_list_users()`)
+	require.NoError(t, err)
+	defer func() { _ = rows.Close() }()
+	type row struct {
+		email, name       string
+		signIn, suspended *time.Time
+		orgs              int64
+		staff             bool
+	}
+	got := map[string]row{}
+	for rows.Next() {
+		var id string
+		var r row
+		require.NoError(t, rows.Scan(&id, &r.email, &r.name, &r.signIn, &r.suspended, &r.orgs, &r.staff))
+		got[id] = r
+	}
+	require.NoError(t, rows.Err())
+	require.Len(t, got, 3, "every user, with no scope")
+	assert.True(t, got["u1"].staff, "owner of the system org")
+	assert.True(t, got["u2"].staff, "admin of the system org")
+	assert.False(t, got["u3"].staff, "a plain member of the system org is not staff")
+	assert.Equal(t, int64(2), got["u1"].orgs)
+	assert.Equal(t, int64(2), got["u3"].orgs)
+	assert.Equal(t, "Ada", got["u1"].name)
+	assert.NotNil(t, got["u1"].signIn)
+	assert.Nil(t, got["u2"].signIn)
+	assert.NotNil(t, got["u3"].suspended)
+	assert.Nil(t, got["u1"].suspended)
 }

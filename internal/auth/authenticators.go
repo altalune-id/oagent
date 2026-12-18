@@ -26,7 +26,7 @@ func (a SessionAuthenticator) Authenticate(ctx context.Context, c authn.Credenti
 	if !ok {
 		return session.Principal{}, &InvalidCredentialsError{}
 	}
-	return a.Auth.Refresh(ctx, p)
+	return a.Auth.RefreshSession(ctx, c.Token, p)
 }
 
 // BasicAuthenticator checks the shared basic-mode credentials.

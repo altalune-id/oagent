@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
@@ -286,4 +287,31 @@ func TestWhoami_ReportsWhetherOrgsMayBeCreated(t *testing.T) {
 	got, err = whoami(t, whoamiClient(t, creatingOrgs{orgByID{}}, projectByID{}, userByID{}, key))
 	require.NoError(t, err)
 	assert.False(t, got.GetOrgCreation(), "only a person creates an org")
+}
+
+func TestWhoami_StaffAndSupport(t *testing.T) {
+	acme := &org.Org{ID: uuid.New(), PublicID: "acmeOrgPublicId000001", Slug: "acme", Name: "Acme"}
+	staff := &user.User{ID: uuid.New(), PublicID: "staffUserPublicId0001", Email: "staff@example.com"}
+	exp := time.Now().Add(time.Hour).UTC().Truncate(time.Second)
+	got, err := whoami(t, whoamiClient(t, orgByID{acme.ID: acme}, projectByID{}, userByID{staff.ID: staff}, session.Principal{
+		UserID: staff.ID, Source: session.SourceOIDC, Staff: true, ActiveOrgID: acme.ID,
+		Support: &session.Support{OrgID: acme.ID, Reason: "ticket 42", Mode: session.SupportRead, ExpiresAt: exp},
+	}))
+	require.NoError(t, err)
+	assert.True(t, got.GetStaff())
+	sup := got.GetSupport()
+	require.NotNil(t, sup)
+	assert.Equal(t, acme.PublicID, sup.GetOrgId())
+	assert.Equal(t, "acme", sup.GetOrgSlug())
+	assert.Equal(t, "Acme", sup.GetOrgName())
+	assert.Equal(t, "ticket 42", sup.GetReason())
+	assert.Equal(t, "read", sup.GetMode())
+	assert.True(t, exp.Equal(sup.GetExpiresAt().AsTime()))
+
+	plain, err := whoami(t, whoamiClient(t, orgByID{acme.ID: acme}, projectByID{}, userByID{staff.ID: staff}, session.Principal{
+		UserID: staff.ID, Source: session.SourceOIDC, ActiveOrgID: acme.ID,
+	}))
+	require.NoError(t, err)
+	assert.False(t, plain.GetStaff())
+	assert.Nil(t, plain.GetSupport())
 }

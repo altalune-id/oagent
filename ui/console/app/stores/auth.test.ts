@@ -23,6 +23,15 @@ describe('useAuthStore', () => {
     expect(auth.loaded).toBe(true);
   });
 
+  it('keeps whether the person is staff and their support session', async () => {
+    const support = { orgId: 'V1StGXR8Z5jdHi6BmyT2a', orgSlug: 'acme', orgName: 'Acme', reason: 'ticket 42', mode: 'read' };
+    setClient('$authClient', { whoami: vi.fn().mockResolvedValue({ source: 'oidc', staff: true, support }) });
+    const auth = useAuthStore();
+    await auth.load();
+    expect(auth.me?.staff).toBe(true);
+    expect(auth.me?.support).toEqual(support);
+  });
+
   it('keeps me null when whoami fails', async () => {
     setClient('$authClient', { whoami: vi.fn().mockRejectedValue(new Error('401')) });
     const auth = useAuthStore();

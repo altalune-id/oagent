@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
 
+	"altalune.id/oagent/internal/kernel/audit"
 	"altalune.id/oagent/internal/kernel/db"
 	"altalune.id/oagent/internal/kernel/session"
 	"altalune.id/oagent/internal/org"
@@ -109,6 +110,8 @@ type Deps struct {
 	// OpenSignup lets a verified OIDC sign-in with no account create one (cloud); otherwise it needs an account already.
 	OpenSignup bool
 	SignIns    SignInRecorder
+	// Contact is who a suspended person is told to ask, or empty.
+	Contact string
 }
 
 // Seat is a usable invite an OIDC sign-in may claim: who it is for and which org it joins.
@@ -155,4 +158,9 @@ type UserSessions interface {
 // MailQueue queues an email; it joins the transaction on ctx.
 type MailQueue interface {
 	Enqueue(ctx context.Context, m mailer.Message) (uuid.UUID, error)
+}
+
+// Auditor records the end of a support session; it joins the transaction on ctx.
+type Auditor interface {
+	Record(ctx context.Context, e audit.Event) error
 }

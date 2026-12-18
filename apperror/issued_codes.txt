@@ -129,3 +129,9 @@ WEB004 HTTPSecretNotFound
 WEB005 HTTPSecretLimitReached
 LIM001 LimitReached
 LIM002 LimitInvalidTarget
+AUT008 AuthAccountSuspended
+USR005 UserCannotSuspendStaff
+SUP001 SupportReadOnly
+SUP002 SupportNotAllowed
+SUP003 SupportExpired
+SUP004 SupportStaffOnly

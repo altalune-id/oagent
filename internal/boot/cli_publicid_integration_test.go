@@ -115,34 +115,43 @@ func TestCLI_JSONHoldsNoUUID(t *testing.T) {
 	assert.Empty(t, uuidShaped.FindAllString(buf.String(), -1), "admin limits list printed a UUID: %s", buf.String())
 }
 
-// SECURITY: an operator's active org is not org B, so these reads resolve B's public ids through the lookup functions, then scope to B.
-func TestCLI_OperatorReachesProjectsAndAgentsInAnotherOrg(t *testing.T) {
+// SECURITY: staff reach org B only in a support session, which reads B's public ids through the lookup functions and never writes.
+func TestCLI_StaffReadsAnotherOrgOnlyInSupport(t *testing.T) {
 	f := newCloudAPIFixture(t)
 	s := seedReach(t, f)
-	cookie := f.ownerCookie(t)
-	who, err := f.whoami(t, "Cookie", cookie)
+	staff := f.sessionOf(t, f.ownerPrincipal(t))
+	c := apiclient.New(strings.TrimSuffix(f.url, "/api"), apiclient.Credential{Session: strings.TrimPrefix(staff.cookie, session.CookieName+"=")})
+	run := func(args ...string) (string, error) {
+		buf := new(bytes.Buffer)
+		root := cliRoot(c)
+		root.SetOut(buf)
+		root.SetErr(buf)
+		root.SetArgs(append(args, "--output", "json"))
+		err := root.ExecuteContext(t.Context())
+		return buf.String(), err
+	}
+	_, err := run("org", "get", s.pub.org)
+	require.Error(t, err, "outside support staff do not reach org B")
+
+	f.enterSupport(t, staff, s.pub.org)
+	who, err := f.whoami(t, "Cookie", staff.cookie)
 	require.NoError(t, err)
-	require.True(t, who.GetOperator())
-	require.NotEqual(t, s.pub.org, who.GetActiveOrgId())
-	c := apiclient.New(strings.TrimSuffix(f.url, "/api"), apiclient.Credential{Session: strings.TrimPrefix(cookie, session.CookieName+"=")})
+	require.False(t, who.GetOperator())
+	require.Equal(t, s.pub.org, who.GetActiveOrgId())
+	out, err := run("agent", "update", s.pub.agent, "--name", "Renamed")
+	require.Error(t, err, "support is read-only: %s", out)
 	for _, tc := range []struct {
 		args []string
 		want string
 	}{
 		{[]string{"org", "get", s.pub.org}, s.pub.org},
-		{[]string{"org", "list"}, s.pub.org},
 		{[]string{"project", "get", s.pub.project}, s.pub.project},
 		{[]string{"project", "list", "--org-id", s.pub.org}, s.pub.otherProject},
 		{[]string{"agent", "get", s.pub.agent}, s.pub.agent},
 		{[]string{"agent", "list", "--project-id", s.pub.project}, s.pub.agent},
-		{[]string{"agent", "update", s.pub.agent, "--name", "Renamed"}, "Renamed"},
 	} {
-		buf := new(bytes.Buffer)
-		root := cliRoot(c)
-		root.SetOut(buf)
-		root.SetErr(buf)
-		root.SetArgs(append(tc.args, "--output", "json"))
-		require.NoError(t, root.ExecuteContext(t.Context()), "%v: %s", tc.args, buf.String())
-		assert.Contains(t, buf.String(), tc.want, "%v", tc.args)
+		out, err := run(tc.args...)
+		require.NoError(t, err, "%v: %s", tc.args, out)
+		assert.Contains(t, out, tc.want, "%v", tc.args)
 	}
 }

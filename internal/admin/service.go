@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -20,11 +21,14 @@ type Service struct {
 	auditor   Auditor
 	uow       db.Transactor
 	systemOrg SystemOrg
+	support   SupportDeps
+	platform  PlatformDeps
+	now       func() time.Time
 }
 
 // NewService builds a Service over the limits feature and the public id lookups.
 func NewService(l Limits, refs Refs) *Service {
-	return &Service{limits: l, refs: refs}
+	return &Service{limits: l, refs: refs, now: time.Now}
 }
 
 // WithAuditor records every limit edit in the system org, in one unit of work on uow with the edit.
@@ -67,7 +71,13 @@ func (s *Service) ListLimits(ctx context.Context, plan string) (LimitList, error
 		if err != nil {
 			return LimitList{}, fmt.Errorf("admin: name %s %s: %w", o.Subject.Kind, o.Subject.ID, err)
 		}
-		out.Overrides = append(out.Overrides, OverrideRow{SubjectKind: string(o.Subject.Kind), SubjectID: id, Key: string(o.Key), Value: o.Value})
+		name, err := s.refs.SubjectName(ctx, o.Subject)
+		if err != nil {
+			return LimitList{}, fmt.Errorf("admin: name %s %s: %w", o.Subject.Kind, o.Subject.ID, err)
+		}
+		out.Overrides = append(out.Overrides, OverrideRow{
+			SubjectKind: string(o.Subject.Kind), SubjectID: id, SubjectName: name, Key: string(o.Key), Value: o.Value,
+		})
 	}
 	return out, nil
 }

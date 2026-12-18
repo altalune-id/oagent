@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
+	adminv1 "altalune.id/oagent/gen/go/admin/v1"
 	agentv1 "altalune.id/oagent/gen/go/agent/v1"
 	apikeyv1 "altalune.id/oagent/gen/go/apikey/v1"
 	approvalv1 "altalune.id/oagent/gen/go/approval/v1"
@@ -34,6 +35,7 @@ import (
 func allProcedures() []string {
 	var out []string
 	for _, f := range []protoreflect.FileDescriptor{
+		adminv1.File_admin_v1_admin_proto,
 		agentv1.File_agent_v1_agent_proto,
 		apikeyv1.File_apikey_v1_apikey_proto,
 		authv1.File_auth_v1_auth_proto,
@@ -65,13 +67,13 @@ func allProcedures() []string {
 
 func TestEveryRPCHasAPermission(t *testing.T) {
 	procs := allProcedures()
-	require.Len(t, procs, 105, "Org 5, Project 5, Agent 8, APIKey 3, Webhook 11, Auth 6, Member 4, Invite 7, ModelProvider 5, McpServer 6, Thread 6, Channel 7, EndUser 3, Approval 3, Knowledge 13, Memory 7, WebTool 6")
+	require.Len(t, procs, 117, "Org 5, Project 5, Agent 8, APIKey 3, Webhook 11, Auth 6, Member 4, Invite 7, ModelProvider 5, McpServer 6, Thread 6, Channel 7, EndUser 3, Approval 3, Knowledge 13, Memory 7, WebTool 6, Admin 12")
 	table := Table()
 	for _, proc := range procs {
 		perms := table[proc]
 		assert.NotEmpty(t, perms, "%s has no permission", proc)
 		for _, perm := range perms {
-			if perm == authz.AnyAuthenticated || perm == authz.PersonOnly {
+			if perm == authz.AnyAuthenticated || perm == authz.PersonOnly || perm == authz.StaffOnly {
 				assert.Len(t, perms, 1, "%s: %s is only ever the single entry", proc, perm)
 				continue
 			}
@@ -204,5 +206,13 @@ func TestPermissionTable_MembersReadMemoryAdminsErase(t *testing.T) {
 	} {
 		assert.Equal(t, memberMay, scope.Covers(memberPerms, For(proc)), "a member sees stores but never creates or deletes one: %s", proc)
 		assert.True(t, scope.Covers(adminPerms, For(proc)), proc)
+	}
+}
+
+func TestPermissionTable_AdminIsStaffOnly(t *testing.T) {
+	methods := adminv1.File_admin_v1_admin_proto.Services().ByName("AdminService").Methods()
+	for i := range methods.Len() {
+		proc := "/admin.v1.AdminService/" + string(methods.Get(i).Name())
+		assert.Equal(t, []string{authz.StaffOnly}, For(proc), proc)
 	}
 }

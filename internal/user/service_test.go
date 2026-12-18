@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -291,4 +292,28 @@ func TestService_SetPasswordNeverWritesAStaleIdentity(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "sub-1", got.IDPSubject, "the link made after the read survives")
 	assert.NoError(t, password.Verify(got.PasswordHash, "a brand new passphrase"))
+}
+
+func TestService_SuspendAndUnsuspend(t *testing.T) {
+	store := fakes.NewUserStore()
+	svc := newService(store)
+	ctx := context.Background()
+	u, err := svc.Create(ctx, user.CreateRequest{Email: "ada@example.com", Password: "correct horse battery"})
+	require.NoError(t, err)
+
+	at := time.Date(2026, 5, 6, 7, 8, 9, 0, time.UTC)
+	require.NoError(t, svc.Suspend(ctx, u.ID, at))
+	got, err := svc.ByID(ctx, u.ID)
+	require.NoError(t, err)
+	require.NotNil(t, got.SuspendedAt)
+	assert.True(t, at.Equal(*got.SuspendedAt))
+	assert.True(t, got.Suspended())
+
+	require.NoError(t, svc.Unsuspend(ctx, u.ID))
+	got, err = svc.ByID(ctx, u.ID)
+	require.NoError(t, err)
+	assert.Nil(t, got.SuspendedAt)
+	assert.False(t, got.Suspended())
+
+	assert.True(t, user.IsNotFoundError(svc.Suspend(ctx, uuid.New(), at)))
 }

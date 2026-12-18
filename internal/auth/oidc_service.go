@@ -38,6 +38,9 @@ func (s *Service) LoginOIDC(ctx context.Context, in OIDCLogin) (session.Principa
 	if err != nil {
 		return session.Principal{}, err
 	}
+	if u.Suspended() {
+		return session.Principal{}, s.suspended()
+	}
 	if !s.deps.OpenSignup {
 		ms, err := s.deps.Members.ListByUser(ctx, u.ID)
 		if err != nil {

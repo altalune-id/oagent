@@ -122,7 +122,7 @@ func startAPIFixture(t *testing.T, idp *oidcrptest.IDP, configure ...func(*confi
 		mcp:             buildMCPHandler(mcpServer, svcs, mcpResource, log),
 		mcpDocs:         mcpDocs,
 		routes:          buildRoutes(cfg, svcs, nil, nil),
-		session:         buildSessionMiddleware(svcs, nil),
+		session:         buildSessionMiddleware(cfg.HTTP.BasePath, svcs, nil),
 		installRequired: required,
 	})
 	ts := httptest.NewServer(h)

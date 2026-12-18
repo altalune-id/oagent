@@ -16,7 +16,7 @@ type Authenticator interface {
 // Chain tries each Authenticator in order and returns the first success.
 type Chain []Authenticator
 
-// Authenticate implements Authenticator. SECURITY: every refusal is one opaque error; only an *UnavailableError passes through.
+// Authenticate implements Authenticator. SECURITY: every refusal is one opaque error but *UnavailableError and *SuspendedError.
 func (c Chain) Authenticate(ctx context.Context, cred Credential) (session.Principal, error) {
 	var causes []error
 	for _, a := range c {
@@ -24,7 +24,7 @@ func (c Chain) Authenticate(ctx context.Context, cred Credential) (session.Princ
 		if err == nil {
 			return p, nil
 		}
-		if IsUnavailableError(err) {
+		if IsUnavailableError(err) || IsSuspendedError(err) {
 			return session.Principal{}, err
 		}
 		causes = append(causes, err)

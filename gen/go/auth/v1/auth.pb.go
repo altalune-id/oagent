@@ -13,6 +13,7 @@ import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -179,7 +180,11 @@ type WhoamiResponse struct {
 	// Whether this deployment lets the caller create organizations (cloud only).
 	OrgCreation bool `protobuf:"varint,14,opt,name=org_creation,json=orgCreation,proto3" json:"org_creation,omitempty"`
 	// Whether this person can change a password: password sign-in is on here and they have one.
-	Passwords     bool `protobuf:"varint,15,opt,name=passwords,proto3" json:"passwords,omitempty"`
+	Passwords bool `protobuf:"varint,15,opt,name=passwords,proto3" json:"passwords,omitempty"`
+	// Whether this person is staff on this request (cloud only).
+	Staff bool `protobuf:"varint,16,opt,name=staff,proto3" json:"staff,omitempty"`
+	// The open support session, when staff are visiting an org.
+	Support       *SupportSession `protobuf:"bytes,17,opt,name=support,proto3" json:"support,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -312,6 +317,106 @@ func (x *WhoamiResponse) GetPasswords() bool {
 	return false
 }
 
+func (x *WhoamiResponse) GetStaff() bool {
+	if x != nil {
+		return x.Staff
+	}
+	return false
+}
+
+func (x *WhoamiResponse) GetSupport() *SupportSession {
+	if x != nil {
+		return x.Support
+	}
+	return nil
+}
+
+// SupportSession is a staff member's time-boxed visit to one org.
+type SupportSession struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	OrgId   string                 `protobuf:"bytes,1,opt,name=org_id,json=orgId,proto3" json:"org_id,omitempty"`
+	OrgSlug string                 `protobuf:"bytes,2,opt,name=org_slug,json=orgSlug,proto3" json:"org_slug,omitempty"`
+	OrgName string                 `protobuf:"bytes,3,opt,name=org_name,json=orgName,proto3" json:"org_name,omitempty"`
+	Reason  string                 `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	// read is the only mode.
+	Mode          string                 `protobuf:"bytes,5,opt,name=mode,proto3" json:"mode,omitempty"`
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SupportSession) Reset() {
+	*x = SupportSession{}
+	mi := &file_auth_v1_auth_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SupportSession) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SupportSession) ProtoMessage() {}
+
+func (x *SupportSession) ProtoReflect() protoreflect.Message {
+	mi := &file_auth_v1_auth_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SupportSession.ProtoReflect.Descriptor instead.
+func (*SupportSession) Descriptor() ([]byte, []int) {
+	return file_auth_v1_auth_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *SupportSession) GetOrgId() string {
+	if x != nil {
+		return x.OrgId
+	}
+	return ""
+}
+
+func (x *SupportSession) GetOrgSlug() string {
+	if x != nil {
+		return x.OrgSlug
+	}
+	return ""
+}
+
+func (x *SupportSession) GetOrgName() string {
+	if x != nil {
+		return x.OrgName
+	}
+	return ""
+}
+
+func (x *SupportSession) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *SupportSession) GetMode() string {
+	if x != nil {
+		return x.Mode
+	}
+	return ""
+}
+
+func (x *SupportSession) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
 type UpdateProfileRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// At most 200 characters; surrounding spaces are trimmed.
@@ -322,7 +427,7 @@ type UpdateProfileRequest struct {
 
 func (x *UpdateProfileRequest) Reset() {
 	*x = UpdateProfileRequest{}
-	mi := &file_auth_v1_auth_proto_msgTypes[4]
+	mi := &file_auth_v1_auth_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -334,7 +439,7 @@ func (x *UpdateProfileRequest) String() string {
 func (*UpdateProfileRequest) ProtoMessage() {}
 
 func (x *UpdateProfileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_auth_proto_msgTypes[4]
+	mi := &file_auth_v1_auth_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -347,7 +452,7 @@ func (x *UpdateProfileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateProfileRequest.ProtoReflect.Descriptor instead.
 func (*UpdateProfileRequest) Descriptor() ([]byte, []int) {
-	return file_auth_v1_auth_proto_rawDescGZIP(), []int{4}
+	return file_auth_v1_auth_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *UpdateProfileRequest) GetName() string {
@@ -368,7 +473,7 @@ type UpdateProfileResponse struct {
 
 func (x *UpdateProfileResponse) Reset() {
 	*x = UpdateProfileResponse{}
-	mi := &file_auth_v1_auth_proto_msgTypes[5]
+	mi := &file_auth_v1_auth_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -380,7 +485,7 @@ func (x *UpdateProfileResponse) String() string {
 func (*UpdateProfileResponse) ProtoMessage() {}
 
 func (x *UpdateProfileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_auth_proto_msgTypes[5]
+	mi := &file_auth_v1_auth_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -393,7 +498,7 @@ func (x *UpdateProfileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateProfileResponse.ProtoReflect.Descriptor instead.
 func (*UpdateProfileResponse) Descriptor() ([]byte, []int) {
-	return file_auth_v1_auth_proto_rawDescGZIP(), []int{5}
+	return file_auth_v1_auth_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *UpdateProfileResponse) GetUserId() string {
@@ -420,7 +525,7 @@ type ChangePasswordRequest struct {
 
 func (x *ChangePasswordRequest) Reset() {
 	*x = ChangePasswordRequest{}
-	mi := &file_auth_v1_auth_proto_msgTypes[6]
+	mi := &file_auth_v1_auth_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -432,7 +537,7 @@ func (x *ChangePasswordRequest) String() string {
 func (*ChangePasswordRequest) ProtoMessage() {}
 
 func (x *ChangePasswordRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_auth_proto_msgTypes[6]
+	mi := &file_auth_v1_auth_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -445,7 +550,7 @@ func (x *ChangePasswordRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangePasswordRequest.ProtoReflect.Descriptor instead.
 func (*ChangePasswordRequest) Descriptor() ([]byte, []int) {
-	return file_auth_v1_auth_proto_rawDescGZIP(), []int{6}
+	return file_auth_v1_auth_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ChangePasswordRequest) GetCurrentPassword() string {
@@ -470,7 +575,7 @@ type ChangePasswordResponse struct {
 
 func (x *ChangePasswordResponse) Reset() {
 	*x = ChangePasswordResponse{}
-	mi := &file_auth_v1_auth_proto_msgTypes[7]
+	mi := &file_auth_v1_auth_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -482,7 +587,7 @@ func (x *ChangePasswordResponse) String() string {
 func (*ChangePasswordResponse) ProtoMessage() {}
 
 func (x *ChangePasswordResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_auth_proto_msgTypes[7]
+	mi := &file_auth_v1_auth_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -495,7 +600,7 @@ func (x *ChangePasswordResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangePasswordResponse.ProtoReflect.Descriptor instead.
 func (*ChangePasswordResponse) Descriptor() ([]byte, []int) {
-	return file_auth_v1_auth_proto_rawDescGZIP(), []int{7}
+	return file_auth_v1_auth_proto_rawDescGZIP(), []int{8}
 }
 
 type SetActiveOrgRequest struct {
@@ -508,7 +613,7 @@ type SetActiveOrgRequest struct {
 
 func (x *SetActiveOrgRequest) Reset() {
 	*x = SetActiveOrgRequest{}
-	mi := &file_auth_v1_auth_proto_msgTypes[8]
+	mi := &file_auth_v1_auth_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -520,7 +625,7 @@ func (x *SetActiveOrgRequest) String() string {
 func (*SetActiveOrgRequest) ProtoMessage() {}
 
 func (x *SetActiveOrgRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_auth_proto_msgTypes[8]
+	mi := &file_auth_v1_auth_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -533,7 +638,7 @@ func (x *SetActiveOrgRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetActiveOrgRequest.ProtoReflect.Descriptor instead.
 func (*SetActiveOrgRequest) Descriptor() ([]byte, []int) {
-	return file_auth_v1_auth_proto_rawDescGZIP(), []int{8}
+	return file_auth_v1_auth_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *SetActiveOrgRequest) GetOrgId() string {
@@ -553,7 +658,7 @@ type SetActiveOrgResponse struct {
 
 func (x *SetActiveOrgResponse) Reset() {
 	*x = SetActiveOrgResponse{}
-	mi := &file_auth_v1_auth_proto_msgTypes[9]
+	mi := &file_auth_v1_auth_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -565,7 +670,7 @@ func (x *SetActiveOrgResponse) String() string {
 func (*SetActiveOrgResponse) ProtoMessage() {}
 
 func (x *SetActiveOrgResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_auth_proto_msgTypes[9]
+	mi := &file_auth_v1_auth_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -578,7 +683,7 @@ func (x *SetActiveOrgResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetActiveOrgResponse.ProtoReflect.Descriptor instead.
 func (*SetActiveOrgResponse) Descriptor() ([]byte, []int) {
-	return file_auth_v1_auth_proto_rawDescGZIP(), []int{9}
+	return file_auth_v1_auth_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *SetActiveOrgResponse) GetMe() *WhoamiResponse {
@@ -596,7 +701,7 @@ type SignOutEverywhereRequest struct {
 
 func (x *SignOutEverywhereRequest) Reset() {
 	*x = SignOutEverywhereRequest{}
-	mi := &file_auth_v1_auth_proto_msgTypes[10]
+	mi := &file_auth_v1_auth_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -608,7 +713,7 @@ func (x *SignOutEverywhereRequest) String() string {
 func (*SignOutEverywhereRequest) ProtoMessage() {}
 
 func (x *SignOutEverywhereRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_auth_proto_msgTypes[10]
+	mi := &file_auth_v1_auth_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -621,7 +726,7 @@ func (x *SignOutEverywhereRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignOutEverywhereRequest.ProtoReflect.Descriptor instead.
 func (*SignOutEverywhereRequest) Descriptor() ([]byte, []int) {
-	return file_auth_v1_auth_proto_rawDescGZIP(), []int{10}
+	return file_auth_v1_auth_proto_rawDescGZIP(), []int{11}
 }
 
 type SignOutEverywhereResponse struct {
@@ -634,7 +739,7 @@ type SignOutEverywhereResponse struct {
 
 func (x *SignOutEverywhereResponse) Reset() {
 	*x = SignOutEverywhereResponse{}
-	mi := &file_auth_v1_auth_proto_msgTypes[11]
+	mi := &file_auth_v1_auth_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -646,7 +751,7 @@ func (x *SignOutEverywhereResponse) String() string {
 func (*SignOutEverywhereResponse) ProtoMessage() {}
 
 func (x *SignOutEverywhereResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_auth_v1_auth_proto_msgTypes[11]
+	mi := &file_auth_v1_auth_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -659,7 +764,7 @@ func (x *SignOutEverywhereResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SignOutEverywhereResponse.ProtoReflect.Descriptor instead.
 func (*SignOutEverywhereResponse) Descriptor() ([]byte, []int) {
-	return file_auth_v1_auth_proto_rawDescGZIP(), []int{11}
+	return file_auth_v1_auth_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SignOutEverywhereResponse) GetSignedOut() bool {
@@ -673,13 +778,13 @@ var File_auth_v1_auth_proto protoreflect.FileDescriptor
 
 const file_auth_v1_auth_proto_rawDesc = "" +
 	"\n" +
-	"\x12auth/v1/auth.proto\x12\aauth.v1\x1a\x1bbuf/validate/validate.proto\x1a\x18mcp/v1/annotations.proto\x1a\x15oagent/v1/rules.proto\x1a\x10org/v1/org.proto\"V\n" +
+	"\x12auth/v1/auth.proto\x12\aauth.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x18mcp/v1/annotations.proto\x1a\x15oagent/v1/rules.proto\x1a\x10org/v1/org.proto\"V\n" +
 	"\x13CreateOwnOrgRequest\x12 \n" +
 	"\x04name\x18\x01 \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\x90\xe42\x01R\x04name\x12\x1d\n" +
 	"\x04slug\x18\x02 \x01(\tB\t\xbaH\x06r\x04\xa0\xe42\x01R\x04slug\"5\n" +
 	"\x14CreateOwnOrgResponse\x12\x1d\n" +
 	"\x03org\x18\x01 \x01(\v2\v.org.v1.OrgR\x03org\"\x0f\n" +
-	"\rWhoamiRequest\"\xc5\x03\n" +
+	"\rWhoamiRequest\"\x8e\x04\n" +
 	"\x0eWhoamiResponse\x12\x16\n" +
 	"\x06source\x18\x01 \x01(\tR\x06source\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12\x14\n" +
@@ -696,7 +801,17 @@ const file_auth_v1_auth_proto_rawDesc = "" +
 	"\vpermissions\x18\v \x03(\tR\vpermissions\x12\x1a\n" +
 	"\boperator\x18\f \x01(\bR\boperator\x12!\n" +
 	"\forg_creation\x18\x0e \x01(\bR\vorgCreation\x12\x1c\n" +
-	"\tpasswords\x18\x0f \x01(\bR\tpasswordsJ\x04\b\x06\x10\aR\x06key_id\"\x8c\x01\n" +
+	"\tpasswords\x18\x0f \x01(\bR\tpasswords\x12\x14\n" +
+	"\x05staff\x18\x10 \x01(\bR\x05staff\x121\n" +
+	"\asupport\x18\x11 \x01(\v2\x17.auth.v1.SupportSessionR\asupportJ\x04\b\x06\x10\aR\x06key_id\"\xc4\x01\n" +
+	"\x0eSupportSession\x12\x15\n" +
+	"\x06org_id\x18\x01 \x01(\tR\x05orgId\x12\x19\n" +
+	"\borg_slug\x18\x02 \x01(\tR\aorgSlug\x12\x19\n" +
+	"\borg_name\x18\x03 \x01(\tR\aorgName\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12\x12\n" +
+	"\x04mode\x18\x05 \x01(\tR\x04mode\x129\n" +
+	"\n" +
+	"expires_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x8c\x01\n" +
 	"\x14UpdateProfileRequest\x12t\n" +
 	"\x04name\x18\x01 \x01(\tB`\xbaH]\xba\x01Z\n" +
 	"\x15user.name.max_len.200\x1aAthis.trim().size() <= 200 ? '' : 'must be at most 200 characters'R\x04name\"D\n" +
@@ -738,42 +853,46 @@ func file_auth_v1_auth_proto_rawDescGZIP() []byte {
 	return file_auth_v1_auth_proto_rawDescData
 }
 
-var file_auth_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_auth_v1_auth_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_auth_v1_auth_proto_goTypes = []any{
 	(*CreateOwnOrgRequest)(nil),       // 0: auth.v1.CreateOwnOrgRequest
 	(*CreateOwnOrgResponse)(nil),      // 1: auth.v1.CreateOwnOrgResponse
 	(*WhoamiRequest)(nil),             // 2: auth.v1.WhoamiRequest
 	(*WhoamiResponse)(nil),            // 3: auth.v1.WhoamiResponse
-	(*UpdateProfileRequest)(nil),      // 4: auth.v1.UpdateProfileRequest
-	(*UpdateProfileResponse)(nil),     // 5: auth.v1.UpdateProfileResponse
-	(*ChangePasswordRequest)(nil),     // 6: auth.v1.ChangePasswordRequest
-	(*ChangePasswordResponse)(nil),    // 7: auth.v1.ChangePasswordResponse
-	(*SetActiveOrgRequest)(nil),       // 8: auth.v1.SetActiveOrgRequest
-	(*SetActiveOrgResponse)(nil),      // 9: auth.v1.SetActiveOrgResponse
-	(*SignOutEverywhereRequest)(nil),  // 10: auth.v1.SignOutEverywhereRequest
-	(*SignOutEverywhereResponse)(nil), // 11: auth.v1.SignOutEverywhereResponse
-	(*v1.Org)(nil),                    // 12: org.v1.Org
+	(*SupportSession)(nil),            // 4: auth.v1.SupportSession
+	(*UpdateProfileRequest)(nil),      // 5: auth.v1.UpdateProfileRequest
+	(*UpdateProfileResponse)(nil),     // 6: auth.v1.UpdateProfileResponse
+	(*ChangePasswordRequest)(nil),     // 7: auth.v1.ChangePasswordRequest
+	(*ChangePasswordResponse)(nil),    // 8: auth.v1.ChangePasswordResponse
+	(*SetActiveOrgRequest)(nil),       // 9: auth.v1.SetActiveOrgRequest
+	(*SetActiveOrgResponse)(nil),      // 10: auth.v1.SetActiveOrgResponse
+	(*SignOutEverywhereRequest)(nil),  // 11: auth.v1.SignOutEverywhereRequest
+	(*SignOutEverywhereResponse)(nil), // 12: auth.v1.SignOutEverywhereResponse
+	(*v1.Org)(nil),                    // 13: org.v1.Org
+	(*timestamppb.Timestamp)(nil),     // 14: google.protobuf.Timestamp
 }
 var file_auth_v1_auth_proto_depIdxs = []int32{
-	12, // 0: auth.v1.CreateOwnOrgResponse.org:type_name -> org.v1.Org
-	3,  // 1: auth.v1.SetActiveOrgResponse.me:type_name -> auth.v1.WhoamiResponse
-	2,  // 2: auth.v1.AuthService.Whoami:input_type -> auth.v1.WhoamiRequest
-	4,  // 3: auth.v1.AuthService.UpdateProfile:input_type -> auth.v1.UpdateProfileRequest
-	6,  // 4: auth.v1.AuthService.ChangePassword:input_type -> auth.v1.ChangePasswordRequest
-	10, // 5: auth.v1.AuthService.SignOutEverywhere:input_type -> auth.v1.SignOutEverywhereRequest
-	8,  // 6: auth.v1.AuthService.SetActiveOrg:input_type -> auth.v1.SetActiveOrgRequest
-	0,  // 7: auth.v1.AuthService.CreateOwnOrg:input_type -> auth.v1.CreateOwnOrgRequest
-	3,  // 8: auth.v1.AuthService.Whoami:output_type -> auth.v1.WhoamiResponse
-	5,  // 9: auth.v1.AuthService.UpdateProfile:output_type -> auth.v1.UpdateProfileResponse
-	7,  // 10: auth.v1.AuthService.ChangePassword:output_type -> auth.v1.ChangePasswordResponse
-	11, // 11: auth.v1.AuthService.SignOutEverywhere:output_type -> auth.v1.SignOutEverywhereResponse
-	9,  // 12: auth.v1.AuthService.SetActiveOrg:output_type -> auth.v1.SetActiveOrgResponse
-	1,  // 13: auth.v1.AuthService.CreateOwnOrg:output_type -> auth.v1.CreateOwnOrgResponse
-	8,  // [8:14] is the sub-list for method output_type
-	2,  // [2:8] is the sub-list for method input_type
-	2,  // [2:2] is the sub-list for extension type_name
-	2,  // [2:2] is the sub-list for extension extendee
-	0,  // [0:2] is the sub-list for field type_name
+	13, // 0: auth.v1.CreateOwnOrgResponse.org:type_name -> org.v1.Org
+	4,  // 1: auth.v1.WhoamiResponse.support:type_name -> auth.v1.SupportSession
+	14, // 2: auth.v1.SupportSession.expires_at:type_name -> google.protobuf.Timestamp
+	3,  // 3: auth.v1.SetActiveOrgResponse.me:type_name -> auth.v1.WhoamiResponse
+	2,  // 4: auth.v1.AuthService.Whoami:input_type -> auth.v1.WhoamiRequest
+	5,  // 5: auth.v1.AuthService.UpdateProfile:input_type -> auth.v1.UpdateProfileRequest
+	7,  // 6: auth.v1.AuthService.ChangePassword:input_type -> auth.v1.ChangePasswordRequest
+	11, // 7: auth.v1.AuthService.SignOutEverywhere:input_type -> auth.v1.SignOutEverywhereRequest
+	9,  // 8: auth.v1.AuthService.SetActiveOrg:input_type -> auth.v1.SetActiveOrgRequest
+	0,  // 9: auth.v1.AuthService.CreateOwnOrg:input_type -> auth.v1.CreateOwnOrgRequest
+	3,  // 10: auth.v1.AuthService.Whoami:output_type -> auth.v1.WhoamiResponse
+	6,  // 11: auth.v1.AuthService.UpdateProfile:output_type -> auth.v1.UpdateProfileResponse
+	8,  // 12: auth.v1.AuthService.ChangePassword:output_type -> auth.v1.ChangePasswordResponse
+	12, // 13: auth.v1.AuthService.SignOutEverywhere:output_type -> auth.v1.SignOutEverywhereResponse
+	10, // 14: auth.v1.AuthService.SetActiveOrg:output_type -> auth.v1.SetActiveOrgResponse
+	1,  // 15: auth.v1.AuthService.CreateOwnOrg:output_type -> auth.v1.CreateOwnOrgResponse
+	10, // [10:16] is the sub-list for method output_type
+	4,  // [4:10] is the sub-list for method input_type
+	4,  // [4:4] is the sub-list for extension type_name
+	4,  // [4:4] is the sub-list for extension extendee
+	0,  // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_auth_v1_auth_proto_init() }
@@ -787,7 +906,7 @@ func file_auth_v1_auth_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_auth_v1_auth_proto_rawDesc), len(file_auth_v1_auth_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   12,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -177,6 +177,23 @@ func (s *Service) RecordSignIn(ctx context.Context, id uuid.UUID, at time.Time) 
 	return nil
 }
 
+// Suspend marks the user suspended at at.
+func (s *Service) Suspend(ctx context.Context, id uuid.UUID, at time.Time) error {
+	at = at.UTC()
+	if err := s.store.SetSuspended(ctx, id, &at); err != nil {
+		return s.errOrReport(ctx, "user: suspend", err)
+	}
+	return nil
+}
+
+// Unsuspend lifts the user's suspension.
+func (s *Service) Unsuspend(ctx context.Context, id uuid.UUID) error {
+	if err := s.store.SetSuspended(ctx, id, nil); err != nil {
+		return s.errOrReport(ctx, "user: unsuspend", err)
+	}
+	return nil
+}
+
 func (s *Service) errOrReport(ctx context.Context, message string, err error) error {
 	if IsExpectedError(err) {
 		return err

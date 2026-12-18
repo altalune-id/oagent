@@ -4,6 +4,8 @@ package authz
 import (
 	"context"
 
+	"github.com/google/uuid"
+
 	"altalune.id/oagent/internal/kernel/session"
 	"altalune.id/oagent/internal/kernel/tenant"
 	"altalune.id/oagent/scope"
@@ -11,6 +13,9 @@ import (
 
 // AnyAuthenticated marks a procedure every signed-in credential may call.
 const AnyAuthenticated = "@authenticated"
+
+// StaffOnly marks a procedure only staff may call: a person signed in to the console who is staff on this request.
+const StaffOnly = "@staff"
 
 // PersonOnly marks a procedure only a signed-in person may call: never a key, basic auth or the system.
 const PersonOnly = "@person"
@@ -52,6 +57,9 @@ func holds(p session.Principal, permission string, grants func() bool) bool {
 	if permission == PersonOnly {
 		return p.IsPerson()
 	}
+	if permission == StaffOnly {
+		return p.Staff && (p.Source == session.SourceLocal || p.Source == session.SourceOIDC) && p.UserID != uuid.Nil
+	}
 	if !scope.Holds(permission, heldBy(p.Source)) {
 		return false
 	}
@@ -61,12 +69,20 @@ func holds(p session.Principal, permission string, grants func() bool) bool {
 	return grants()
 }
 
-// Require returns a *ForbiddenError unless the Principal in ctx holds permission.
+// Require returns Denied unless the Principal in ctx holds permission.
 func Require(ctx context.Context, permission string) error {
 	if !Allowed(ctx, permission) {
-		return &ForbiddenError{Permission: permission}
+		return Denied(session.PrincipalFrom(ctx), permission)
 	}
 	return nil
+}
+
+// Denied is the refusal for p lacking permission: *SupportReadOnlyError in a support session, else *ForbiddenError.
+func Denied(p session.Principal, permission string) error {
+	if p.Support != nil && permission != StaffOnly {
+		return &SupportReadOnlyError{}
+	}
+	return &ForbiddenError{Permission: permission}
 }
 
 func heldBy(source session.Source) scope.Holder {

@@ -1,0 +1,1127 @@
+openapi: 3.1.0
+info:
+  title: admin.v1
+paths:
+  /admin.v1.AdminService/ClearLimit:
+    post:
+      tags:
+        - admin.v1.AdminService
+      summary: ClearLimit
+      operationId: admin.v1.AdminService.ClearLimit
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/admin.v1.ClearLimitRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/admin.v1.ClearLimitResponse'
+  /admin.v1.AdminService/ExitSupport:
+    post:
+      tags:
+        - admin.v1.AdminService
+      summary: ExitSupport
+      operationId: admin.v1.AdminService.ExitSupport
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/admin.v1.ExitSupportRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/admin.v1.ExitSupportResponse'
+  /admin.v1.AdminService/GetOrg:
+    post:
+      tags:
+        - admin.v1.AdminService
+      summary: GetOrg
+      operationId: admin.v1.AdminService.GetOrg
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/admin.v1.GetOrgRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/admin.v1.GetOrgResponse'
+  /admin.v1.AdminService/ListLimits:
+    post:
+      tags:
+        - admin.v1.AdminService
+      summary: ListLimits
+      operationId: admin.v1.AdminService.ListLimits
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/admin.v1.ListLimitsRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/admin.v1.ListLimitsResponse'
+  /admin.v1.AdminService/ListOrgs:
+    post:
+      tags:
+        - admin.v1.AdminService
+      summary: ListOrgs
+      operationId: admin.v1.AdminService.ListOrgs
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/admin.v1.ListOrgsRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/admin.v1.ListOrgsResponse'
+  /admin.v1.AdminService/ListPlatformActivity:
+    post:
+      tags:
+        - admin.v1.AdminService
+      summary: ListPlatformActivity
+      operationId: admin.v1.AdminService.ListPlatformActivity
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/admin.v1.ListPlatformActivityRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/admin.v1.ListPlatformActivityResponse'
+  /admin.v1.AdminService/ListUsers:
+    post:
+      tags:
+        - admin.v1.AdminService
+      summary: ListUsers
+      operationId: admin.v1.AdminService.ListUsers
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/admin.v1.ListUsersRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/admin.v1.ListUsersResponse'
+  /admin.v1.AdminService/RenewSupport:
+    post:
+      tags:
+        - admin.v1.AdminService
+      summary: RenewSupport
+      operationId: admin.v1.AdminService.RenewSupport
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/admin.v1.RenewSupportRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/admin.v1.RenewSupportResponse'
+  /admin.v1.AdminService/SetLimit:
+    post:
+      tags:
+        - admin.v1.AdminService
+      summary: SetLimit
+      operationId: admin.v1.AdminService.SetLimit
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/admin.v1.SetLimitRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/admin.v1.SetLimitResponse'
+  /admin.v1.AdminService/StartSupport:
+    post:
+      tags:
+        - admin.v1.AdminService
+      summary: StartSupport
+      operationId: admin.v1.AdminService.StartSupport
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/admin.v1.StartSupportRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/admin.v1.StartSupportResponse'
+  /admin.v1.AdminService/SuspendUser:
+    post:
+      tags:
+        - admin.v1.AdminService
+      summary: SuspendUser
+      operationId: admin.v1.AdminService.SuspendUser
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/admin.v1.SuspendUserRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/admin.v1.SuspendUserResponse'
+  /admin.v1.AdminService/UnsuspendUser:
+    post:
+      tags:
+        - admin.v1.AdminService
+      summary: UnsuspendUser
+      operationId: admin.v1.AdminService.UnsuspendUser
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/admin.v1.UnsuspendUserRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/admin.v1.UnsuspendUserResponse'
+components:
+  schemas:
+    admin.v1.AdminOrg:
+      type: object
+      properties:
+        id:
+          type: string
+          title: id
+        slug:
+          type: string
+          title: slug
+        name:
+          type: string
+          title: name
+        plan:
+          type: string
+          title: plan
+        isSystem:
+          type: boolean
+          title: is_system
+        memberCount:
+          type:
+            - integer
+            - string
+          title: member_count
+          format: int64
+        projectCount:
+          type:
+            - integer
+            - string
+          title: project_count
+          format: int64
+        lastActiveAt:
+          title: last_active_at
+          description: last_active_at is the latest sign-in of the org's members; unset when none has signed in.
+          $ref: '#/components/schemas/google.protobuf.Timestamp'
+        createdAt:
+          title: created_at
+          $ref: '#/components/schemas/google.protobuf.Timestamp'
+      title: AdminOrg
+      additionalProperties: false
+    admin.v1.AdminProject:
+      type: object
+      properties:
+        id:
+          type: string
+          title: id
+        slug:
+          type: string
+          title: slug
+        name:
+          type: string
+          title: name
+        createdAt:
+          title: created_at
+          $ref: '#/components/schemas/google.protobuf.Timestamp'
+      title: AdminProject
+      additionalProperties: false
+    admin.v1.AdminUser:
+      type: object
+      properties:
+        id:
+          type: string
+          title: id
+        email:
+          type: string
+          title: email
+        name:
+          type: string
+          title: name
+        orgCount:
+          type:
+            - integer
+            - string
+          title: org_count
+          format: int64
+        staff:
+          type: boolean
+          title: staff
+        lastSignInAt:
+          title: last_sign_in_at
+          $ref: '#/components/schemas/google.protobuf.Timestamp'
+        suspendedAt:
+          title: suspended_at
+          $ref: '#/components/schemas/google.protobuf.Timestamp'
+        createdAt:
+          title: created_at
+          $ref: '#/components/schemas/google.protobuf.Timestamp'
+      title: AdminUser
+      additionalProperties: false
+    admin.v1.ClearLimitRequest:
+      type: object
+      properties:
+        target:
+          title: target
+          $ref: '#/components/schemas/admin.v1.LimitTarget'
+        key:
+          type: string
+          title: key
+          description: |
+            limit.key.max_len.64
+      title: ClearLimitRequest
+      required:
+        - target
+        - key
+      additionalProperties: false
+    admin.v1.ClearLimitResponse:
+      type: object
+      properties:
+        limit:
+          title: limit
+          $ref: '#/components/schemas/admin.v1.LimitRow'
+      title: ClearLimitResponse
+      additionalProperties: false
+    admin.v1.ExitSupportRequest:
+      type: object
+      title: ExitSupportRequest
+      additionalProperties: false
+    admin.v1.ExitSupportResponse:
+      type: object
+      title: ExitSupportResponse
+      additionalProperties: false
+    admin.v1.GetOrgRequest:
+      type: object
+      properties:
+        orgId:
+          type: string
+          title: org_id
+          description: |
+            oagent.public_id = true
+      title: GetOrgRequest
+      required:
+        - orgId
+      additionalProperties: false
+    admin.v1.GetOrgResponse:
+      type: object
+      properties:
+        org:
+          title: org
+          $ref: '#/components/schemas/admin.v1.AdminOrg'
+        projects:
+          type: array
+          items:
+            $ref: '#/components/schemas/admin.v1.AdminProject'
+          title: projects
+      title: GetOrgResponse
+      additionalProperties: false
+    admin.v1.LimitOverride:
+      type: object
+      properties:
+        subjectKind:
+          type: string
+          title: subject_kind
+        subjectId:
+          type: string
+          title: subject_id
+        subjectName:
+          type: string
+          title: subject_name
+        key:
+          type: string
+          title: key
+        value:
+          type:
+            - integer
+            - string
+          title: value
+          format: int64
+      title: LimitOverride
+      additionalProperties: false
+      description: LimitOverride is one subject's own value for a key; -1 is unlimited.
+    admin.v1.LimitRow:
+      type: object
+      properties:
+        key:
+          type: string
+          title: key
+        subjectKind:
+          type: string
+          title: subject_kind
+          description: user, org or project.
+        defaultValue:
+          type:
+            - integer
+            - string
+          title: default_value
+          format: int64
+        planValue:
+          type:
+            - integer
+            - string
+            - "null"
+          title: plan_value
+          format: int64
+          description: plan_value is the plan's stored value; unset when the default applies.
+        effective:
+          type:
+            - integer
+            - string
+          title: effective
+          format: int64
+      title: LimitRow
+      additionalProperties: false
+      description: LimitRow is one key of a plan; -1 is unlimited.
+    admin.v1.LimitTarget:
+      type: object
+      oneOf:
+        - type: object
+          properties:
+            orgId:
+              type: string
+              title: org_id
+              description: |
+                oagent.public_id = true
+          title: org_id
+          required:
+            - orgId
+        - type: object
+          properties:
+            plan:
+              type: string
+              title: plan
+              description: |
+                limit.plan.max_len.64
+          title: plan
+          required:
+            - plan
+        - type: object
+          properties:
+            projectId:
+              type: string
+              title: project_id
+              description: |
+                oagent.public_id = true
+          title: project_id
+          required:
+            - projectId
+        - type: object
+          properties:
+            userId:
+              type: string
+              title: user_id
+              description: |
+                oagent.public_id = true
+          title: user_id
+          required:
+            - userId
+      title: LimitTarget
+      additionalProperties: false
+      description: 'LimitTarget names what a limit edit applies to: a plan, or one org, user or project.'
+    admin.v1.ListLimitsRequest:
+      type: object
+      properties:
+        plan:
+          type: string
+          title: plan
+          description: |
+            limit.plan.max_len.64
+      title: ListLimitsRequest
+      required:
+        - plan
+      additionalProperties: false
+    admin.v1.ListLimitsResponse:
+      type: object
+      properties:
+        limits:
+          type: array
+          items:
+            $ref: '#/components/schemas/admin.v1.LimitRow'
+          title: limits
+        overrides:
+          type: array
+          items:
+            $ref: '#/components/schemas/admin.v1.LimitOverride'
+          title: overrides
+      title: ListLimitsResponse
+      additionalProperties: false
+    admin.v1.ListOrgsRequest:
+      type: object
+      title: ListOrgsRequest
+      additionalProperties: false
+    admin.v1.ListOrgsResponse:
+      type: object
+      properties:
+        orgs:
+          type: array
+          items:
+            $ref: '#/components/schemas/admin.v1.AdminOrg'
+          title: orgs
+      title: ListOrgsResponse
+      additionalProperties: false
+    admin.v1.ListPlatformActivityRequest:
+      type: object
+      properties:
+        pageSize:
+          type: integer
+          title: page_size
+          maximum: 100
+          minimum: 0
+          format: int32
+        pageToken:
+          type: string
+          title: page_token
+          description: |
+            audit.page_token.max_len.200
+      title: ListPlatformActivityRequest
+      additionalProperties: false
+    admin.v1.ListPlatformActivityResponse:
+      type: object
+      properties:
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/org.v1.AuditEvent'
+          title: events
+        nextPageToken:
+          type: string
+          title: next_page_token
+          description: next_page_token is empty on the last page.
+      title: ListPlatformActivityResponse
+      additionalProperties: false
+    admin.v1.ListUsersRequest:
+      type: object
+      title: ListUsersRequest
+      additionalProperties: false
+    admin.v1.ListUsersResponse:
+      type: object
+      properties:
+        users:
+          type: array
+          items:
+            $ref: '#/components/schemas/admin.v1.AdminUser'
+          title: users
+      title: ListUsersResponse
+      additionalProperties: false
+    admin.v1.RenewSupportRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          title: reason
+          description: |
+            support.reason.max_len.500
+      title: RenewSupportRequest
+      required:
+        - reason
+      additionalProperties: false
+    admin.v1.RenewSupportResponse:
+      type: object
+      properties:
+        support:
+          title: support
+          $ref: '#/components/schemas/auth.v1.SupportSession'
+      title: RenewSupportResponse
+      additionalProperties: false
+    admin.v1.SetLimitRequest:
+      type: object
+      properties:
+        target:
+          title: target
+          $ref: '#/components/schemas/admin.v1.LimitTarget'
+        key:
+          type: string
+          title: key
+          description: |
+            limit.key.max_len.64
+        value:
+          type:
+            - integer
+            - string
+          title: value
+          minimum: -1
+          format: int64
+          description: -1 is unlimited.
+      title: SetLimitRequest
+      required:
+        - target
+        - key
+      additionalProperties: false
+    admin.v1.SetLimitResponse:
+      type: object
+      properties:
+        limit:
+          title: limit
+          $ref: '#/components/schemas/admin.v1.LimitRow'
+      title: SetLimitResponse
+      additionalProperties: false
+    admin.v1.StartSupportRequest:
+      type: object
+      properties:
+        orgId:
+          type: string
+          title: org_id
+          description: |
+            oagent.public_id = true
+        reason:
+          type: string
+          title: reason
+          description: |
+            Why staff enter the org; shown to its owners. At most 500 characters.
+            support.reason.max_len.500
+      title: StartSupportRequest
+      required:
+        - orgId
+        - reason
+      additionalProperties: false
+    admin.v1.StartSupportResponse:
+      type: object
+      properties:
+        support:
+          title: support
+          $ref: '#/components/schemas/auth.v1.SupportSession'
+      title: StartSupportResponse
+      additionalProperties: false
+    admin.v1.SuspendUserRequest:
+      type: object
+      properties:
+        userId:
+          type: string
+          title: user_id
+          description: |
+            oagent.public_id = true
+      title: SuspendUserRequest
+      required:
+        - userId
+      additionalProperties: false
+    admin.v1.SuspendUserResponse:
+      type: object
+      properties:
+        user:
+          title: user
+          $ref: '#/components/schemas/admin.v1.AdminUser'
+      title: SuspendUserResponse
+      additionalProperties: false
+    admin.v1.UnsuspendUserRequest:
+      type: object
+      properties:
+        userId:
+          type: string
+          title: user_id
+          description: |
+            oagent.public_id = true
+      title: UnsuspendUserRequest
+      required:
+        - userId
+      additionalProperties: false
+    admin.v1.UnsuspendUserResponse:
+      type: object
+      properties:
+        user:
+          title: user
+          $ref: '#/components/schemas/admin.v1.AdminUser'
+      title: UnsuspendUserResponse
+      additionalProperties: false
+    auth.v1.SupportSession:
+      type: object
+      properties:
+        orgId:
+          type: string
+          title: org_id
+        orgSlug:
+          type: string
+          title: org_slug
+        orgName:
+          type: string
+          title: org_name
+        reason:
+          type: string
+          title: reason
+        mode:
+          type: string
+          title: mode
+          description: read is the only mode.
+        expiresAt:
+          title: expires_at
+          $ref: '#/components/schemas/google.protobuf.Timestamp'
+      title: SupportSession
+      additionalProperties: false
+      description: SupportSession is a staff member's time-boxed visit to one org.
+    connect-protocol-version:
+      type: number
+      title: Connect-Protocol-Version
+      enum:
+        - 1
+      description: Define the version of the Connect protocol
+      const: 1
+    connect-timeout-header:
+      type: number
+      title: Connect-Timeout-Ms
+      description: Define the timeout, in ms
+    connect.error:
+      type: object
+      properties:
+        code:
+          type: string
+          examples:
+            - not_found
+          enum:
+            - canceled
+            - unknown
+            - invalid_argument
+            - deadline_exceeded
+            - not_found
+            - already_exists
+            - permission_denied
+            - resource_exhausted
+            - failed_precondition
+            - aborted
+            - out_of_range
+            - unimplemented
+            - internal
+            - unavailable
+            - data_loss
+            - unauthenticated
+          description: The status code, which should be an enum value of [google.rpc.Code][google.rpc.Code].
+        message:
+          type: string
+          description: A developer-facing error message, which should be in English. Any user-facing error message should be localized and sent in the [google.rpc.Status.details][google.rpc.Status.details] field, or localized by the client.
+        details:
+          type: array
+          items:
+            $ref: '#/components/schemas/connect.error_details.Any'
+          description: A list of messages that carry the error details. There is no limit on the number of messages.
+      title: Connect Error
+      additionalProperties: true
+      description: 'Error type returned by Connect: https://connectrpc.com/docs/go/errors/#http-representation'
+    connect.error_details.Any:
+      type: object
+      properties:
+        type:
+          type: string
+          description: 'A URL that acts as a globally unique identifier for the type of the serialized message. For example: `type.googleapis.com/google.rpc.ErrorInfo`. This is used to determine the schema of the data in the `value` field and is the discriminator for the `debug` field.'
+        value:
+          type: string
+          format: binary
+          description: The Protobuf message, serialized as bytes and base64-encoded. The specific message type is identified by the `type` field.
+        debug:
+          oneOf:
+            - type: object
+              title: Any
+              additionalProperties: true
+              description: Detailed error information.
+          discriminator:
+            propertyName: type
+          title: Debug
+          description: Deserialized error detail payload. The 'type' field indicates the schema. This field is for easier debugging and should not be relied upon for application logic.
+      additionalProperties: true
+      description: Contains an arbitrary serialized message along with a @type that describes the type of the serialized message, with an additional debug field for ConnectRPC error details.
+    google.protobuf.Timestamp:
+      type: string
+      examples:
+        - "2023-01-15T01:30:15.01Z"
+        - "2024-12-25T12:00:00Z"
+      format: date-time
+      description: |-
+        A Timestamp represents a point in time independent of any time zone or local
+         calendar, encoded as a count of seconds and fractions of seconds at
+         nanosecond resolution. The count is relative to an epoch at UTC midnight on
+         January 1, 1970, in the proleptic Gregorian calendar which extends the
+         Gregorian calendar backwards to year one.
+
+         All minutes are 60 seconds long. Leap seconds are "smeared" so that no leap
+         second table is needed for interpretation, using a [24-hour linear
+         smear](https://developers.google.com/time/smear).
+
+         The range is from 0001-01-01T00:00:00Z to 9999-12-31T23:59:59.999999999Z. By
+         restricting to that range, we ensure that we can convert to and from [RFC
+         3339](https://www.ietf.org/rfc/rfc3339.txt) date strings.
+
+         # Examples
+
+         Example 1: Compute Timestamp from POSIX `time()`.
+
+             Timestamp timestamp;
+             timestamp.set_seconds(time(NULL));
+             timestamp.set_nanos(0);
+
+         Example 2: Compute Timestamp from POSIX `gettimeofday()`.
+
+             struct timeval tv;
+             gettimeofday(&tv, NULL);
+
+             Timestamp timestamp;
+             timestamp.set_seconds(tv.tv_sec);
+             timestamp.set_nanos(tv.tv_usec * 1000);
+
+         Example 3: Compute Timestamp from Win32 `GetSystemTimeAsFileTime()`.
+
+             FILETIME ft;
+             GetSystemTimeAsFileTime(&ft);
+             UINT64 ticks = (((UINT64)ft.dwHighDateTime) << 32) | ft.dwLowDateTime;
+
+             // A Windows tick is 100 nanoseconds. Windows epoch 1601-01-01T00:00:00Z
+             // is 11644473600 seconds before Unix epoch 1970-01-01T00:00:00Z.
+             Timestamp timestamp;
+             timestamp.set_seconds((INT64) ((ticks / 10000000) - 11644473600LL));
+             timestamp.set_nanos((INT32) ((ticks % 10000000) * 100));
+
+         Example 4: Compute Timestamp from Java `System.currentTimeMillis()`.
+
+             long millis = System.currentTimeMillis();
+
+             Timestamp timestamp = Timestamp.newBuilder().setSeconds(millis / 1000)
+                 .setNanos((int) ((millis % 1000) * 1000000)).build();
+
+         Example 5: Compute Timestamp from Java `Instant.now()`.
+
+             Instant now = Instant.now();
+
+             Timestamp timestamp =
+                 Timestamp.newBuilder().setSeconds(now.getEpochSecond())
+                     .setNanos(now.getNano()).build();
+
+         Example 6: Compute Timestamp from current time in Python.
+
+             timestamp = Timestamp()
+             timestamp.GetCurrentTime()
+
+         # JSON Mapping
+
+         In JSON format, the Timestamp type is encoded as a string in the
+         [RFC 3339](https://www.ietf.org/rfc/rfc3339.txt) format. That is, the
+         format is "{year}-{month}-{day}T{hour}:{min}:{sec}[.{frac_sec}]Z"
+         where {year} is always expressed using four digits while {month}, {day},
+         {hour}, {min}, and {sec} are zero-padded to two digits each. The fractional
+         seconds, which can go up to 9 digits (i.e. up to 1 nanosecond resolution),
+         are optional. The "Z" suffix indicates the timezone ("UTC"); the timezone
+         is required. A ProtoJSON serializer should always use UTC (as indicated by
+         "Z") when printing the Timestamp type and a ProtoJSON parser should be
+         able to accept both UTC and other timezones (as indicated by an offset).
+
+         For example, "2017-01-15T01:30:15.01Z" encodes 15.01 seconds past
+         01:30 UTC on January 15, 2017.
+
+         In JavaScript, one can convert a Date object to this format using the
+         standard
+         [toISOString()](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Date/toISOString)
+         method. In Python, a standard `datetime.datetime` object can be converted
+         to this format using
+         [`strftime`](https://docs.python.org/2/library/time.html#time.strftime) with
+         the time format spec '%Y-%m-%dT%H:%M:%S.%fZ'. Likewise, in Java, one can use
+         the Joda Time's [`ISODateTimeFormat.dateTime()`](
+         http://joda-time.sourceforge.net/apidocs/org/joda/time/format/ISODateTimeFormat.html#dateTime()
+         ) to obtain a formatter capable of generating timestamps in this format.
+    org.v1.AuditEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          title: id
+        occurredAt:
+          title: occurred_at
+          $ref: '#/components/schemas/google.protobuf.Timestamp'
+        actorKind:
+          type: string
+          title: actor_kind
+          description: user, staff, api_key or system.
+        actorId:
+          type: string
+          title: actor_id
+          description: actor_id is the person's id, or the key's secret hint; empty for system.
+        actorEmail:
+          type: string
+          title: actor_email
+        action:
+          type: string
+          title: action
+        targetKind:
+          type: string
+          title: target_kind
+        targetId:
+          type: string
+          title: target_id
+        projectId:
+          type: string
+          title: project_id
+        reason:
+          type: string
+          title: reason
+        detail:
+          type: object
+          title: detail
+          additionalProperties:
+            type: string
+            title: value
+      title: AuditEvent
+      additionalProperties: false
+      description: 'AuditEvent is one recorded change: who acted, what they did and to what.'
+    org.v1.AuditEvent.DetailEntry:
+      type: object
+      properties:
+        key:
+          type: string
+          title: key
+        value:
+          type: string
+          title: value
+      title: DetailEntry
+      additionalProperties: false
+security: []
+tags:
+  - name: admin.v1.AdminService
+    description: 'AdminService is the platform portal for staff: support sessions, orgs, users, limits and platform activity. Every id is a public id.'

@@ -5,6 +5,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	authv1 "altalune.id/oagent/gen/go/auth/v1"
 	authv1connect "altalune.id/oagent/gen/go/auth/v1/authv1connect"
@@ -143,6 +144,14 @@ func (s *AuthService) SetActiveOrg(
 	return connect.NewResponse(&authv1.SetActiveOrgResponse{Me: me.Msg}), nil
 }
 
+// SupportSessionProto maps a support session and the org it visits to its wire form, every id public.
+func SupportSessionProto(o *org.Org, sup *session.Support) *authv1.SupportSession {
+	return &authv1.SupportSession{
+		OrgId: o.PublicID, OrgSlug: o.Slug, OrgName: o.Name, Reason: sup.Reason, Mode: string(sup.Mode),
+		ExpiresAt: timestamppb.New(sup.ExpiresAt),
+	}
+}
+
 // SECURITY: keys, basic auth and the system principal never change a person's account.
 func person(ctx context.Context) (session.Principal, error) {
 	p := session.PrincipalFrom(ctx)
@@ -172,6 +181,7 @@ func (s *AuthService) Whoami(
 		KeyHint:     p.KeyHint,
 		Permissions: p.Scopes,
 		Operator:    p.Operator,
+		Staff:       p.Staff,
 		OrgCreation: p.IsPerson() && s.orgs.CreationAllowed(),
 	}
 	if p.UserID != uuid.Nil {
@@ -189,6 +199,9 @@ func (s *AuthService) Whoami(
 		switch {
 		case err == nil:
 			out.ActiveOrgId, out.ActiveOrgSlug = o.PublicID, o.Slug
+			if p.Support != nil && p.Support.OrgID == o.ID {
+				out.Support = SupportSessionProto(o, p.Support)
+			}
 		case !org.IsNotFoundError(err):
 			return nil, err
 		}

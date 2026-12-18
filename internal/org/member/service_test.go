@@ -543,8 +543,6 @@ func TestService_ActorFor(t *testing.T) {
 	owner := f.add(member.RoleOwner)
 	admin := f.add(member.RoleAdmin)
 	plain := f.add(member.RoleMember)
-	staff := member.Requester{UserID: uuid.New(), Operator: true}
-	support := newService(f.store).WithOperatorSupport(true)
 
 	cases := []struct {
 		name string
@@ -555,8 +553,6 @@ func TestService_ActorFor(t *testing.T) {
 		{"owner", f.svc, owner, member.Actor{UserID: owner.UserID, Permissions: member.BuiltinPermissions(member.RoleOwner)}},
 		{"admin", f.svc, admin, member.Actor{UserID: admin.UserID, Permissions: member.BuiltinPermissions(member.RoleAdmin)}},
 		{"member", f.svc, plain, member.Actor{UserID: plain.UserID, Permissions: member.BuiltinPermissions(member.RoleMember)}},
-		{"staff, support off", f.svc, staff, member.Actor{UserID: staff.UserID}},
-		{"staff, support on", support, staff, member.Actor{UserID: staff.UserID, Permissions: member.BuiltinPermissions(member.RoleAdmin)}},
 		{"non-person operator", f.svc, operator, member.Actor{Operator: true}},
 	}
 	for _, tc := range cases {
@@ -613,4 +609,14 @@ func TestService_AddFromInvite(t *testing.T) {
 	f.store.Err = errors.New("db down")
 	_, err = f.svc.AddFromInvite(f.ctx, f.org, uuid.New(), member.RoleMember)
 	assert.True(t, isUnexpected(err))
+}
+
+// SECURITY: a person flagged operator who does not belong to the org gets no permissions there.
+func TestActor_NoOperatorSupport(t *testing.T) {
+	f := newOrgFixture(t)
+	f.add(member.RoleOwner)
+	outsider := member.Requester{UserID: uuid.New(), Operator: true}
+	got, err := f.svc.ActorFor(f.ctx, outsider, f.org)
+	require.NoError(t, err)
+	assert.Equal(t, member.Actor{UserID: outsider.UserID}, got)
 }

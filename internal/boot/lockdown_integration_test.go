@@ -66,7 +66,7 @@ func newLockdown(t *testing.T, cfg config.Config, idp ...*oidcrptest.IDP) *lockd
 		console:         console,
 		consoleGate:     buildConsoleGate(cfg, svcs),
 		routes:          buildRoutes(cfg, svcs, nil, nil),
-		session:         buildSessionMiddleware(svcs, nil),
+		session:         buildSessionMiddleware(cfg.HTTP.BasePath, svcs, nil),
 		installRequired: required,
 	})
 	return &lockdown{h: h, svcs: svcs, cfg: cfg}
@@ -203,8 +203,8 @@ func TestLockdown_StaleCookieNoLoop(t *testing.T) {
 
 func TestLockdown_StdioStillTrusted(t *testing.T) {
 	ctx := session.PrincipalInto(context.Background(), session.Principal{Source: session.SourceBasic, Operator: true})
-	notPerson := slices.DeleteFunc(allMCPScopes(), func(s string) bool { return s == authz.PersonOnly })
-	assert.Equal(t, notPerson, mcpinternal.ScopesFromContext(ctx), "stdio holds everything but the person-only marker")
+	notPerson := slices.DeleteFunc(allMCPScopes(), func(s string) bool { return s == authz.PersonOnly || s == authz.StaffOnly })
+	assert.Equal(t, notPerson, mcpinternal.ScopesFromContext(ctx), "stdio holds everything but the person-only and staff markers")
 	assert.True(t, authz.ReachWholeOrg(ctx, uuid.New()), "stdio reaches every org")
 	assert.Empty(t, mcpinternal.ScopesFromContext(context.Background()), "no Principal holds no scope")
 }

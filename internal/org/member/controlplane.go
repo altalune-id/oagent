@@ -148,7 +148,7 @@ func RequesterFrom(ctx context.Context) (Requester, error) {
 	p := session.PrincipalFrom(ctx)
 	switch {
 	case p.IsPerson():
-		return Requester{UserID: p.UserID, Operator: p.Operator}, nil
+		return Requester{UserID: p.UserID}, nil
 	case p.Operator:
 		return Requester{Operator: true}, nil
 	}

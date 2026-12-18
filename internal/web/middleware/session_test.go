@@ -13,6 +13,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"altalune.id/oagent/apperror"
+	"altalune.id/oagent/internal/kernel/authn"
+	"altalune.id/oagent/internal/kernel/db"
 	"altalune.id/oagent/internal/kernel/session"
 )
 
@@ -20,7 +22,7 @@ var secret = []byte("0123456789abcdef0123456789abcdef")
 
 type refresher func(session.Principal) (session.Principal, error)
 
-func (f refresher) Refresh(_ context.Context, p session.Principal) (session.Principal, error) {
+func (f refresher) RefreshSession(_ context.Context, _ string, p session.Principal) (session.Principal, error) {
 	return f(p)
 }
 
@@ -29,6 +31,7 @@ type sessionFixture struct {
 	reported []error
 	seen     session.Principal
 	seenSID  string
+	readOnly bool
 	handler  http.Handler
 }
 
@@ -41,6 +44,7 @@ func newSessionFixture(t *testing.T, r refresher) *sessionFixture {
 	}
 	next := http.HandlerFunc(func(_ http.ResponseWriter, req *http.Request) {
 		f.seen = session.PrincipalFrom(req.Context())
+		f.readOnly = db.ReadOnly(req.Context())
 		f.seenSID, _ = session.SIDFrom(req.Context())
 	})
 	f.handler = Session(SessionConfig{Store: f.store, Secret: secret, Auth: r, Unexpected: unexpected})(next)
@@ -128,4 +132,47 @@ func TestSession_PutsTheSIDOnTheContext(t *testing.T) {
 	assert.Empty(t, f.seenSID, "no sid for a session that is not stored")
 	f.serve("")
 	assert.Empty(t, f.seenSID)
+}
+
+func TestSession_MarksReadOnlyInSupport(t *testing.T) {
+	stored := session.Principal{UserID: uuid.New(), Source: session.SourceLocal,
+		Support: &session.Support{OrgID: uuid.New(), Mode: session.SupportRead, ExpiresAt: time.Now().Add(time.Hour)}}
+	f := newSessionFixture(t, func(p session.Principal) (session.Principal, error) { return p, nil })
+	require.NoError(t, f.store.Save(context.Background(), "sid-1", stored, time.Now().Add(time.Hour)))
+	f.serve(session.Sign(secret, "sid-1"))
+	assert.True(t, f.readOnly)
+
+	require.NoError(t, f.store.Save(context.Background(), "sid-2", session.Principal{UserID: uuid.New(), Source: session.SourceLocal}, time.Now().Add(time.Hour)))
+	f.serve(session.Sign(secret, "sid-2"))
+	assert.False(t, f.readOnly)
+}
+
+func TestSession_SuspendedIsAnonymousAndNotReported(t *testing.T) {
+	f := newSessionFixture(t, func(session.Principal) (session.Principal, error) {
+		return session.Principal{}, &authn.SuspendedError{}
+	})
+	require.NoError(t, f.store.Save(context.Background(), "sid-1", session.Principal{UserID: uuid.New(), Source: session.SourceLocal}, time.Now().Add(time.Hour)))
+	f.serve(session.Sign(secret, "sid-1"))
+	assert.Empty(t, f.seen.Source)
+	assert.Empty(t, f.reported)
+}
+
+func TestSession_AcceptingTermsIsNotReadOnly(t *testing.T) {
+	stored := session.Principal{UserID: uuid.New(), Source: session.SourceLocal,
+		Support: &session.Support{OrgID: uuid.New(), Mode: session.SupportRead, ExpiresAt: time.Now().Add(time.Hour)}}
+	var readOnly bool
+	next := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { readOnly = db.ReadOnly(r.Context()) })
+	store := session.NewMemoryStore()
+	require.NoError(t, store.Save(context.Background(), "sid-1", stored, time.Now().Add(time.Hour)))
+	h := Session(SessionConfig{Store: store, Secret: secret, Auth: refresher(func(p session.Principal) (session.Principal, error) { return p, nil }),
+		AcceptTermsPath: "/base/welcome"})(next)
+	serve := func(method, path string) bool {
+		req := httptest.NewRequest(method, path, nil)
+		req.AddCookie(&http.Cookie{Name: session.CookieName, Value: session.Sign(secret, "sid-1")})
+		h.ServeHTTP(httptest.NewRecorder(), req)
+		return readOnly
+	}
+	assert.False(t, serve(http.MethodPost, "/base/welcome"), "staff accept their own terms during a visit")
+	assert.True(t, serve(http.MethodGet, "/base/welcome"))
+	assert.True(t, serve(http.MethodPost, "/base/other"))
 }

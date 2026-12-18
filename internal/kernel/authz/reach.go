@@ -14,7 +14,7 @@ type requiredKey struct{}
 
 // WithRequired returns ctx carrying the permissions a call needs, which a token's reach checks per org; markers add nothing.
 func WithRequired(ctx context.Context, perms []string) context.Context {
-	need := slices.DeleteFunc(slices.Clone(perms), func(p string) bool { return p == AnyAuthenticated || p == PersonOnly })
+	need := slices.DeleteFunc(slices.Clone(perms), func(p string) bool { return p == AnyAuthenticated || p == PersonOnly || p == StaffOnly })
 	if len(need) == 0 {
 		return ctx
 	}

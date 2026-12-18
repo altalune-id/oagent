@@ -45,6 +45,8 @@ type Principal struct {
 	TokenScopes     []string               `json:"-"`
 	Orgs            map[uuid.UUID][]string `json:"-"`
 	Operator        bool                   `json:"-"`
+	Staff           bool                   `json:"-"`
+	Support         *Support               `json:",omitempty"`
 	ActiveOrgID     uuid.UUID
 	ActiveProjectID uuid.UUID
 	ProjectIDs      []uuid.UUID `json:"-"`
@@ -60,9 +62,42 @@ func (p Principal) IsPerson() bool {
 	return p.UserID != uuid.Nil && (p.Source == SourceLocal || p.Source == SourceOIDC || p.Source == SourceToken)
 }
 
+// ReadOnly reports whether p is in a support session whose mode only reads.
+func (p Principal) ReadOnly() bool {
+	return p.Support != nil && p.Support.Mode.ReadOnly()
+}
+
 func (p Principal) withoutAuthority() Principal {
-	p.Scopes, p.TokenScopes, p.Orgs, p.Operator, p.ProjectIDs, p.AllProjects, p.ResourceIDs = nil, nil, nil, false, nil, false, nil
+	p.Scopes, p.TokenScopes, p.Orgs, p.Operator, p.Staff = nil, nil, nil, false, false
+	p.ProjectIDs, p.AllProjects, p.ResourceIDs = nil, false, nil
 	return p
+}
+
+// SupportMode names what a support session may do.
+type SupportMode string
+
+// SupportRead is the read-only support mode.
+const SupportRead SupportMode = "read"
+
+// SupportTTL is how long a support session lasts before it ends or is renewed.
+const SupportTTL = 60 * time.Minute
+
+// ReadOnly reports whether m only reads; every mode is read-only until a write mode exists.
+func (m SupportMode) ReadOnly() bool {
+	return true
+}
+
+// Support is a staff member's audited, time-boxed visit to one org, stored with the session. SECURITY: never proof of staff.
+type Support struct {
+	OrgID     uuid.UUID
+	Reason    string
+	Mode      SupportMode
+	ExpiresAt time.Time
+}
+
+// Live reports whether s is an open visit at now.
+func (s *Support) Live(now time.Time) bool {
+	return s != nil && s.OrgID != uuid.Nil && now.Before(s.ExpiresAt)
 }
 
 type principalKey struct{}
@@ -105,6 +140,8 @@ type Store interface {
 	Load(ctx context.Context, sid string) (Principal, bool, error)
 	// Update replaces the Principal of p's live session sid and keeps its expiry; otherwise it is a *NotFoundError.
 	Update(ctx context.Context, sid string, p Principal) error
+	// LoadForUpdate returns the live session sid and locks its row until the transaction on ctx ends.
+	LoadForUpdate(ctx context.Context, sid string) (Principal, bool, error)
 	Delete(ctx context.Context, sid string) error
 	DeleteByUser(ctx context.Context, userID uuid.UUID) error
 	// DeleteByUserExcept removes every session of userID but keepSID.

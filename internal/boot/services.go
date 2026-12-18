@@ -136,7 +136,6 @@ func buildServices(k kernel.Kernel, cfg config.Config) *Services {
 	projects := project.NewService(projectStore, uow, k.Reporter.Unexpected).WithLimits(lim)
 	users := user.NewService(user.NewStore(k.Pool, cfg.Postgres.Schema, cfg.Postgres.TablePrefix), k.Reporter.Unexpected)
 	members := member.NewService(member.NewStore(k.Pool, cfg.Postgres.Schema, cfg.Postgres.TablePrefix), uow, k.Reporter.Unexpected).
-		WithOperatorSupport(caps.OperatorOrgSupport).
 		WithLimits(lim).
 		WithStaff(caps.Staff).
 		WithAuditor(auditor)
@@ -178,13 +177,14 @@ func buildServices(k kernel.Kernel, cfg config.Config) *Services {
 		WithLocker(grantLocker{providers: providerStore, servers: serverStore}).WithWebSearch(grantWebSearch{web: webTools})
 
 	keyScheme := apikey.NewScheme("")
-	owners := ownerRoles{members: members}
+	owners := ownerRoles{members: members, users: users}
 	apiKeys := apikey.NewService(apiKeyStore, keyScheme, projectIDs{projects: projects}, k.Reporter.Unexpected).
 		WithOwnerRoles(owners).
 		WithPersonalKeys(caps.PersonalKeys).
 		WithAuditor(auditor, uow)
 	keyUsage := usage.New("apikey-usage", apiKeyStore, keyUsageInterval, k.Log)
-	keyAuthn := apikey.NewAuthenticator(apiKeyStore, keyUsage, keyScheme, owners, k.Reporter.Unexpected)
+	keyAuthn := apikey.NewAuthenticator(apiKeyStore, keyUsage, keyScheme, owners, k.Reporter.Unexpected).
+		WithContact(cfg.Compliance.ContactEmail)
 	sessions := buildSessionStore(k, cfg, sl, secretsLog(k.Log, caps))
 	mailQueue := buildMailQueue(k.Pool, cfg, sl)
 	terms := buildLegal(k, cfg, users)
@@ -221,6 +221,7 @@ func buildServices(k kernel.Kernel, cfg config.Config) *Services {
 		Issuer:     cfg.OIDC.NormalizedIssuer(),
 		OpenSignup: cfg.OpenSignup(),
 		SignIns:    users,
+		Contact:    cfg.Compliance.ContactEmail,
 	}).WithStaff(caps.Staff)
 	installer := install.NewService(uow, users, orgs, members, projects)
 	if !cfg.PasswordsOn() {
@@ -293,7 +294,13 @@ func buildServices(k kernel.Kernel, cfg config.Config) *Services {
 	installer.WithTerms(svcs.Legal)
 	svcs.Memory = memoryService(svcs, cfg, uow, k.Reporter.Unexpected)
 	svcs.Agents.WithMemory(grantMemory{memory: svcs.Memory})
-	svcs.Admin = admin.NewService(lim, adminRefs{publicIDs: newPublicIDs(svcs)}).WithAuditor(auditor, uow, systemOrgID{orgs: orgs})
+	authn.WithSupport(auditor, newPublicIDs(svcs))
+	svcs.Admin = admin.NewService(lim, adminRefs{publicIDs: newPublicIDs(svcs)}).WithAuditor(auditor, uow, systemOrgID{orgs: orgs}).
+		WithSupport(admin.SupportDeps{Sessions: sessions, Ender: authn, Members: members, Orgs: orgs, Mail: mailQueue, From: cfg.Mail.From}).
+		WithPlatform(admin.PlatformDeps{
+			Directory: admin.NewDirectory(k.Pool, cfg.Postgres.Schema, cfg.Postgres.TablePrefix),
+			Projects:  projects, Users: users, Staff: members, Sessions: sessions, Activity: auditor,
+		})
 	return svcs
 }
 
@@ -445,7 +452,18 @@ func (p projectIDs) ProjectIDs(ctx context.Context, orgID uuid.UUID) ([]uuid.UUI
 	return ids, nil
 }
 
-type ownerRoles struct{ members *member.Service }
+type ownerRoles struct {
+	members *member.Service
+	users   *user.Service
+}
+
+func (o ownerRoles) Suspended(ctx context.Context, userID uuid.UUID) (bool, error) {
+	u, err := o.users.ByID(ctx, userID)
+	if err != nil {
+		return false, err
+	}
+	return u.Suspended(), nil
+}
 
 func (o ownerRoles) Role(ctx context.Context, orgID, userID uuid.UUID) (member.Role, bool, error) {
 	m, err := o.members.Find(ctx, orgID, userID)
@@ -544,11 +562,41 @@ func (s systemOrgID) SystemOrgID(ctx context.Context) (uuid.UUID, error) {
 
 type adminRefs struct{ publicIDs }
 
-// NOTE: a project id reads only in its org's scope, so this tries each org; it serves the operator's limit listing alone.
 func (r adminRefs) ProjectPublicID(ctx context.Context, id uuid.UUID) (string, error) {
-	orgIDs, err := r.orgs.IDs(ctx)
+	p, err := r.project(ctx, id)
 	if err != nil {
 		return "", err
+	}
+	return p.PublicID, nil
+}
+
+func (r adminRefs) SubjectName(ctx context.Context, sub limits.Subject) (string, error) {
+	switch sub.Kind {
+	case limits.SubjectOrg:
+		o, err := r.orgs.Get(tenant.WithOrg(ctx, sub.ID), sub.ID)
+		if err != nil {
+			return "", err
+		}
+		return o.Name, nil
+	case limits.SubjectUser:
+		u, err := r.users.ByID(ctx, sub.ID)
+		if err != nil {
+			return "", err
+		}
+		return u.Email, nil
+	}
+	p, err := r.project(ctx, sub.ID)
+	if err != nil {
+		return "", err
+	}
+	return p.Name, nil
+}
+
+// NOTE: a project id reads only in its org's scope, so this tries each org; it serves the operator's limit listing alone.
+func (r adminRefs) project(ctx context.Context, id uuid.UUID) (*project.Project, error) {
+	orgIDs, err := r.orgs.IDs(ctx)
+	if err != nil {
+		return nil, err
 	}
 	for _, orgID := range orgIDs {
 		p, err := r.projects.Get(tenant.WithOrg(ctx, orgID), id)
@@ -556,11 +604,11 @@ func (r adminRefs) ProjectPublicID(ctx context.Context, id uuid.UUID) (string, e
 			continue
 		}
 		if err != nil {
-			return "", err
+			return nil, err
 		}
-		return p.PublicID, nil
+		return p, nil
 	}
-	return "", &project.NotFoundError{ID: id.String()}
+	return nil, &project.NotFoundError{ID: id.String()}
 }
 
 func limitsConfig(cfg config.Config) limits.Config {

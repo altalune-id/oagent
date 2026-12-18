@@ -51,7 +51,7 @@ func startOIDCApp(t *testing.T, idp *oidcrptest.IDP, cfg config.Config, password
 	svcs.OIDC = newOIDCProvider(cfg, idp.Client())
 	h := buildHTTPHandler(httpSurfaces{
 		api:    buildAPIHandler(svcs, nil, cfg.API, "", testLogger()),
-		routes: buildRoutes(cfg, svcs, nil, nil), session: buildSessionMiddleware(svcs, nil),
+		routes: buildRoutes(cfg, svcs, nil, nil), session: buildSessionMiddleware(cfg.HTTP.BasePath, svcs, nil),
 	})
 	return &oidcApp{idp: idp, svcs: svcs, h: h}
 }

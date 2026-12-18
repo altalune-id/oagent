@@ -196,3 +196,19 @@ func (f *UserStore) Len() int {
 	defer f.mu.Unlock()
 	return len(f.users)
 }
+
+// SetSuspended implements user.Store.
+func (f *UserStore) SetSuspended(_ context.Context, id uuid.UUID, at *time.Time) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.Err != nil {
+		return f.Err
+	}
+	u, ok := f.users[id]
+	if !ok {
+		return &user.NotFoundError{}
+	}
+	u.SuspendedAt = at
+	f.users[id] = u
+	return nil
+}

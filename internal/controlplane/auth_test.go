@@ -110,7 +110,7 @@ func TestTenantFromPrincipal(t *testing.T) {
 		got, gotErr = tenant.From(ctx)
 		return connect.NewResponse(&emptypb.Empty{}), nil
 	}
-	h := tenantFromPrincipal()(next)
+	h := tenantFromPrincipal(nil)(next)
 
 	p := session.Principal{UserID: uuid.New(), ActiveOrgID: uuid.New(), ActiveProjectID: uuid.New(), Source: session.SourceLocal}
 	_, err := h(session.PrincipalInto(context.Background(), p), connect.NewRequest(&emptypb.Empty{}))

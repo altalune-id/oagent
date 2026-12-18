@@ -303,6 +303,31 @@ components:
           description: 'Always true: this session ended too, so the client signs in again.'
       title: SignOutEverywhereResponse
       additionalProperties: false
+    auth.v1.SupportSession:
+      type: object
+      properties:
+        orgId:
+          type: string
+          title: org_id
+        orgSlug:
+          type: string
+          title: org_slug
+        orgName:
+          type: string
+          title: org_name
+        reason:
+          type: string
+          title: reason
+        mode:
+          type: string
+          title: mode
+          description: read is the only mode.
+        expiresAt:
+          title: expires_at
+          $ref: '#/components/schemas/google.protobuf.Timestamp'
+      title: SupportSession
+      additionalProperties: false
+      description: SupportSession is a staff member's time-boxed visit to one org.
     auth.v1.UpdateProfileRequest:
       type: object
       properties:
@@ -383,6 +408,14 @@ components:
           type: boolean
           title: passwords
           description: 'Whether this person can change a password: password sign-in is on here and they have one.'
+        staff:
+          type: boolean
+          title: staff
+          description: Whether this person is staff on this request (cloud only).
+        support:
+          title: support
+          description: The open support session, when staff are visiting an org.
+          $ref: '#/components/schemas/auth.v1.SupportSession'
       title: WhoamiResponse
       additionalProperties: false
       description: Every id is a public id.

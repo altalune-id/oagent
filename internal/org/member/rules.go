@@ -9,7 +9,7 @@ import (
 	"altalune.id/oagent/scope"
 )
 
-// Requester is who asks for a change before their permissions are known: a person (Operator marks staff) or a non-person operator.
+// Requester is who asks for a change before their permissions are known: a person, or a non-person operator (basic auth, the CLI).
 type Requester struct {
 	UserID   uuid.UUID
 	Operator bool

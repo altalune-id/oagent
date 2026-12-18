@@ -74,6 +74,9 @@ func cleanName(name string) (string, error) {
 // HasPassword reports whether u can sign in with a local password.
 func (u *User) HasPassword() bool { return u.PasswordHash != "" }
 
+// Suspended reports whether the account is suspended.
+func (u *User) Suspended() bool { return u.SuspendedAt != nil }
+
 // NormalizeEmail trims and lowercases email and rejects anything that is not a bare address.
 func NormalizeEmail(email string) (string, error) {
 	e := strings.ToLower(strings.TrimSpace(email))

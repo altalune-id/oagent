@@ -43,10 +43,11 @@ const (
 	CodeAPIKeyScopeExceedsRole     Code = "KEY007"
 	CodeAPIKeyPersonalKeysDisabled Code = "KEY008"
 
-	CodeUserNotFound      Code = "USR001"
-	CodeUserAlreadyExists Code = "USR002"
-	CodeUserInvalidEmail  Code = "USR003"
-	CodeUserInvalidName   Code = "USR004"
+	CodeUserNotFound           Code = "USR001"
+	CodeUserAlreadyExists      Code = "USR002"
+	CodeUserInvalidEmail       Code = "USR003"
+	CodeUserInvalidName        Code = "USR004"
+	CodeUserCannotSuspendStaff Code = "USR005"
 
 	CodeMemberNotFound       Code = "MBR001"
 	CodeMemberAlreadyExists  Code = "MBR002"
@@ -66,6 +67,7 @@ const (
 	CodeAuthNoConsoleAccount   Code = "AUT005"
 	CodeAuthSignInExpired      Code = "AUT006"
 	CodeAuthIdentityConflict   Code = "AUT007"
+	CodeAuthAccountSuspended   Code = "AUT008"
 
 	CodeInstallAlreadyDone Code = "INS001"
 	CodeInstallRequired    Code = "INS002"
@@ -156,6 +158,11 @@ const (
 
 	CodeLimitReached       Code = "LIM001"
 	CodeLimitInvalidTarget Code = "LIM002"
+
+	CodeSupportReadOnly   Code = "SUP001"
+	CodeSupportNotAllowed Code = "SUP002"
+	CodeSupportExpired    Code = "SUP003"
+	CodeSupportStaffOnly  Code = "SUP004"
 )
 
 var kinds = map[Code]Kind{
@@ -198,10 +205,11 @@ var kinds = map[Code]Kind{
 	CodeAPIKeyScopeExceedsRole:     KindForbidden,
 	CodeAPIKeyPersonalKeysDisabled: KindFailedPrecondition,
 
-	CodeUserNotFound:      KindNotFound,
-	CodeUserAlreadyExists: KindAlreadyExists,
-	CodeUserInvalidEmail:  KindInvalid,
-	CodeUserInvalidName:   KindInvalid,
+	CodeUserNotFound:           KindNotFound,
+	CodeUserAlreadyExists:      KindAlreadyExists,
+	CodeUserInvalidEmail:       KindInvalid,
+	CodeUserInvalidName:        KindInvalid,
+	CodeUserCannotSuspendStaff: KindFailedPrecondition,
 
 	CodeMemberNotFound:       KindNotFound,
 	CodeMemberAlreadyExists:  KindAlreadyExists,
@@ -221,6 +229,7 @@ var kinds = map[Code]Kind{
 	CodeAuthNoConsoleAccount:   KindForbidden,
 	CodeAuthSignInExpired:      KindFailedPrecondition,
 	CodeAuthIdentityConflict:   KindFailedPrecondition,
+	CodeAuthAccountSuspended:   KindForbidden,
 
 	CodeInstallAlreadyDone: KindAlreadyExists,
 	CodeInstallRequired:    KindFailedPrecondition,
@@ -311,4 +320,9 @@ var kinds = map[Code]Kind{
 
 	CodeLimitReached:       KindFailedPrecondition,
 	CodeLimitInvalidTarget: KindInvalid,
+
+	CodeSupportReadOnly:   KindForbidden,
+	CodeSupportNotAllowed: KindFailedPrecondition,
+	CodeSupportExpired:    KindFailedPrecondition,
+	CodeSupportStaffOnly:  KindForbidden,
 }

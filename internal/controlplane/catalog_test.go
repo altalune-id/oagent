@@ -24,6 +24,7 @@ import (
 
 	"altalune.id/oagent/apperror"
 	apperrorv1 "altalune.id/oagent/gen/go/apperror/v1"
+	"altalune.id/oagent/internal/admin"
 	"altalune.id/oagent/internal/agent"
 	"altalune.id/oagent/internal/apikey"
 	"altalune.id/oagent/internal/approval"
@@ -279,6 +280,12 @@ func samples() []error {
 		&limits.InvalidTargetError{Key: "org.nope", Reason: limits.TargetUnknownKey},
 		&limits.InvalidTargetError{Key: limits.OrgProjects, Plan: "pro", Reason: limits.TargetUnknownPlan},
 		&limits.InvalidTargetError{Key: limits.OrgProjects, Reason: limits.TargetSubject},
+		&authz.SupportReadOnlyError{},
+		&authn.SuspendedError{Contact: "help@example.com"},
+		&admin.SupportNotAllowedError{Reason: admin.SupportMember},
+		&admin.SupportExpiredError{},
+		&admin.CannotSuspendStaffError{},
+		&authz.ForbiddenError{Permission: authz.StaffOnly},
 		&knowledge.SourceNotFoundError{},
 		&knowledge.InvalidSourceError{Reason: knowledge.SourceURLRequired},
 		&knowledge.InvalidSourceError{Reason: knowledge.SourceURLTooLong},

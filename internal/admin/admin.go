@@ -35,6 +35,7 @@ type LimitRow struct {
 type OverrideRow struct {
 	SubjectKind string
 	SubjectID   string
+	SubjectName string
 	Key         string
 	Value       int64
 }

@@ -132,7 +132,7 @@ func TestLogin_EndToEnd(t *testing.T) {
 	h := buildHTTPHandler(httpSurfaces{
 		routes:          buildRoutes(cfg, svcs, nil, nil),
 		console:         console,
-		session:         buildSessionMiddleware(svcs, nil),
+		session:         buildSessionMiddleware(cfg.HTTP.BasePath, svcs, nil),
 		installRequired: required,
 	})
 
@@ -179,7 +179,7 @@ func TestInstall_EmailOnlyEndToEnd(t *testing.T) {
 	required, err := installRequired(t.Context(), svcs)
 	require.NoError(t, err)
 	svcs.InstallRequired = required
-	h := buildHTTPHandler(httpSurfaces{routes: buildRoutes(cfg, svcs, nil, nil), session: buildSessionMiddleware(svcs, nil), installRequired: required})
+	h := buildHTTPHandler(httpSurfaces{routes: buildRoutes(cfg, svcs, nil, nil), session: buildSessionMiddleware(cfg.HTTP.BasePath, svcs, nil), installRequired: required})
 
 	unlock := serve(h, httptest.NewRequest(http.MethodGet, "/install?token="+url.QueryEscape(svcs.InstallToken.Value()), nil))
 	require.Equal(t, http.StatusSeeOther, unlock.Code)

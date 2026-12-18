@@ -115,6 +115,8 @@ func TestRecord_ActorFromPrincipal(t *testing.T) {
 		publicID  string
 	}{
 		{"user", uuid.New(), &session.Principal{UserID: f.user, Email: "ada@example.com", Source: session.SourceLocal}, audit.ActorUser, f.user, "ada@example.com", "usr_ada"},
+		{"staff in support", uuid.New(), &session.Principal{UserID: f.user, Email: "ada@example.com", Source: session.SourceOIDC,
+			Support: &session.Support{OrgID: uuid.New(), Mode: session.SupportRead, ExpiresAt: time.Now().Add(time.Hour)}}, audit.ActorStaff, f.user, "ada@example.com", "usr_ada"},
 		{"api key", keyOrg, &session.Principal{KeyID: key, KeyHint: "abcd", Source: session.SourceAPIKey}, audit.ActorAPIKey, key, "", "abcd"},
 		{"basic", uuid.New(), &session.Principal{Source: session.SourceBasic}, audit.ActorSystem, uuid.Nil, "", ""},
 		{"no principal", uuid.New(), nil, audit.ActorSystem, uuid.Nil, "", ""},

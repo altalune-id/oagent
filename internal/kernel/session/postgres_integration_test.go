@@ -174,3 +174,68 @@ func TestPostgresStore_DeleteByUserJoinsTheTransaction(t *testing.T) {
 	require.NoError(t, err)
 	assert.True(t, ok, "a rolled back removal keeps the session")
 }
+
+func TestPostgres_UpdateJoinsTx(t *testing.T) {
+	s, sqlDB, _ := newPGSessionStore(t)
+	store := withUsers{PostgresStore: s, db: sqlDB}
+	ctx := t.Context()
+	p := session.Principal{UserID: uuid.New(), Source: session.SourceLocal}
+	require.NoError(t, store.Save(ctx, "sid", p, time.Now().Add(time.Hour)))
+
+	rollback := errors.New("rollback")
+	err := db.RunInTx(ctx, db.Pool{W: sqlDB, R: sqlDB}, func(ctx context.Context) error {
+		next := p
+		next.Support = &session.Support{OrgID: uuid.New(), Reason: "why", Mode: session.SupportRead, ExpiresAt: time.Now().Add(time.Hour)}
+		require.NoError(t, s.Update(ctx, "sid", next))
+		return rollback
+	})
+	require.ErrorIs(t, err, rollback)
+	got, ok, err := s.Load(ctx, "sid")
+	require.NoError(t, err)
+	require.True(t, ok)
+	assert.Nil(t, got.Support, "a rolled back update leaves the old payload")
+}
+
+func TestPostgres_LoadForUpdateLocks(t *testing.T) {
+	s, sqlDB, _ := newPGSessionStore(t)
+	store := withUsers{PostgresStore: s, db: sqlDB}
+	ctx := t.Context()
+	pool := db.Pool{W: sqlDB, R: sqlDB}
+	p := session.Principal{UserID: uuid.New(), Source: session.SourceLocal, Email: "a@example.com"}
+	require.NoError(t, store.Save(ctx, "sid", p, time.Now().Add(time.Hour)))
+
+	locked, release := make(chan struct{}), make(chan struct{})
+	holder := make(chan error, 1)
+	go func() {
+		holder <- db.RunInTx(ctx, pool, func(ctx context.Context) error {
+			got, ok, err := s.LoadForUpdate(ctx, "sid")
+			if err != nil {
+				return err
+			}
+			if !ok || got.UserID != p.UserID {
+				return errors.New("not loaded")
+			}
+			close(locked)
+			<-release
+			return nil
+		})
+	}()
+	<-locked
+	err := db.RunInTx(ctx, pool, func(ctx context.Context) error {
+		tx, _ := db.CurrentTx(ctx)
+		if _, err := tx.ExecContext(ctx, `SET LOCAL lock_timeout = '100ms'`); err != nil {
+			return err
+		}
+		_, _, err := s.LoadForUpdate(ctx, "sid")
+		return err
+	})
+	pgErr, ok := errors.AsType[*pgconn.PgError](err)
+	require.True(t, ok, "a second locker waits; got %v", err)
+	assert.Equal(t, "55P03", pgErr.Code)
+	close(release)
+	require.NoError(t, <-holder)
+
+	_, ok, err = s.LoadForUpdate(ctx, "missing")
+	require.NoError(t, err)
+	assert.False(t, ok)
+}

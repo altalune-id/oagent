@@ -3,12 +3,13 @@ import { useAuthStore } from '~/stores/auth';
 
 export interface Caller {
   operator?: boolean;
+  staff?: boolean;
   permissions?: string[];
 }
 
 // can mirrors the server's permission check for the signed-in person; with nobody signed in the server decides.
 export function can(me: Caller | null | undefined, permission: string): boolean {
-  return !me || !!me.operator || grants(me.permissions ?? [], permission);
+  return !me || grants(me.permissions ?? [], permission);
 }
 
 // useCan follows the auth store and reports whether the signed-in person holds permission.

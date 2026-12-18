@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 
 	"altalune.id/oagent/internal/kernel/audit"
+	"altalune.id/oagent/internal/kernel/session"
 	"altalune.id/oagent/internal/kernel/tenant"
 )
 
@@ -16,6 +17,7 @@ type Auditor struct {
 	Err     error
 	Events  []audit.Event
 	Orgs    []tenant.Context
+	Actors  []session.Principal
 	Entries []audit.Entry
 	Next    audit.Cursor
 	Listed  []uuid.UUID
@@ -33,6 +35,7 @@ func (f *Auditor) Record(ctx context.Context, e audit.Event) error {
 	}
 	f.Events = append(f.Events, e)
 	f.Orgs = append(f.Orgs, tenant.Peek(ctx))
+	f.Actors = append(f.Actors, session.PrincipalFrom(ctx))
 	return nil
 }
 

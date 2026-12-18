@@ -588,3 +588,7 @@ func TestPostAccept_ShowsLimitRefusal(t *testing.T) {
 	_, err := f.members.Find(f.ctx, f.org, id)
 	assert.True(t, member.IsNotFoundError(err), "no membership row")
 }
+
+func (pt passThrough) RefreshSession(ctx context.Context, _ string, p session.Principal) (session.Principal, error) {
+	return pt.Refresh(ctx, p)
+}

@@ -8,6 +8,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	adminv1connect "altalune.id/oagent/gen/go/admin/v1/adminv1connect"
 	agentv1connect "altalune.id/oagent/gen/go/agent/v1/agentv1connect"
 	apikeyv1connect "altalune.id/oagent/gen/go/apikey/v1/apikeyv1connect"
 	approvalv1connect "altalune.id/oagent/gen/go/approval/v1/approvalv1connect"
@@ -57,6 +58,7 @@ type Client struct {
 	Approvals      approvalv1connect.ApprovalServiceClient
 	Knowledge      knowledgev1connect.KnowledgeServiceClient
 	Memory         memoryv1connect.MemoryServiceClient
+	Admin          adminv1connect.AdminServiceClient
 	Threads        threadv1connect.ThreadServiceClient
 }
 
@@ -86,6 +88,7 @@ func New(baseURL string, cred Credential) *Client {
 		Approvals:      approvalv1connect.NewApprovalServiceClient(httpClient, base, opts...),
 		Knowledge:      knowledgev1connect.NewKnowledgeServiceClient(httpClient, base, opts...),
 		Memory:         memoryv1connect.NewMemoryServiceClient(httpClient, base, opts...),
+		Admin:          adminv1connect.NewAdminServiceClient(httpClient, base, opts...),
 		Threads:        threadv1connect.NewThreadServiceClient(httpClient, base, opts...),
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -89,4 +90,31 @@ func TestSIDIntoAndFrom(t *testing.T) {
 	assert.Equal(t, "sid-1", sid)
 	_, ok = SIDFrom(SIDInto(context.Background(), ""))
 	assert.False(t, ok, "an empty sid is no sid")
+}
+
+func TestSupport_Live(t *testing.T) {
+	now := time.Now()
+	assert.True(t, (&Support{OrgID: uuid.New(), Mode: SupportRead, ExpiresAt: now.Add(time.Minute)}).Live(now))
+	assert.False(t, (&Support{OrgID: uuid.New(), Mode: SupportRead, ExpiresAt: now}).Live(now), "expiry is exclusive")
+	assert.False(t, (&Support{OrgID: uuid.New(), Mode: SupportRead, ExpiresAt: now.Add(-time.Minute)}).Live(now))
+	assert.False(t, (&Support{Mode: SupportRead, ExpiresAt: now.Add(time.Minute)}).Live(now), "no org")
+	var none *Support
+	assert.False(t, none.Live(now))
+	assert.Equal(t, 60*time.Minute, SupportTTL)
+}
+
+func TestPrincipal_ReadOnlyFromMode(t *testing.T) {
+	exp := time.Now().Add(time.Hour)
+	assert.True(t, Principal{Support: &Support{OrgID: uuid.New(), Mode: SupportRead, ExpiresAt: exp}}.ReadOnly())
+	assert.True(t, Principal{Support: &Support{OrgID: uuid.New(), Mode: SupportMode("future"), ExpiresAt: exp}}.ReadOnly(), "an unknown stored mode is read-only")
+	assert.True(t, Principal{Support: &Support{OrgID: uuid.New(), ExpiresAt: exp}}.ReadOnly(), "an empty mode is read-only")
+	assert.False(t, Principal{}.ReadOnly())
+	assert.True(t, SupportRead.ReadOnly())
+}
+
+func TestPrincipal_WithoutAuthorityKeepsSupport(t *testing.T) {
+	sup := &Support{OrgID: uuid.New(), Mode: SupportRead, ExpiresAt: time.Now().Add(time.Hour)}
+	p := Principal{UserID: uuid.New(), Staff: true, Support: sup}.withoutAuthority()
+	assert.False(t, p.Staff)
+	assert.Equal(t, sup, p.Support)
 }

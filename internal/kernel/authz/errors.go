@@ -22,9 +22,22 @@ func IsForbiddenError(err error) bool {
 
 // ToAppError maps ForbiddenError to the canonical Forbidden envelope.
 func (e *ForbiddenError) ToAppError() *apperror.AppError {
+	if e.Permission == StaffOnly {
+		return apperror.New(apperror.CodeSupportStaffOnly, "Only staff can do this").WithCause(e)
+	}
 	ae := apperror.New(apperror.CodeForbidden, "You do not have permission to do this").WithCause(e)
 	if e.Permission == "" {
 		return ae
 	}
 	return ae.WithMeta(map[string]string{"permission": e.Permission})
+}
+
+// SupportReadOnlyError refuses a change, or a call outside the support scopes, made in a support session.
+type SupportReadOnlyError struct{}
+
+func (*SupportReadOnlyError) Error() string { return "authz: support sessions are read-only" }
+
+// ToAppError maps SupportReadOnlyError to the SupportReadOnly envelope.
+func (e *SupportReadOnlyError) ToAppError() *apperror.AppError {
+	return apperror.New(apperror.CodeSupportReadOnly, "Support sessions are read-only").WithCause(e)
 }

@@ -2,6 +2,7 @@ package session
 
 import (
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -74,4 +75,34 @@ func TestCodec_OpenRejectsNonPrincipal(t *testing.T) {
 	_, err = openPrincipal(s, "sid-1", blob)
 	require.Error(t, err)
 	assert.False(t, sealer.IsOpenFailedError(err))
+}
+
+func TestCodec_SupportRoundTrips(t *testing.T) {
+	s := newSealer(t)
+	sup := &Support{OrgID: uuid.New(), Reason: "ticket 42", Mode: SupportRead, ExpiresAt: time.Now().Add(time.Hour).UTC().Truncate(time.Second)}
+	blob, err := sealPrincipal(s, "sid-sup", Principal{UserID: uuid.New(), Source: SourceLocal, Support: sup})
+	require.NoError(t, err)
+	got, err := openPrincipal(s, "sid-sup", blob)
+	require.NoError(t, err)
+	require.NotNil(t, got.Support)
+	assert.Equal(t, *sup, *got.Support)
+
+	blob, err = sealPrincipal(s, "sid-none", Principal{UserID: uuid.New(), Source: SourceLocal})
+	require.NoError(t, err)
+	got, err = openPrincipal(s, "sid-none", blob)
+	require.NoError(t, err)
+	assert.Nil(t, got.Support)
+}
+
+// SECURITY: staff is checked on every request, so a stored payload never claims it.
+func TestCodec_StaffNeverPersisted(t *testing.T) {
+	s := newSealer(t)
+	blob, err := sealPrincipal(s, "sid-staff", Principal{UserID: uuid.New(), Source: SourceLocal, Staff: true})
+	require.NoError(t, err)
+	got, err := openPrincipal(s, "sid-staff", blob)
+	require.NoError(t, err)
+	assert.False(t, got.Staff)
+	plain, err := s.Open(blob, []byte("sid-staff"))
+	require.NoError(t, err)
+	assert.NotContains(t, string(plain), "Staff")
 }

@@ -111,6 +111,25 @@ func (s *postgresStore) RecordSignIn(ctx context.Context, id uuid.UUID, at time.
 	return nil
 }
 
+// SetSuspended sets only the user's suspended_at; nil clears it.
+func (s *postgresStore) SetSuspended(ctx context.Context, id uuid.UUID, at *time.Time) error {
+	stmt := s.users.UPDATE(s.users.SuspendedAt).
+		SET(nullTime(at)).
+		WHERE(s.users.ID.EQ(postgres.UUID(id))).
+		RETURNING(s.users.ID)
+	var row struct {
+		ID uuid.UUID `alias:"users.id"`
+	}
+	err := db.Write(ctx, s.pool, func(q qrm.DB) error { return stmt.QueryContext(ctx, q, &row) })
+	switch {
+	case db.IsNoRows(err):
+		return &NotFoundError{}
+	case err != nil:
+		return fmt.Errorf("user.postgres: SetSuspended: %w", err)
+	}
+	return nil
+}
+
 // SetPasswordHash updates only password_hash, so a stale read never writes back other columns.
 func (s *postgresStore) SetPasswordHash(ctx context.Context, id uuid.UUID, hash string) error {
 	stmt := s.users.UPDATE(s.users.PasswordHash, s.users.UpdatedAt).

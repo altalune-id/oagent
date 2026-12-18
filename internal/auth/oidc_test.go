@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"altalune.id/oagent/internal/kernel/authn"
 	"altalune.id/oagent/internal/kernel/limits"
 	"altalune.id/oagent/internal/kernel/session"
 	"altalune.id/oagent/internal/web"
@@ -486,4 +487,16 @@ func TestOIDCClaim_LimitRefusalNotice(t *testing.T) {
 	assert.Contains(t, body, "This organization has reached its limit of 5 members and pending invites.")
 	assert.Contains(t, body, "Error code: LIM001")
 	assert.Nil(t, cookieNamed(rec, session.CookieName), "not signed in")
+}
+
+func TestOIDCCallback_SuspendedNotice(t *testing.T) {
+	f := newOIDCWebFixture(t, false)
+	f.auth.oidcErr = &authn.SuspendedError{Contact: "help@example.com"}
+	c, state := f.start(t, "")
+	rec := f.callback("code=c1&state="+state, c)
+	assert.Equal(t, http.StatusForbidden, rec.Code)
+	body := rec.Body.String()
+	assert.Contains(t, body, "This account is suspended; contact help@example.com")
+	assert.Contains(t, body, "AUT008")
+	assert.Nil(t, cookieNamed(rec, session.CookieName))
 }

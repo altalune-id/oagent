@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 
 	"altalune.id/oagent/apperror"
+	adminv1connect "altalune.id/oagent/gen/go/admin/v1/adminv1connect"
 	agentv1connect "altalune.id/oagent/gen/go/agent/v1/agentv1connect"
 	apikeyv1connect "altalune.id/oagent/gen/go/apikey/v1/apikeyv1connect"
 	approvalv1connect "altalune.id/oagent/gen/go/approval/v1/approvalv1connect"
@@ -27,6 +28,7 @@ import (
 	threadv1connect "altalune.id/oagent/gen/go/thread/v1/threadv1connect"
 	webhookv1connect "altalune.id/oagent/gen/go/webhook/v1/webhookv1connect"
 	"altalune.id/oagent/gen/go/webtool/v1/webtoolv1connect"
+	"altalune.id/oagent/internal/admin"
 	"altalune.id/oagent/internal/agent"
 	"altalune.id/oagent/internal/apikey"
 	"altalune.id/oagent/internal/approval"
@@ -89,6 +91,7 @@ type Services struct {
 	Members       *member.Service
 	Invites       *invite.Service
 	Auth          *auth.Service
+	Admin         *admin.Service
 	Refs          Refs
 	// Passwords is true when console password sign-in is on.
 	Passwords bool
@@ -138,6 +141,7 @@ type Server struct {
 	MemorySvc        *memory.MemoryService
 	ApprovalSvc      *approval.ApprovalService
 	ThreadSvc        *run.ThreadService
+	AdminSvc         *admin.ControlPlane
 
 	OpenAPIEnabled   bool
 	OpenAPIBasicAuth *BasicAuth
@@ -211,6 +215,9 @@ func New(svcs Services, unexpected apperror.UnexpectedFunc, opts Options) *Serve
 	if svcs.Invites != nil {
 		s.InviteSvc = invite.NewControlPlane(svcs.Invites, svcs.Refs)
 	}
+	if svcs.Admin != nil {
+		s.AdminSvc = admin.NewControlPlane(svcs.Admin)
+	}
 	if svcs.Orgs != nil && svcs.Projects != nil && svcs.Users != nil {
 		s.AuthSvc = auth.NewControlPlane(svcs.Orgs, svcs.Projects, svcs.Users).WithProfiles(svcs.Auth).WithPasswords(svcs.Passwords)
 	}
@@ -270,6 +277,10 @@ func (s *Server) Handler(basePath string) http.Handler {
 		threadPath, threadHandler := threadv1connect.NewThreadServiceHandler(s.ThreadSvc, s.handlerOptions()...)
 		inner.Handle(threadPath, threadHandler)
 	}
+	if s.AdminSvc != nil {
+		adminPath, adminHandler := adminv1connect.NewAdminServiceHandler(s.AdminSvc, s.handlerOptions()...)
+		inner.Handle(adminPath, adminHandler)
+	}
 	if s.WebhookSvc != nil {
 		hookPath, hookHandler := webhookv1connect.NewWebhookServiceHandler(s.WebhookSvc, s.handlerOptions()...)
 		inner.Handle(hookPath, hookHandler)
@@ -316,7 +327,7 @@ func (s *Server) handlerOptions() []connect.HandlerOption {
 	if s.deadline > 0 {
 		ics = append(ics, requestDeadline(s.deadline, s.deadlineExempt))
 	}
-	ics = append(ics, Wrap(s.unexpected), authn.Interceptor(s.authn), tenantFromPrincipal(), s.validator.interceptor())
+	ics = append(ics, Wrap(s.unexpected), authn.Interceptor(s.authn), tenantFromPrincipal(s.authn.Permissions), s.validator.interceptor())
 	return []connect.HandlerOption{
 		connect.WithRecover(s.recoverPanic),
 		connect.WithInterceptors(ics...),

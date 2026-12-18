@@ -505,5 +505,13 @@
   "apperror.LIM002": "The limit target {key} is not valid",
   "apperror.LIM002_unknown_key": "There is no limit named {key}",
   "apperror.LIM002_unknown_plan": "There is no plan named {plan}",
-  "apperror.LIM002_subject": "The limit {key} does not apply to this kind of target"
+  "apperror.LIM002_subject": "The limit {key} does not apply to this kind of target",
+  "apperror.AUT008": "This account is suspended; contact support",
+  "apperror.USR005": "Staff accounts cannot be suspended",
+  "apperror.SUP001": "Support sessions are read-only",
+  "apperror.SUP002": "You cannot start a support session for this organization",
+  "apperror.SUP002_member": "You belong to this organization; open it directly instead of starting a support session",
+  "apperror.SUP003": "The support session has ended; start a new one",
+  "apperror.SUP004": "Only staff can do this",
+  "field.reason": "Reason"
 }

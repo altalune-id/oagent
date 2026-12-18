@@ -2,7 +2,7 @@ package views
 
 import "altalune.id/oagent/internal/web/layout"
 
-// SignInErrorData is a refused OIDC sign-in: Code is AUT005, AUT006, AUT007 or LIM001, and Reason is AUT005's.
+// SignInErrorData is a refused OIDC sign-in: Code is AUT005, AUT006, AUT007, AUT008 or LIM001, and Reason is AUT005's.
 type SignInErrorData struct {
 	Code    string
 	Reason  string
@@ -35,6 +35,8 @@ func (v SignInErrorData) copy() signInErrorCopy {
 		}
 	case v.Code == "LIM001":
 		return signInErrorCopy{title: "You can't join this organization", rest: v.Message}
+	case v.Code == "AUT008":
+		return signInErrorCopy{title: "You can't sign in here", rest: v.Message}
 	case v.Code == "AUT007" && v.PasswordOff:
 		return signInErrorCopy{
 			title: "This account uses another sign-in", lead: v.Email,

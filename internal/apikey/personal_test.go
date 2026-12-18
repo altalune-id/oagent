@@ -21,8 +21,13 @@ import (
 type roleKey struct{ org, user uuid.UUID }
 
 type fakeOwners struct {
-	roles map[roleKey]member.Role
-	err   error
+	roles     map[roleKey]member.Role
+	suspended map[uuid.UUID]bool
+	err       error
+}
+
+func (f *fakeOwners) Suspended(_ context.Context, userID uuid.UUID) (bool, error) {
+	return f.suspended[userID], f.err
 }
 
 func (f *fakeOwners) Role(_ context.Context, orgID, userID uuid.UUID) (member.Role, bool, error) {
@@ -266,4 +271,23 @@ func TestService_RevokePersonalOf(t *testing.T) {
 	_, err = newService(store, stubProjects{}).RevokePersonalOf(context.Background(), orgID, ownerID)
 	_, ok := apperror.AsAppError(err)
 	assert.True(t, ok, "got %v", err)
+}
+
+func TestAuthenticate_PersonalKeyOwnerSuspended(t *testing.T) {
+	orgID, owner := uuid.New(), uuid.New()
+	k, plain := personalKey(t, orgID, owner, "agent:read")
+	owners := &fakeOwners{suspended: map[uuid.UUID]bool{owner: true}}
+	owners.set(orgID, owner, member.RoleAdmin)
+	a := apikey.NewAuthenticator(&fakes.APIKeyStore{Key: k}, nil, apikey.NewScheme(""), owners, nil).WithContact("help@example.com")
+	_, err := a.Authenticate(context.Background(), keyCred(plain))
+	se, ok := errors.AsType[*authn.SuspendedError](err)
+	require.True(t, ok, "got %v", err)
+	assert.Equal(t, "help@example.com", se.Contact)
+
+	orgKey, orgPlain, err := apikey.NewScheme("").MintOrg(orgID, "ci", []string{"agent:read"}, apikey.ProjectGrant{All: true}, future(), time.Now().UTC())
+	require.NoError(t, err)
+	orgKey.CreatedBy = owner
+	a = apikey.NewAuthenticator(&fakes.APIKeyStore{Key: orgKey}, nil, apikey.NewScheme(""), owners, nil)
+	_, err = a.Authenticate(context.Background(), keyCred(orgPlain))
+	require.NoError(t, err, "an org key acts for the org, not its creator")
 }

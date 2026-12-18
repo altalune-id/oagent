@@ -55,6 +55,9 @@ func actorOf(p session.Principal) (ActorKind, uuid.UUID, string) {
 	if p.KeyID != uuid.Nil {
 		return ActorAPIKey, p.KeyID, ""
 	}
+	if p.IsPerson() && p.Support != nil {
+		return ActorStaff, p.UserID, p.Email
+	}
 	if p.IsPerson() {
 		return ActorUser, p.UserID, p.Email
 	}
