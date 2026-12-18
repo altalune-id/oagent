@@ -20,6 +20,7 @@ import (
 	"altalune.id/oagent/internal/ingest"
 	"altalune.id/oagent/internal/install"
 	"altalune.id/oagent/internal/kernel"
+	"altalune.id/oagent/internal/kernel/audit"
 	"altalune.id/oagent/internal/kernel/capabilities"
 	"altalune.id/oagent/internal/kernel/db"
 	"altalune.id/oagent/internal/kernel/limits"
@@ -53,6 +54,7 @@ const keyUsageInterval = 30 * time.Second
 // Services is every store and service the composition root wires.
 type Services struct {
 	Limits             *limits.Service
+	Audit              *audit.Writer
 	Admin              *admin.Service
 	OrgStore           org.Store
 	Orgs               *org.Service
@@ -130,14 +132,17 @@ func buildServices(k kernel.Kernel, cfg config.Config) *Services {
 	uow := db.NewTransactor(k.Pool)
 	caps := capabilities.From(capabilitiesConfig(cfg))
 	lim := limits.NewService(limits.NewStore(k.Pool, cfg.Postgres.Schema, cfg.Postgres.TablePrefix), limitsConfig(cfg))
+	auditor := audit.NewWriter(k.Pool, cfg.Postgres.Schema, cfg.Postgres.TablePrefix)
 	projects := project.NewService(projectStore, uow, k.Reporter.Unexpected).WithLimits(lim)
 	users := user.NewService(user.NewStore(k.Pool, cfg.Postgres.Schema, cfg.Postgres.TablePrefix), k.Reporter.Unexpected)
 	members := member.NewService(member.NewStore(k.Pool, cfg.Postgres.Schema, cfg.Postgres.TablePrefix), uow, k.Reporter.Unexpected).
 		WithOperatorSupport(caps.OperatorOrgSupport).
 		WithLimits(lim).
-		WithStaff(caps.Staff)
+		WithStaff(caps.Staff).
+		WithAuditor(auditor)
 	orgs := org.NewService(orgStore, uow, k.Reporter.Unexpected).
 		WithCreation(caps.OrgCreation).
+		WithAuditor(auditor).
 		WithLimits(lim).
 		WithStaffLookup(members).
 		WithMemberRoles(orgMemberRoles{members: members}).
@@ -176,7 +181,8 @@ func buildServices(k kernel.Kernel, cfg config.Config) *Services {
 	owners := ownerRoles{members: members}
 	apiKeys := apikey.NewService(apiKeyStore, keyScheme, projectIDs{projects: projects}, k.Reporter.Unexpected).
 		WithOwnerRoles(owners).
-		WithPersonalKeys(caps.PersonalKeys)
+		WithPersonalKeys(caps.PersonalKeys).
+		WithAuditor(auditor, uow)
 	keyUsage := usage.New("apikey-usage", apiKeyStore, keyUsageInterval, k.Log)
 	keyAuthn := apikey.NewAuthenticator(apiKeyStore, keyUsage, keyScheme, owners, k.Reporter.Unexpected)
 	sessions := buildSessionStore(k, cfg, sl, secretsLog(k.Log, caps))
@@ -195,7 +201,7 @@ func buildServices(k kernel.Kernel, cfg config.Config) *Services {
 		From:       cfg.Mail.From,
 		BaseURL:    publicBase(cfg.HTTP),
 		Unexpected: k.Reporter.Unexpected,
-	}).WithLimits(lim)
+	}).WithLimits(lim).WithAuditor(auditor)
 	authn := auth.NewService(auth.Deps{
 		Users:      users,
 		Members:    members,
@@ -224,6 +230,7 @@ func buildServices(k kernel.Kernel, cfg config.Config) *Services {
 	svcs := &Services{
 		ConsoleURL:         publicBase(cfg.HTTP) + "/console",
 		Limits:             lim,
+		Audit:              auditor,
 		OrgStore:           orgStore,
 		Orgs:               orgs,
 		ProjectStore:       projectStore,
@@ -286,7 +293,7 @@ func buildServices(k kernel.Kernel, cfg config.Config) *Services {
 	installer.WithTerms(svcs.Legal)
 	svcs.Memory = memoryService(svcs, cfg, uow, k.Reporter.Unexpected)
 	svcs.Agents.WithMemory(grantMemory{memory: svcs.Memory})
-	svcs.Admin = admin.NewService(lim, adminRefs{publicIDs: newPublicIDs(svcs)})
+	svcs.Admin = admin.NewService(lim, adminRefs{publicIDs: newPublicIDs(svcs)}).WithAuditor(auditor, uow, systemOrgID{orgs: orgs})
 	return svcs
 }
 
@@ -359,6 +366,14 @@ func (d memberDirectory) UserPublicID(ctx context.Context, id uuid.UUID) (string
 		return "", err
 	}
 	return u.PublicID, nil
+}
+
+func (d memberDirectory) UserRef(ctx context.Context, id uuid.UUID) (publicID, email string, err error) {
+	u, err := d.users.ByID(ctx, id)
+	if err != nil {
+		return "", "", err
+	}
+	return u.PublicID, u.Email, nil
 }
 
 func (d memberDirectory) OrgIDByPublicID(ctx context.Context, publicID string) (uuid.UUID, error) {

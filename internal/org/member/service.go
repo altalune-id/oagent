@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"altalune.id/oagent/apperror"
+	"altalune.id/oagent/internal/kernel/audit"
 	"altalune.id/oagent/internal/kernel/authz"
 	"altalune.id/oagent/internal/kernel/db"
 	"altalune.id/oagent/internal/kernel/limits"
@@ -31,6 +32,7 @@ type Service struct {
 	afterLock  func()
 	opSupport  bool
 	limits     Limits
+	auditor    Auditor
 	systemOrg  SystemOrg
 	staff      bool
 }
@@ -61,6 +63,12 @@ func (s *Service) WithOperatorSupport(on bool) *Service {
 // WithLimits makes every membership insert check the user.orgs_joined and org.members limits.
 func (s *Service) WithLimits(l Limits) *Service {
 	s.limits = l
+	return s
+}
+
+// WithAuditor records every membership change; it needs WithDirectory to name the person.
+func (s *Service) WithAuditor(a Auditor) *Service {
+	s.auditor = a
 	return s
 }
 
@@ -234,6 +242,10 @@ func (s *Service) SetRole(ctx context.Context, r Requester, orgID, userID uuid.U
 			if from == to {
 				return nil
 			}
+			detail := map[string]string{"from_role": string(from), "to_role": string(to)}
+			if err := s.audit(ctx, orgID, userID, "member.role_changed", detail); err != nil {
+				return err
+			}
 			return s.roleChanged(ctx, orgID, userID, to, !scope.Covers(BuiltinPermissions(to), BuiltinPermissions(from)))
 		})
 	if err != nil {
@@ -246,8 +258,11 @@ func (s *Service) SetRole(ctx context.Context, r Requester, orgID, userID uuid.U
 func (s *Service) Remove(ctx context.Context, r Requester, orgID, userID uuid.UUID) error {
 	ctx = tenant.WithOrg(ctx, orgID)
 	err := s.guarded(ctx, orgID, userID, LastOwnerRemove, s.authorizer(r, orgID, ""),
-		func(ctx context.Context, _ *Membership) error {
+		func(ctx context.Context, m *Membership) error {
 			if err := s.store.Delete(ctx, orgID, userID); err != nil {
+				return err
+			}
+			if err := s.audit(ctx, orgID, userID, "member.removed", map[string]string{"role": string(m.Role)}); err != nil {
 				return err
 			}
 			return s.removed(ctx, orgID, userID)
@@ -262,8 +277,11 @@ func (s *Service) Remove(ctx context.Context, r Requester, orgID, userID uuid.UU
 func (s *Service) Leave(ctx context.Context, orgID, userID uuid.UUID) error {
 	ctx = tenant.WithOrg(ctx, orgID)
 	err := s.guarded(ctx, orgID, userID, LastOwnerLeave, nil,
-		func(ctx context.Context, _ *Membership) error {
+		func(ctx context.Context, m *Membership) error {
 			if err := s.store.Delete(ctx, orgID, userID); err != nil {
+				return err
+			}
+			if err := s.audit(ctx, orgID, userID, "member.left", map[string]string{"role": string(m.Role)}); err != nil {
 				return err
 			}
 			return s.revokeKeys(ctx, orgID, userID)
@@ -292,7 +310,10 @@ func (s *Service) AddExisting(ctx context.Context, r Requester, orgID, userID uu
 		if err := s.checkJoin(ctx, orgID, userID); err != nil {
 			return err
 		}
-		return s.store.Add(ctx, m)
+		if err := s.store.Add(ctx, m); err != nil {
+			return err
+		}
+		return s.audit(ctx, orgID, userID, "member.added", map[string]string{"role": string(role)})
 	})
 	if err != nil {
 		return nil, s.errOrReport(ctx, "member: add existing", err)
@@ -312,7 +333,10 @@ func (s *Service) AddFromInvite(ctx context.Context, orgID, userID uuid.UUID, ro
 			return err
 		}
 		added, err = s.store.AddIfAbsent(ctx, m)
-		return err
+		if err != nil || !added {
+			return err
+		}
+		return s.audit(ctx, orgID, userID, "member.added", map[string]string{"role": string(role), "via": "invite"})
 	})
 	if err != nil {
 		return false, s.errOrReport(ctx, "member: add from invite", err)
@@ -417,6 +441,21 @@ func (s *Service) actor(ctx context.Context, r Requester, orgID uuid.UUID, owner
 		return Actor{}, err
 	}
 	return a, nil
+}
+
+func (s *Service) audit(ctx context.Context, orgID, userID uuid.UUID, action string, detail map[string]string) error {
+	if s.auditor == nil {
+		return nil
+	}
+	if s.directory == nil {
+		return errNoDirectory
+	}
+	publicID, email, err := s.directory.UserRef(ctx, userID)
+	if err != nil {
+		return fmt.Errorf("member: audit target: %w", err)
+	}
+	detail["email"] = email
+	return s.auditor.Record(ctx, audit.Event{OrgID: orgID, Action: action, TargetKind: "user", TargetID: publicID, Detail: detail})
 }
 
 func (s *Service) removed(ctx context.Context, orgID, userID uuid.UUID) error {

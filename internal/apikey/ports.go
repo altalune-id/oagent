@@ -5,6 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"altalune.id/oagent/internal/kernel/audit"
 	"altalune.id/oagent/internal/org/member"
 )
 
@@ -27,4 +28,9 @@ type Refs interface {
 	ResourceID(ctx context.Context, orgID uuid.UUID, publicID string) (id uuid.UUID, ok bool, err error)
 	// ResourcePublicID reports ok false for a resource that no longer exists.
 	ResourcePublicID(ctx context.Context, orgID, id uuid.UUID) (publicID string, ok bool, err error)
+}
+
+// Auditor records a key created or revoked; it joins the transaction on ctx.
+type Auditor interface {
+	Record(ctx context.Context, e audit.Event) error
 }

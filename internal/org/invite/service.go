@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"altalune.id/oagent/apperror"
+	"altalune.id/oagent/internal/kernel/audit"
 	"altalune.id/oagent/internal/kernel/db"
 	"altalune.id/oagent/internal/kernel/events"
 	"altalune.id/oagent/internal/kernel/limits"
@@ -53,6 +54,7 @@ type Service struct {
 	now        func() time.Time
 	afterLive  func()
 	limits     Limits
+	auditor    Auditor
 }
 
 // NewService builds a Service from d.
@@ -66,6 +68,12 @@ func NewService(d Deps) *Service {
 // WithClock sets the clock the service reads.
 func (s *Service) WithClock(now func() time.Time) *Service {
 	s.now = now
+	return s
+}
+
+// WithAuditor records every invite sent, resent or revoked.
+func (s *Service) WithAuditor(a Auditor) *Service {
+	s.auditor = a
 	return s
 }
 
@@ -100,7 +108,10 @@ func (s *Service) Create(ctx context.Context, r member.Requester, orgID uuid.UUI
 		}
 		inv.Role = role
 		out, err = s.issue(ctx, inv)
-		return err
+		if err != nil {
+			return err
+		}
+		return s.audit(ctx, "invite.sent", inv)
 	})
 	if err != nil {
 		return nil, s.errOrReport(ctx, "invite: create", err)
@@ -194,7 +205,10 @@ func (s *Service) Resend(ctx context.Context, r member.Requester, orgID, inviteI
 			}
 		}
 		out, err = s.issue(ctx, inv)
-		return err
+		if err != nil {
+			return err
+		}
+		return s.audit(ctx, "invite.resent", inv)
 	})
 	if err != nil {
 		return nil, s.errOrReport(ctx, "invite: resend", err)
@@ -273,7 +287,10 @@ func (s *Service) ConfirmDraft(ctx context.Context, r member.Requester, orgID, i
 			return err
 		}
 		out, err = s.issue(ctx, inv)
-		return err
+		if err != nil {
+			return err
+		}
+		return s.audit(ctx, "invite.sent", inv)
 	})
 	if err != nil {
 		return nil, s.errOrReport(ctx, "invite: confirm draft", err)
@@ -500,10 +517,17 @@ func (s *Service) locked(ctx context.Context, r member.Requester, orgID, inviteI
 
 func (s *Service) revoke(ctx context.Context, r member.Requester, orgID, inviteID uuid.UUID, draft bool) error {
 	err := s.uow.RunInTx(ctx, func(ctx context.Context) error {
-		if _, err := s.locked(ctx, r, orgID, inviteID, draft); err != nil {
+		inv, err := s.locked(ctx, r, orgID, inviteID, draft)
+		if err != nil {
 			return err
 		}
-		return s.store.Revoke(ctx, inviteID, s.now())
+		if err := s.store.Revoke(ctx, inviteID, s.now()); err != nil {
+			return err
+		}
+		if draft {
+			return nil
+		}
+		return s.audit(ctx, "invite.revoked", inv)
 	})
 	if err != nil {
 		return s.errOrReport(ctx, "invite: revoke", err)
@@ -536,6 +560,16 @@ func (s *Service) issue(ctx context.Context, inv *Invite) (*Created, error) {
 		return nil, err
 	}
 	return &Created{Invite: inv, Link: link}, nil
+}
+
+func (s *Service) audit(ctx context.Context, action string, inv *Invite) error {
+	if s.auditor == nil {
+		return nil
+	}
+	return s.auditor.Record(ctx, audit.Event{
+		OrgID: inv.OrgID, Action: action, TargetKind: "invite", TargetID: inv.PublicID,
+		Detail: map[string]string{"email": inv.Email, "role": string(inv.Role)},
+	})
 }
 
 func (s *Service) emit(ctx context.Context, orgID uuid.UUID, t events.Type, data any) error {

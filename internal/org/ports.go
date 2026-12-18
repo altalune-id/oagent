@@ -5,6 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"altalune.id/oagent/internal/kernel/audit"
 	"altalune.id/oagent/internal/kernel/limits"
 )
 
@@ -22,4 +23,10 @@ type Limits interface {
 // Staff tells whether a person is staff, who are exempt from the user limits.
 type Staff interface {
 	IsStaff(ctx context.Context, userID uuid.UUID) (bool, error)
+}
+
+// Auditor records an org change, joining the transaction on ctx, and pages an org's activity newest first.
+type Auditor interface {
+	Record(ctx context.Context, e audit.Event) error
+	List(ctx context.Context, orgID uuid.UUID, after audit.Cursor, limit int) ([]audit.Entry, audit.Cursor, error)
 }

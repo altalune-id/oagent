@@ -8,7 +8,9 @@ import (
 	"github.com/google/uuid"
 
 	"altalune.id/oagent/apperror"
+	"altalune.id/oagent/internal/kernel/audit"
 	"altalune.id/oagent/internal/kernel/authz"
+	"altalune.id/oagent/internal/kernel/db"
 	"altalune.id/oagent/internal/kernel/tenant"
 	"altalune.id/oagent/internal/org/member"
 	"altalune.id/oagent/scope"
@@ -23,6 +25,8 @@ type Service struct {
 	projects     Projects
 	owners       OwnerRoles
 	personalKeys bool
+	auditor      Auditor
+	uow          db.Transactor
 	unexpected   apperror.UnexpectedFunc
 	now          func() time.Time
 }
@@ -41,6 +45,12 @@ func NewService(store Store, scheme Scheme, projects Projects, unexpected apperr
 // WithOwnerRoles sets the port personal keys check their owner's role against.
 func (s *Service) WithOwnerRoles(owners OwnerRoles) *Service {
 	s.owners = owners
+	return s
+}
+
+// WithAuditor records every key created or revoked, each with its change in one unit of work on uow.
+func (s *Service) WithAuditor(a Auditor, uow db.Transactor) *Service {
+	s.auditor, s.uow = a, uow
 	return s
 }
 
@@ -90,7 +100,7 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (*APIKey, strin
 			return nil, "", err
 		}
 		k.CreatedBy = req.CreatedBy
-		err = s.store.Save(ctx, k)
+		err = s.saveAudited(ctx, k, "apikey.created")
 		if IsHintTakenError(err) {
 			continue
 		}
@@ -221,7 +231,7 @@ func (s *Service) revoke(ctx context.Context, orgID uuid.UUID, k *APIKey, viewer
 		return &authz.ForbiddenError{Permission: scope.ApikeyWrite}
 	}
 	k.Revoke(s.now())
-	if err := s.store.Save(ctx, k); err != nil {
+	if err := s.saveAudited(ctx, k, "apikey.revoked"); err != nil {
 		return s.errOrReport(ctx, "apikey: revoke", err)
 	}
 	return nil
@@ -247,6 +257,21 @@ func (s *Service) RevokePersonalOf(ctx context.Context, orgID, userID uuid.UUID)
 		return 0, s.errOrReport(ctx, "apikey: revoke personal keys", err)
 	}
 	return n, nil
+}
+
+func (s *Service) saveAudited(ctx context.Context, k *APIKey, action string) error {
+	if s.auditor == nil {
+		return s.store.Save(ctx, k)
+	}
+	return s.uow.RunInTx(ctx, func(ctx context.Context) error {
+		if err := s.store.Save(ctx, k); err != nil {
+			return err
+		}
+		return s.auditor.Record(ctx, audit.Event{
+			OrgID: k.OrgID, ProjectID: k.ProjectID, Action: action, TargetKind: "api_key", TargetID: k.SecretHint,
+			Detail: map[string]string{"name": k.Name, "kind": string(k.Kind)},
+		})
+	})
 }
 
 func visibleTo(k *APIKey, viewer uuid.UUID) bool {

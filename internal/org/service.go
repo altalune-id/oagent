@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 
 	"altalune.id/oagent/apperror"
+	"altalune.id/oagent/internal/kernel/audit"
 	"altalune.id/oagent/internal/kernel/db"
 	"altalune.id/oagent/internal/kernel/limits"
 	"altalune.id/oagent/internal/kernel/tenant"
@@ -25,11 +26,18 @@ type Service struct {
 	memberRoles     MemberRoles
 	limits          Limits
 	staff           Staff
+	auditor         Auditor
 }
 
 // NewService builds a Service over store; Create runs as one unit of work on uow and is allowed until WithCreation(false).
 func NewService(store Store, uow db.Transactor, unexpected apperror.UnexpectedFunc) *Service {
 	return &Service{store: store, uow: uow, unexpected: unexpected, creationAllowed: true}
+}
+
+// WithAuditor records every change to an org's name or slug.
+func (s *Service) WithAuditor(a Auditor) *Service {
+	s.auditor = a
+	return s
 }
 
 // WithCreation sets whether Create may add orgs; boot passes the OrgCreation capability.
@@ -257,17 +265,50 @@ func (s *Service) IDs(ctx context.Context) ([]uuid.UUID, error) {
 // Update changes an org's display name and slug.
 func (s *Service) Update(ctx context.Context, id uuid.UUID, name, slug string) (*Org, error) {
 	ctx = tenant.WithOrg(ctx, id)
-	o, err := s.store.ByID(ctx, id)
+	var out *Org
+	err := s.uow.RunInTx(ctx, func(ctx context.Context) error {
+		o, err := s.store.ByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		detail := map[string]string{}
+		fromName, fromSlug := o.Name, o.Slug
+		if err := o.Update(name, slug); err != nil {
+			return err
+		}
+		if o.Name != fromName {
+			detail["from_name"], detail["to_name"] = fromName, o.Name
+		}
+		if o.Slug != fromSlug {
+			detail["from_slug"], detail["to_slug"] = fromSlug, o.Slug
+		}
+		if err := s.store.Save(ctx, o); err != nil {
+			return err
+		}
+		out = o
+		if s.auditor == nil || len(detail) == 0 {
+			return nil
+		}
+		detail["name"] = o.Name
+		return s.auditor.Record(ctx, audit.Event{OrgID: o.ID, Action: "org.updated", TargetKind: "org", TargetID: o.PublicID, Detail: detail})
+	})
 	if err != nil {
 		return nil, s.errOrReport(ctx, "org: update", err)
 	}
-	if err := o.Update(name, slug); err != nil {
-		return nil, err
+	return out, nil
+}
+
+// ListActivity returns up to limit of orgID's audit entries after the cursor, newest first, and the next page's cursor.
+func (s *Service) ListActivity(ctx context.Context, orgID uuid.UUID, after audit.Cursor, limit int) ([]audit.Entry, audit.Cursor, error) {
+	if s.auditor == nil {
+		return nil, audit.Cursor{}, nil
 	}
-	if err := s.store.Save(ctx, o); err != nil {
-		return nil, s.errOrReport(ctx, "org: update", err)
+	ctx = tenant.WithOrg(ctx, orgID)
+	out, next, err := s.auditor.List(ctx, orgID, after, limit)
+	if err != nil {
+		return nil, audit.Cursor{}, s.errOrReport(ctx, "org: list activity", err)
 	}
-	return o, nil
+	return out, next, nil
 }
 
 func (s *Service) errOrReport(ctx context.Context, message string, err error) error {

@@ -65,7 +65,7 @@ func allProcedures() []string {
 
 func TestEveryRPCHasAPermission(t *testing.T) {
 	procs := allProcedures()
-	require.Len(t, procs, 104, "Org 4, Project 5, Agent 8, APIKey 3, Webhook 11, Auth 6, Member 4, Invite 7, ModelProvider 5, McpServer 6, Thread 6, Channel 7, EndUser 3, Approval 3, Knowledge 13, Memory 7, WebTool 6")
+	require.Len(t, procs, 105, "Org 5, Project 5, Agent 8, APIKey 3, Webhook 11, Auth 6, Member 4, Invite 7, ModelProvider 5, McpServer 6, Thread 6, Channel 7, EndUser 3, Approval 3, Knowledge 13, Memory 7, WebTool 6")
 	table := Table()
 	for _, proc := range procs {
 		perms := table[proc]
@@ -87,6 +87,7 @@ func TestPermissionTable_Spec15(t *testing.T) {
 		"/org.v1.OrgService/CreateOrg":                               "org:write",
 		"/org.v1.OrgService/ListOrgs":                                "org:read",
 		"/org.v1.OrgService/UpdateOrg":                               "org:write",
+		"/org.v1.OrgService/ListOrgActivity":                         "member:write",
 		"/project.v1.ProjectService/UpdateProject":                   "project:write",
 		"/project.v1.ProjectService/UpdateProjectEnvironment":        "project:write",
 		"/project.v1.ProjectService/ListProjects":                    "project:read",

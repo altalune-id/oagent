@@ -210,6 +210,10 @@ func (d fakeDirectory) UserPublicID(_ context.Context, id uuid.UUID) (string, er
 	return "pub-" + id.String()[:8], d.publicErr
 }
 
+func (d fakeDirectory) UserRef(_ context.Context, id uuid.UUID) (publicID, email string, err error) {
+	return "pub-" + id.String()[:8], id.String()[:8] + "@example.com", d.publicErr
+}
+
 func (d fakeDirectory) OrgIDByPublicID(_ context.Context, publicID string) (uuid.UUID, error) {
 	if id, ok := d.orgs[publicID]; ok {
 		return id, nil

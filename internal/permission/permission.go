@@ -26,10 +26,11 @@ import (
 // Table maps every procedure to the permissions its caller must hold, all of them. SECURITY: a missing or empty entry is denied.
 func Table() map[string][]string {
 	return map[string][]string{
-		orgv1connect.OrgServiceCreateOrgProcedure: {scope.OrgWrite},
-		orgv1connect.OrgServiceGetOrgProcedure:    {scope.OrgRead},
-		orgv1connect.OrgServiceListOrgsProcedure:  {scope.OrgRead},
-		orgv1connect.OrgServiceUpdateOrgProcedure: {scope.OrgWrite},
+		orgv1connect.OrgServiceCreateOrgProcedure:       {scope.OrgWrite},
+		orgv1connect.OrgServiceGetOrgProcedure:          {scope.OrgRead},
+		orgv1connect.OrgServiceListOrgsProcedure:        {scope.OrgRead},
+		orgv1connect.OrgServiceUpdateOrgProcedure:       {scope.OrgWrite},
+		orgv1connect.OrgServiceListOrgActivityProcedure: {scope.MemberWrite},
 
 		projectv1connect.ProjectServiceCreateProjectProcedure:            {scope.ProjectWrite},
 		projectv1connect.ProjectServiceGetProjectProcedure:               {scope.ProjectRead},

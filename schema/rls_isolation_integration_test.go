@@ -211,6 +211,9 @@ func rlsInserts() []rlsInsert {
 		}, func(tn rlsTenant, _ string) []any {
 			return []any{tn.endpoint, "w" + id()[:12], tn.org, tn.project, now}
 		}},
+		{"audit_events", func(s string) string {
+			return `INSERT INTO ` + s + `.audit_events (id, public_id, org_id, actor_kind, action, occurred_at) VALUES ($1, $2, $3, 'system', 'org.updated', $4)`
+		}, func(tn rlsTenant, _ string) []any { return []any{uuid.New(), "e" + id()[:12], tn.org, now} }},
 		{"webhook_deliveries", func(s string) string {
 			return `INSERT INTO ` + s + `.webhook_deliveries (id, org_id, project_id, endpoint_id, delivery_id, event_id, event_type, attempt, duration_ms, created_at) VALUES ($1, $2, $3, $4, $1, $1, 'agent.created', 1, 1, $5)`
 		}, func(tn rlsTenant, _ string) []any { return []any{uuid.New(), tn.org, tn.project, tn.endpoint, now} }},
@@ -319,7 +322,7 @@ func TestRLS_EveryOrgOwnedTableIsolatesTenants(t *testing.T) {
 			assert.Positive(t, before)
 		})
 	}
-	assert.Equal(t, 31, tables, "every org-owned table is covered")
+	assert.Equal(t, 32, tables, "every org-owned table is covered")
 }
 
 // SECURITY: a user-only scope reads its own memberships and orgs, but every write needs the org itself.

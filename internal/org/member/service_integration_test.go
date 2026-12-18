@@ -13,11 +13,13 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"altalune.id/oagent/apperror"
+	"altalune.id/oagent/internal/kernel/audit"
 	"altalune.id/oagent/internal/kernel/authz"
 	"altalune.id/oagent/internal/kernel/db"
 	"altalune.id/oagent/internal/kernel/limits"
 	"altalune.id/oagent/internal/kernel/tenant"
 	"altalune.id/oagent/internal/org/member"
+	"altalune.id/oagent/internal/testutil/fakes"
 )
 
 func (f *memberFixture) service() *member.Service {
@@ -230,4 +232,26 @@ func TestAddExisting_LimitRefusalLeavesNoRow(t *testing.T) {
 
 	_, err = f.store.Find(f.in(o.ID), o.ID, joiner.ID)
 	assert.True(t, member.IsNotFoundError(err), "no membership row")
+}
+
+func TestAudit_FailedWriteRollsBackTheRoleChange(t *testing.T) {
+	f := newMemberFixture(t)
+	o, owner, target := f.org(), f.user(), f.user()
+	f.add(o.ID, owner.ID, member.RoleOwner)
+	f.add(o.ID, target.ID, member.RoleMember)
+	auditor := &fakes.Auditor{Err: errors.New("audit down")}
+	svc := f.service().WithDirectory(fakeDirectory{}).WithAuditor(auditor)
+
+	_, err := svc.SetRole(f.ctx, member.Requester{UserID: owner.ID}, o.ID, target.ID, member.RoleAdmin)
+	require.Error(t, err)
+	m, err := f.store.Find(f.in(o.ID), o.ID, target.ID)
+	require.NoError(t, err)
+	assert.Equal(t, member.RoleMember, m.Role, "the role change rolled back with the audit row")
+
+	svc.WithAuditor(audit.NewWriter(f.pool, f.schema, ""))
+	_, err = svc.SetRole(f.ctx, member.Requester{UserID: owner.ID}, o.ID, target.ID, member.RoleAdmin)
+	require.NoError(t, err)
+	var action string
+	require.NoError(t, f.admin.QueryRowContext(f.ctx, `SELECT action FROM `+f.schema+`.audit_events WHERE org_id = $1`, o.ID).Scan(&action))
+	assert.Equal(t, "member.role_changed", action)
 }

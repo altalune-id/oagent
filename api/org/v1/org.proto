@@ -36,6 +36,7 @@ service OrgService {
     };
   }
   rpc UpdateOrg(UpdateOrgRequest) returns (UpdateOrgResponse);
+  rpc ListOrgActivity(ListOrgActivityRequest) returns (ListOrgActivityResponse);
 }
 
 message Org {
@@ -98,4 +99,41 @@ message UpdateOrgRequest {
 
 message UpdateOrgResponse {
   Org org = 1;
+}
+
+// AuditEvent is one recorded change: who acted, what they did and to what.
+message AuditEvent {
+  string id = 1;
+  google.protobuf.Timestamp occurred_at = 2;
+  // user, staff, api_key or system.
+  string actor_kind = 3;
+  // actor_id is the person's id, or the key's secret hint; empty for system.
+  string actor_id = 4;
+  string actor_email = 5;
+  string action = 6;
+  string target_kind = 7;
+  string target_id = 8;
+  string project_id = 9;
+  string reason = 10;
+  map<string, string> detail = 11;
+}
+
+message ListOrgActivityRequest {
+  string org_id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.public_id) = true
+  ];
+  int32 page_size = 2 [
+    (buf.validate.field).int32.gte = 0,
+    (buf.validate.field).int32.lte = 100
+  ];
+  string page_token = 3 [
+    (buf.validate.field).cel = {id: "audit.page_token.max_len.200", expression: "this.size() <= 200 ? '' : 'must be at most 200 characters'"}
+  ];
+}
+
+message ListOrgActivityResponse {
+  repeated AuditEvent events = 1;
+  // next_page_token is empty on the last page.
+  string next_page_token = 2;
 }

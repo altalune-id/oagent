@@ -9,6 +9,19 @@ type Target struct {
 	ProjectID string
 }
 
+func (t Target) kind() (kind, id string) {
+	switch {
+	case t.Plan != "":
+		return "plan", t.Plan
+	case t.OrgID != "":
+		return "org", t.OrgID
+	case t.UserID != "":
+		return "user", t.UserID
+	default:
+		return "project", t.ProjectID
+	}
+}
+
 // LimitRow is one catalogue key with its mode default, the plan's stored value and the value that applies.
 type LimitRow struct {
 	Key       string

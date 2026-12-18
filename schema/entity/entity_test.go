@@ -36,6 +36,14 @@ func TestBindings(t *testing.T) {
 			[]string{"id", "public_id", "org_id", "project_id", "agent_id", "version", "config", "created_by", "created_at", "kind", "config_hash"},
 		},
 		{
+			"audit_events",
+			func(s, p string) binding { b := entity.NewAuditEvents(s, p); return binding{b, b.AllColumns} },
+			[]string{
+				"id", "public_id", "org_id", "project_id", "actor_kind", "actor_id", "actor_email", "action",
+				"target_kind", "target_id", "reason", "request_id", "detail", "occurred_at",
+			},
+		},
+		{
 			"api_key_projects",
 			func(s, p string) binding { b := entity.NewAPIKeyProjects(s, p); return binding{b, b.AllColumns} },
 			[]string{"org_id", "key_id", "project_id", "created_at"},
@@ -305,7 +313,7 @@ func TestBindings_EveryColumnFieldIsSet(t *testing.T) {
 		"thread_snapshots": entity.NewThreadSnapshots("s", ""), "end_users": entity.NewEndUsers("s", ""),
 		"end_user_identities": entity.NewEndUserIdentities("s", ""),
 		"channel_connections": entity.NewChannelConnections("s", ""), "ingest_deliveries": entity.NewIngestDeliveries("s", ""),
-		"approvals":            entity.NewApprovals("s", ""),
+		"approvals": entity.NewApprovals("s", ""), "audit_events": entity.NewAuditEvents("s", ""),
 		"web_search_providers": entity.NewWebSearchProviders("s", ""), "http_secrets": entity.NewHTTPSecrets("s", ""),
 	} {
 		v := reflect.ValueOf(b).Elem()

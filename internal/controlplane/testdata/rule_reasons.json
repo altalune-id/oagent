@@ -16,6 +16,7 @@
   {"rule": "apikey.name.max_len.100", "reason": "too_long", "param": "100"},
   {"rule": "user.name.max_len.200", "reason": "too_long", "param": "200"},
   {"rule": "agent.description.max_len.2000", "reason": "too_long", "param": "2000"},
+  {"rule": "audit.page_token.max_len.200", "reason": "too_long", "param": "200"},
   {"rule": "agent.instructions.max_len.32000", "reason": "too_long", "param": "32000"},
   {"rule": "agent.identity.max_len.4000", "reason": "too_long", "param": "4000"},
   {"rule": "agent.persona.max_len.4000", "reason": "too_long", "param": "4000"},

@@ -5,6 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"altalune.id/oagent/internal/kernel/audit"
 	"altalune.id/oagent/internal/kernel/limits"
 )
 
@@ -28,4 +29,14 @@ type Refs interface {
 	OrgPublicID(ctx context.Context, id uuid.UUID) (string, error)
 	UserPublicID(ctx context.Context, id uuid.UUID) (string, error)
 	ProjectPublicID(ctx context.Context, id uuid.UUID) (string, error)
+}
+
+// Auditor records a platform change; it joins the transaction on ctx.
+type Auditor interface {
+	Record(ctx context.Context, e audit.Event) error
+}
+
+// SystemOrg names the deployment's system org, where platform changes are recorded.
+type SystemOrg interface {
+	SystemOrgID(ctx context.Context) (uuid.UUID, error)
 }

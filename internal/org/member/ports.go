@@ -5,6 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"altalune.id/oagent/internal/kernel/audit"
 	"altalune.id/oagent/internal/kernel/limits"
 	"altalune.id/oagent/mailer"
 )
@@ -33,6 +34,7 @@ type Orgs interface {
 type Directory interface {
 	UserIDByEmail(ctx context.Context, email string) (uuid.UUID, error)
 	UserPublicID(ctx context.Context, id uuid.UUID) (string, error)
+	UserRef(ctx context.Context, id uuid.UUID) (publicID, email string, err error)
 	OrgIDByPublicID(ctx context.Context, publicID string) (uuid.UUID, error)
 }
 
@@ -68,4 +70,9 @@ type Limits interface {
 // SystemOrg names the deployment's system org; boot adapts the org service to it.
 type SystemOrg interface {
 	SystemOrgID(ctx context.Context) (uuid.UUID, error)
+}
+
+// Auditor records a membership change; it joins the transaction on ctx.
+type Auditor interface {
+	Record(ctx context.Context, e audit.Event) error
 }

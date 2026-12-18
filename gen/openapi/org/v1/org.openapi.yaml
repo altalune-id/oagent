@@ -72,6 +72,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/org.v1.GetOrgResponse'
+  /org.v1.OrgService/ListOrgActivity:
+    post:
+      tags:
+        - org.v1.OrgService
+      summary: ListOrgActivity
+      operationId: org.v1.OrgService.ListOrgActivity
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/org.v1.ListOrgActivityRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/org.v1.ListOrgActivityResponse'
   /org.v1.OrgService/ListOrgs:
     post:
       tags:
@@ -309,6 +344,61 @@ components:
          the Joda Time's [`ISODateTimeFormat.dateTime()`](
          http://joda-time.sourceforge.net/apidocs/org/joda/time/format/ISODateTimeFormat.html#dateTime()
          ) to obtain a formatter capable of generating timestamps in this format.
+    org.v1.AuditEvent:
+      type: object
+      properties:
+        id:
+          type: string
+          title: id
+        occurredAt:
+          title: occurred_at
+          $ref: '#/components/schemas/google.protobuf.Timestamp'
+        actorKind:
+          type: string
+          title: actor_kind
+          description: user, staff, api_key or system.
+        actorId:
+          type: string
+          title: actor_id
+          description: actor_id is the person's id, or the key's secret hint; empty for system.
+        actorEmail:
+          type: string
+          title: actor_email
+        action:
+          type: string
+          title: action
+        targetKind:
+          type: string
+          title: target_kind
+        targetId:
+          type: string
+          title: target_id
+        projectId:
+          type: string
+          title: project_id
+        reason:
+          type: string
+          title: reason
+        detail:
+          type: object
+          title: detail
+          additionalProperties:
+            type: string
+            title: value
+      title: AuditEvent
+      additionalProperties: false
+      description: 'AuditEvent is one recorded change: who acted, what they did and to what.'
+    org.v1.AuditEvent.DetailEntry:
+      type: object
+      properties:
+        key:
+          type: string
+          title: key
+        value:
+          type: string
+          title: value
+      title: DetailEntry
+      additionalProperties: false
     org.v1.CreateOrgRequest:
       type: object
       properties:
@@ -356,6 +446,43 @@ components:
           title: org
           $ref: '#/components/schemas/org.v1.Org'
       title: GetOrgResponse
+      additionalProperties: false
+    org.v1.ListOrgActivityRequest:
+      type: object
+      properties:
+        orgId:
+          type: string
+          title: org_id
+          description: |
+            oagent.public_id = true
+        pageSize:
+          type: integer
+          title: page_size
+          maximum: 100
+          minimum: 0
+          format: int32
+        pageToken:
+          type: string
+          title: page_token
+          description: |
+            audit.page_token.max_len.200
+      title: ListOrgActivityRequest
+      required:
+        - orgId
+      additionalProperties: false
+    org.v1.ListOrgActivityResponse:
+      type: object
+      properties:
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/org.v1.AuditEvent'
+          title: events
+        nextPageToken:
+          type: string
+          title: next_page_token
+          description: next_page_token is empty on the last page.
+      title: ListOrgActivityResponse
       additionalProperties: false
     org.v1.ListOrgsRequest:
       type: object

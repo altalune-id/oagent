@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"altalune.id/oagent/internal/auth"
+	"altalune.id/oagent/internal/kernel/audit"
 	"altalune.id/oagent/internal/kernel/events"
 	"altalune.id/oagent/internal/kernel/limits"
 	"altalune.id/oagent/internal/kernel/session"
@@ -90,4 +91,9 @@ type People interface {
 // Events publishes an org event to its webhook subscribers; it joins the transaction on ctx.
 type Events interface {
 	EnqueueOrg(ctx context.Context, orgID uuid.UUID, t events.Type, data any) error
+}
+
+// Auditor records an invite sent, resent or revoked; it joins the transaction on ctx.
+type Auditor interface {
+	Record(ctx context.Context, e audit.Event) error
 }
