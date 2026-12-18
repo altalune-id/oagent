@@ -1,5 +1,6 @@
 import type { ShownError } from '#base/lib/apperror/message';
 import { useErrorMessage } from '#base/composables/useErrorMessage';
+import { useAuthStore } from '~/stores/auth';
 
 export interface Org {
   id: string;
@@ -36,8 +37,13 @@ export const useOrgsStore = defineStore('orgs', () => {
     loading.value = true;
     error.value = null;
     try {
-      const res = await client.listOrgs({});
+      const auth = useAuthStore();
+      const [res] = await Promise.all([client.listOrgs({}), auth.load()]);
       items.value = (res.orgs ?? []).map(org => ({ id: org.id, slug: org.slug, name: org.name, role: org.role ?? '' }));
+      const visit = auth.me?.support;
+      if (visit && !bySlug(visit.orgSlug)) {
+        items.value.push({ id: visit.orgId, slug: visit.orgSlug, name: visit.orgName, role: '' });
+      }
       loaded.value = true;
     } catch (e) {
       error.value = errorMessage(e, 'error.load_orgs');

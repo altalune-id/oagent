@@ -16,18 +16,26 @@ func Message(e *ReachedError, cloud bool, contact string) string {
 }
 
 func sentence(key Key, n string) string {
+	one := n == "1"
 	switch key {
 	case UserOrgsCreated:
-		return "This account has reached its limit of " + n + " organizations created."
+		return "This account has reached its limit of " + n + plural(one, " organization", " organizations") + " created."
 	case UserOrgsJoined:
-		return "This account has reached its limit of " + n + " organizations joined."
+		return "This account has reached its limit of " + n + plural(one, " organization", " organizations") + " joined."
 	case OrgMembers:
-		return "This organization has reached its limit of " + n + " members and pending invites."
+		return "This organization has reached its limit of " + n + plural(one, " member or pending invite", " members and pending invites") + "."
 	case OrgProjects:
-		return "This organization has reached its limit of " + n + " projects."
+		return "This organization has reached its limit of " + n + plural(one, " project", " projects") + "."
 	}
 	if s, ok := appSentence(key, n); ok {
 		return s
 	}
 	return "The limit of " + n + " was reached."
+}
+
+func plural(one bool, single, many string) string {
+	if one {
+		return single
+	}
+	return many
 }

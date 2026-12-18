@@ -54,6 +54,15 @@ beforeEach(() => {
 });
 
 describe('activity page', () => {
+  it('names a support visit by the org, not its id', async () => {
+    const visit = create(AuditEventSchema, { id: 'Ev3tR7wQ2xKp9VbNc3HzL', occurredAt: timestampFromDate(at), actorKind: 'staff', actorEmail: 'staff@example.com', action: 'support.entered', targetKind: 'org', targetId: orgId, reason: 'ticket 42' });
+    setClient('$orgClient', { listOrgActivity: vi.fn().mockResolvedValue({ events: [visit], nextPageToken: '' }) });
+    const w = await mountPage(Activity);
+    await flushPromises();
+    expect(w.findAll('tbody td').map(td => td.text())).toContain('Acme');
+    expect(w.findAll('tbody td').map(td => td.text())).not.toContain(orgId);
+  });
+
   it('lists actor, action, target, reason and time, and loads more', async () => {
     const listOrgActivity = vi.fn()
       .mockResolvedValueOnce({ events: [roleChange], nextPageToken: 'p2' })

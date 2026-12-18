@@ -55,9 +55,9 @@ func (*SuspendedError) Error() string { return "authn: account suspended" }
 
 // ToAppError maps SuspendedError to the AuthAccountSuspended envelope.
 func (e *SuspendedError) ToAppError() *apperror.AppError {
-	msg := "This account is suspended"
+	msg := "This account is suspended."
 	if e.Contact != "" {
-		msg += "; contact " + e.Contact
+		msg += " Contact " + e.Contact + "."
 	}
 	return apperror.New(apperror.CodeAuthAccountSuspended, msg).WithCause(e)
 }

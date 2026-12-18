@@ -90,7 +90,12 @@ func (s *Service) SetLimit(ctx context.Context, t Target, key string, value int6
 	}
 	detail := map[string]string{"key": string(def.Key), "value": strconv.FormatInt(value, 10)}
 	if t.Plan != "" {
-		err := s.audited(ctx, "limit.set", t, detail, func(ctx context.Context) error {
+		from, err := s.planValue(ctx, t.Plan, def.Key)
+		if err != nil {
+			return limits.Def{}, 0, err
+		}
+		detail["from"] = strconv.FormatInt(from, 10)
+		err = s.audited(ctx, "limit.set", t, detail, func(ctx context.Context) error {
 			return s.limits.SetPlan(ctx, t.Plan, def.Key, value, uuid.Nil)
 		})
 		if err != nil {
@@ -102,6 +107,11 @@ func (s *Service) SetLimit(ctx context.Context, t Target, key string, value int6
 	if err != nil {
 		return limits.Def{}, 0, err
 	}
+	from, err := s.limits.Effective(subCtx, def.Key, sub)
+	if err != nil {
+		return limits.Def{}, 0, err
+	}
+	detail["from"] = strconv.FormatInt(from, 10)
 	err = s.audited(ctx, "limit.set", t, detail, func(ctx context.Context) error {
 		return s.limits.SetOverride(ctx, sub, def.Key, value, uuid.Nil)
 	})
@@ -111,6 +121,19 @@ func (s *Service) SetLimit(ctx context.Context, t Target, key string, value int6
 	ctx = subCtx
 	v, err := s.limits.Effective(ctx, def.Key, sub)
 	return def, v, err
+}
+
+func (s *Service) planValue(ctx context.Context, plan string, key limits.Key) (int64, error) {
+	entries, err := s.limits.ListPlan(ctx, plan)
+	if err != nil {
+		return 0, err
+	}
+	for _, e := range entries {
+		if e.Key == key {
+			return e.Value, nil
+		}
+	}
+	return s.limits.Default(key)
 }
 
 // UnsetLimit removes t's value for key and returns the key's entry and the value that now applies to t.
@@ -147,6 +170,12 @@ func (s *Service) UnsetLimit(ctx context.Context, t Target, key string) (limits.
 
 // SECURITY: an edit and its audit row commit together in a unit of work scoped to the system org; without one nothing changes.
 func (s *Service) audited(ctx context.Context, action string, t Target, detail map[string]string, edit func(context.Context) error) error {
+	return s.auditedWhy(ctx, action, t, detail, "", edit)
+}
+
+func (s *Service) auditedWhy(
+	ctx context.Context, action string, t Target, detail map[string]string, reason string, edit func(context.Context) error,
+) error {
 	if s.auditor == nil {
 		return edit(ctx)
 	}
@@ -162,7 +191,7 @@ func (s *Service) audited(ctx context.Context, action string, t Target, detail m
 		if err := edit(ctx); err != nil {
 			return err
 		}
-		return s.auditor.Record(ctx, audit.Event{OrgID: sys, Action: action, TargetKind: kind, TargetID: id, Detail: detail})
+		return s.auditor.Record(ctx, audit.Event{OrgID: sys, Action: action, TargetKind: kind, TargetID: id, Reason: reason, Detail: detail})
 	})
 }
 

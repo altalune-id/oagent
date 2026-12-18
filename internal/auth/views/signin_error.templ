@@ -68,7 +68,11 @@ templ SignInError(d layout.LayoutData, v SignInErrorData) {
 				if c.another && v.AnotherURL != "" {
 					<a class="btn btn-primary btn-block" href={ templ.SafeURL(v.AnotherURL) }>Sign in with another account</a>
 				}
-				<a class="btn btn-ghost btn-block" href={ templ.SafeURL(v.BackURL) }>Back to sign in</a>
+				if v.Code == "AUT008" {
+					<a class="btn btn-ghost self-start" href={ templ.SafeURL(v.BackURL) }>Back to sign in</a>
+				} else {
+					<a class="btn btn-ghost btn-block" href={ templ.SafeURL(v.BackURL) }>Back to sign in</a>
+				}
 			</div>
 			<p class="text-xs text-base-content/70">Error code: { v.Code }</p>
 		}

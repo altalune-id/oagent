@@ -7,6 +7,7 @@ import AppSidebar from '~/components/layout/AppSidebar.vue';
 import ConsoleTopBar from '~/components/layout/ConsoleTopBar.vue';
 import { environmentLabelKey, showsBanner } from '~/components/project/environment';
 import ProjectSidebar from '~/components/project/ProjectSidebar.vue';
+import { endedVisit } from '~/components/support/useSupport';
 import { useOrgsStore } from '~/stores/orgs';
 import { useProjectsStore } from '~/stores/projects';
 import { useRecentStore } from '~/stores/recent';
@@ -28,12 +29,12 @@ if (orgs.error) {
 const org = computed(() => orgs.bySlug(route.params.org as string));
 
 if (!org.value) {
-  throw createError({ statusCode: 404, statusMessage: t('error.org_not_found'), fatal: true });
+  throw createError({ statusCode: 404, statusMessage: endedVisit(route.params.org as string) ? t('support.ended') : t('error.org_not_found'), fatal: true });
 }
 
 const projectSlug = computed(() => route.params.project as string | undefined);
 const agentSlug = computed(() => route.params.agent as string | undefined);
-const project = computed(() => (projectSlug.value ? projects.forOrg(org.value!.id).find(p => p.slug === projectSlug.value) : undefined));
+const project = computed(() => (projectSlug.value && org.value ? projects.forOrg(org.value.id).find(p => p.slug === projectSlug.value) : undefined));
 
 const recent = useRecentStore();
 watch([() => route.params.org as string, projectSlug], ([o, p]) => recent.visit(o, p), { immediate: true });

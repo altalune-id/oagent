@@ -167,15 +167,17 @@ func TestAdminService_OrgsAndUsers(t *testing.T) {
 	assert.Equal(t, "acme", one.Msg.GetOrg().GetSlug())
 	require.Len(t, one.Msg.GetProjects(), 1)
 	assert.Equal(t, "p1", one.Msg.GetProjects()[0].GetId())
+	assert.Equal(t, []string{"olga@example.com", "otto@example.com"}, one.Msg.GetOwnerEmails())
 
 	users, err := c.ListUsers(ctx, bearer(&adminv1.ListUsersRequest{}))
 	require.NoError(t, err)
 	require.Len(t, users.Msg.GetUsers(), 2)
 	assert.True(t, users.Msg.GetUsers()[1].GetStaff())
 
-	suspended, err := c.SuspendUser(ctx, bearer(&adminv1.SuspendUserRequest{UserId: userPublic}))
+	suspended, err := c.SuspendUser(ctx, bearer(&adminv1.SuspendUserRequest{UserId: userPublic, Reason: "spam"}))
 	require.NoError(t, err)
 	assert.Equal(t, userPublic, suspended.Msg.GetUser().GetId())
+	assert.Equal(t, "spam", f.audit.Last().Reason)
 	_, err = c.SuspendUser(ctx, bearer(&adminv1.SuspendUserRequest{UserId: staffPublic}))
 	assert.Equal(t, apperror.CodeUserCannotSuspendStaff, detailCode(t, err))
 	_, err = c.UnsuspendUser(ctx, bearer(&adminv1.UnsuspendUserRequest{UserId: userPublic}))
@@ -200,6 +202,7 @@ func TestListLimits_EffectiveValues(t *testing.T) {
 
 	list, err := c.ListLimits(ctx, bearer(&adminv1.ListLimitsRequest{Plan: limits.DefaultPlan}))
 	require.NoError(t, err)
+	assert.Equal(t, limits.Plans(), list.Msg.GetPlans())
 	rows := map[string]*adminv1.LimitRow{}
 	for _, r := range list.Msg.GetLimits() {
 		rows[r.GetKey()] = r

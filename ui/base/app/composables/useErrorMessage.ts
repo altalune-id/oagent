@@ -8,7 +8,10 @@ export function useErrorMessage() {
   const { $i18n } = useNuxtApp();
   const scope = useScopeLabel();
   return (err: unknown, fallbackKey: string): ShownError => {
-    const t = (key: string, params?: Record<string, unknown>) => $i18n.t(key, params ?? {});
+    const t = (key: string, params?: Record<string, unknown>) => {
+      const count = Number(params?.max);
+      return params?.max !== undefined && Number.isInteger(count) ? $i18n.t(key, params, count) : $i18n.t(key, params ?? {});
+    };
     const time = (iso: string) => new Intl.DateTimeFormat(unref($i18n.locale), { timeStyle: 'medium' }).format(new Date(iso));
     const view = describeError(err, t, key => $i18n.te(key), t(fallbackKey), { scope, time });
     return toShown(view, id => t('error.ref', { id }));

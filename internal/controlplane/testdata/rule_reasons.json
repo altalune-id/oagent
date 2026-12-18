@@ -18,6 +18,7 @@
   {"rule": "agent.description.max_len.2000", "reason": "too_long", "param": "2000"},
   {"rule": "audit.page_token.max_len.200", "reason": "too_long", "param": "200"},
   {"rule": "support.reason.max_len.500", "reason": "too_long", "param": "500"},
+  {"rule": "admin.reason.max_len.500", "reason": "too_long", "param": "500"},
   {"rule": "limit.plan.max_len.64", "reason": "too_long", "param": "64"},
   {"rule": "limit.key.max_len.64", "reason": "too_long", "param": "64"},
   {"rule": "agent.instructions.max_len.32000", "reason": "too_long", "param": "32000"},

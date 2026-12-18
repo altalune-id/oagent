@@ -496,7 +496,7 @@ func TestOIDCCallback_SuspendedNotice(t *testing.T) {
 	rec := f.callback("code=c1&state="+state, c)
 	assert.Equal(t, http.StatusForbidden, rec.Code)
 	body := rec.Body.String()
-	assert.Contains(t, body, "This account is suspended; contact help@example.com")
+	assert.Contains(t, body, "This account is suspended. Contact help@example.com.")
 	assert.Contains(t, body, "AUT008")
 	assert.Nil(t, cookieNamed(rec, session.CookieName))
 }

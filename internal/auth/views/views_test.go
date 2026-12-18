@@ -97,6 +97,14 @@ func TestLogin_ContinueAs(t *testing.T) {
 	assert.Contains(t, render(t, Login(layout.LayoutData{Title: "Sign in"}, v)), "&lt;b&gt;x&lt;/b&gt;@example.com", "the email is escaped")
 }
 
+func TestSignInError_SuspendedBackIsAGhostButtonOnTheLeft(t *testing.T) {
+	out := render(t, SignInError(layout.LayoutData{Title: "Sign in"}, SignInErrorData{
+		Code: "AUT008", Message: "This account is suspended. Contact help@example.com.", BackURL: "/login",
+	}))
+	assert.Contains(t, out, "This account is suspended. Contact help@example.com.")
+	assert.Contains(t, out, `<a class="btn btn-ghost self-start" href="/login">Back to sign in</a>`)
+}
+
 func TestSignInError(t *testing.T) {
 	d := layout.LayoutData{Title: "Sign in"}
 	for name, tc := range map[string]struct {

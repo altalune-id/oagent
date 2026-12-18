@@ -30,7 +30,7 @@ func TestSetLimit_AuditsUnderSystemOrg(t *testing.T) {
 	_, _, err := svc.SetLimit(ctx, admin.Target{UserID: userPublic}, string(limits.UserOrgsJoined), 7)
 	require.NoError(t, err)
 	assert.Equal(t, audit.Event{OrgID: sys, Action: "limit.set", TargetKind: "user", TargetID: userPublic,
-		Detail: map[string]string{"key": string(limits.UserOrgsJoined), "value": "7"}}, a.Last())
+		Detail: map[string]string{"key": string(limits.UserOrgsJoined), "from": "5", "value": "7"}}, a.Last())
 	assert.Equal(t, sys, a.Orgs[0].OrgID, "the edit's unit of work is scoped to the system org")
 
 	_, _, err = svc.UnsetLimit(ctx, admin.Target{Plan: limits.DefaultPlan}, string(limits.OrgProjects))
@@ -42,6 +42,14 @@ func TestSetLimit_AuditsUnderSystemOrg(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "org", a.Last().TargetKind)
 	assert.Equal(t, "-1", a.Last().Detail["value"])
+	assert.Equal(t, "4", a.Last().Detail["from"], "an override starts from the value that applied")
+
+	_, _, err = svc.SetLimit(ctx, admin.Target{Plan: limits.DefaultPlan}, string(limits.OrgProjects), 9)
+	require.NoError(t, err)
+	assert.Equal(t, "4", a.Last().Detail["from"], "an unset plan value starts from the default")
+	_, _, err = svc.SetLimit(ctx, admin.Target{Plan: limits.DefaultPlan}, string(limits.OrgProjects), 12)
+	require.NoError(t, err)
+	assert.Equal(t, "9", a.Last().Detail["from"])
 	assert.Equal(t, tenant.Context{OrgID: sys}, a.Orgs[2])
 }
 

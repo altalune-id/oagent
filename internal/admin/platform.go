@@ -3,12 +3,14 @@ package admin
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
 	"altalune.id/oagent/internal/kernel/audit"
 	"altalune.id/oagent/internal/kernel/tenant"
+	"altalune.id/oagent/internal/org/member"
 	"altalune.id/oagent/internal/project"
 )
 
@@ -28,6 +30,11 @@ type Staff interface {
 	IsStaff(ctx context.Context, userID uuid.UUID) (bool, error)
 }
 
+// Members lists an org's members.
+type Members interface {
+	List(ctx context.Context, orgID uuid.UUID) ([]member.Member, error)
+}
+
 // Activity pages an org's audit events, newest first.
 type Activity interface {
 	List(ctx context.Context, orgID uuid.UUID, after audit.Cursor, limit int) ([]audit.Entry, audit.Cursor, error)
@@ -41,6 +48,7 @@ type PlatformDeps struct {
 	Staff     Staff
 	Sessions  Sessions
 	Activity  Activity
+	Members   Members
 }
 
 // WithPlatform turns on the admin portal's reads and suspend over d; suspend needs WithAuditor.
@@ -73,11 +81,24 @@ func (s *Service) GetOrg(ctx context.Context, publicID string) (OrgRow, []*proje
 	if i < 0 {
 		return OrgRow{}, nil, &TargetNotFoundError{Kind: "organization"}
 	}
-	projects, err := s.platform.Projects.List(tenant.WithOrg(ctx, id), id)
+	scoped := tenant.WithOrg(ctx, id)
+	projects, err := s.platform.Projects.List(scoped, id)
 	if err != nil {
 		return OrgRow{}, nil, err
 	}
-	return rows[i], projects, nil
+	row := rows[i]
+	if s.platform.Members != nil {
+		members, err := s.platform.Members.List(scoped, id)
+		if err != nil {
+			return OrgRow{}, nil, err
+		}
+		for _, m := range members {
+			if m.Role == member.RoleOwner {
+				row.Owners = append(row.Owners, m.Email)
+			}
+		}
+	}
+	return row, projects, nil
 }
 
 // ListPlatformActivity pages the system org's audit events, newest first.
@@ -92,8 +113,8 @@ func (s *Service) ListPlatformActivity(ctx context.Context, after audit.Cursor, 
 	return s.platform.Activity.List(tenant.WithOrg(ctx, sys), sys, after, limit)
 }
 
-// SuspendUser suspends the person with publicID and ends every session of theirs; staff cannot be suspended (USR005).
-func (s *Service) SuspendUser(ctx context.Context, publicID string) (UserRow, error) {
+// SuspendUser suspends the person with publicID for reason and ends every session of theirs; staff cannot be suspended (USR005).
+func (s *Service) SuspendUser(ctx context.Context, publicID, reason string) (UserRow, error) {
 	id, ok, err := s.refs.UserID(ctx, publicID)
 	if err != nil || !ok {
 		return UserRow{}, notFound("user", err)
@@ -105,7 +126,12 @@ func (s *Service) SuspendUser(ctx context.Context, publicID string) (UserRow, er
 	if staff {
 		return UserRow{}, &CannotSuspendStaffError{}
 	}
-	err = s.audited(ctx, "user.suspended", Target{UserID: publicID}, nil, func(ctx context.Context) error {
+	before, err := s.userRow(ctx, publicID)
+	if err != nil {
+		return UserRow{}, err
+	}
+	detail := map[string]string{"email": before.Email}
+	err = s.auditedWhy(ctx, "user.suspended", Target{UserID: publicID}, detail, strings.TrimSpace(reason), func(ctx context.Context) error {
 		if err := s.platform.Users.Suspend(ctx, id, s.now()); err != nil {
 			return err
 		}
@@ -123,7 +149,12 @@ func (s *Service) UnsuspendUser(ctx context.Context, publicID string) (UserRow, 
 	if err != nil || !ok {
 		return UserRow{}, notFound("user", err)
 	}
-	err = s.audited(ctx, "user.unsuspended", Target{UserID: publicID}, nil, func(ctx context.Context) error {
+	before, err := s.userRow(ctx, publicID)
+	if err != nil {
+		return UserRow{}, err
+	}
+	detail := map[string]string{"email": before.Email}
+	err = s.audited(ctx, "user.unsuspended", Target{UserID: publicID}, detail, func(ctx context.Context) error {
 		return s.platform.Users.Unsuspend(ctx, id)
 	})
 	if err != nil {

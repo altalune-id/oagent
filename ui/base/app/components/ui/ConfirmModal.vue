@@ -4,13 +4,14 @@ import AppButton from './AppButton.vue';
 import AppModal from './AppModal.vue';
 import ErrorText from './ErrorText.vue';
 
-const { handle, title, body = '', confirmLabel, cancelLabel = 'Cancel', confirmDisabled = false } = defineProps<{
+const { handle, title, body = '', confirmLabel, cancelLabel = 'Cancel', confirmDisabled = false, confirmVariant = 'error' } = defineProps<{
   handle: ConfirmHandle,
   title: string,
   body?: string,
   confirmLabel: string,
   cancelLabel?: string,
   confirmDisabled?: boolean,
+  confirmVariant?: 'error' | 'primary',
 }>();
 </script>
 
@@ -25,7 +26,7 @@ const { handle, title, body = '', confirmLabel, cancelLabel = 'Cancel', confirmD
       <AppButton variant="ghost" size="sm" :disabled="handle.busy.value" @click="handle.cancel()">
         {{ cancelLabel }}
       </AppButton>
-      <AppButton variant="error" size="sm" :busy="handle.busy.value" :disabled="confirmDisabled" @click="handle.confirm()">
+      <AppButton :variant="confirmVariant" size="sm" :busy="handle.busy.value" :disabled="confirmDisabled" @click="handle.confirm()">
         {{ confirmLabel }}
       </AppButton>
     </template>

@@ -26,6 +26,11 @@ export const useAuthStore = defineStore('auth', () => {
     return inflight;
   }
 
+  async function refresh() {
+    inflight = null;
+    await load();
+  }
+
   async function setActiveOrg(orgId: string) {
     const res = await client.setActiveOrg({ orgId });
     if (res.me) {
@@ -33,5 +38,5 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  return { me, loaded, load, setActiveOrg };
+  return { me, loaded, load, refresh, setActiveOrg };
 });

@@ -1,4 +1,5 @@
 import type { Client } from '@connectrpc/connect';
+import type { AdminService } from '#gen/admin/v1/admin_pb';
 import type { AgentService } from '#gen/agent/v1/agent_pb';
 import type { APIKeyService } from '#gen/apikey/v1/apikey_pb';
 import type { ApprovalService } from '#gen/approval/v1/approval_pb';
@@ -35,6 +36,7 @@ declare module '#app' {
     $knowledgeClient: Client<typeof KnowledgeService>;
     $memoryClient: Client<typeof MemoryService>;
     $webToolClient: Client<typeof WebToolService>;
+    $adminClient: Client<typeof AdminService>;
     $authClient: Client<typeof AuthService>;
   }
 }

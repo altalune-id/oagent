@@ -16,6 +16,8 @@ type OrgRow struct {
 	Members      int64
 	Projects     int64
 	LastActiveAt *time.Time
+	// Owners holds the owners' emails; only GetOrg fills it.
+	Owners []string
 }
 
 // UserRow is one user as the admin portal lists it, every id public.

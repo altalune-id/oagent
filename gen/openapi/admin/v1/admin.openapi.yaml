@@ -567,6 +567,11 @@ components:
           items:
             $ref: '#/components/schemas/admin.v1.AdminProject'
           title: projects
+        ownerEmails:
+          type: array
+          items:
+            type: string
+          title: owner_emails
       title: GetOrgResponse
       additionalProperties: false
     admin.v1.LimitOverride:
@@ -697,6 +702,12 @@ components:
           items:
             $ref: '#/components/schemas/admin.v1.LimitOverride'
           title: overrides
+        plans:
+          type: array
+          items:
+            type: string
+          title: plans
+          description: Every plan name a limit can be set for.
       title: ListLimitsResponse
       additionalProperties: false
     admin.v1.ListOrgsRequest:
@@ -844,6 +855,12 @@ components:
           title: user_id
           description: |
             oagent.public_id = true
+        reason:
+          type: string
+          title: reason
+          description: |
+            Why the account is suspended; kept on the audit row. At most 500 characters.
+            admin.reason.max_len.500
       title: SuspendUserRequest
       required:
         - userId

@@ -299,7 +299,7 @@ func buildServices(k kernel.Kernel, cfg config.Config) *Services {
 		WithSupport(admin.SupportDeps{Sessions: sessions, Ender: authn, Members: members, Orgs: orgs, Mail: mailQueue, From: cfg.Mail.From}).
 		WithPlatform(admin.PlatformDeps{
 			Directory: admin.NewDirectory(k.Pool, cfg.Postgres.Schema, cfg.Postgres.TablePrefix),
-			Projects:  projects, Users: users, Staff: members, Sessions: sessions, Activity: auditor,
+			Projects:  projects, Users: users, Staff: members, Sessions: sessions, Activity: auditor, Members: members,
 		})
 	return svcs
 }

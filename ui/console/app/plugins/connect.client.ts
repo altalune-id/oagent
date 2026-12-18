@@ -2,6 +2,7 @@ import type { Interceptor } from '@connectrpc/connect';
 import { createClient } from '@connectrpc/connect';
 import { createConnectTransport } from '@connectrpc/connect-web';
 import { createRedirectOnce, isUnauthenticated } from '#base/lib/auth/unauthenticated';
+import { AdminService } from '#gen/admin/v1/admin_pb';
 import { AgentService } from '#gen/agent/v1/agent_pb';
 import { APIKeyService } from '#gen/apikey/v1/apikey_pb';
 import { ApprovalService } from '#gen/approval/v1/approval_pb';
@@ -64,6 +65,7 @@ export default defineNuxtPlugin({
         knowledgeClient: createClient(KnowledgeService, transport),
         memoryClient: createClient(MemoryService, transport),
         webToolClient: createClient(WebToolService, transport),
+        adminClient: createClient(AdminService, transport),
         authClient: createClient(AuthService, whoamiTransport),
       },
     };

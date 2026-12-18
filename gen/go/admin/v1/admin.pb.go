@@ -688,6 +688,7 @@ type GetOrgResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Org           *AdminOrg              `protobuf:"bytes,1,opt,name=org,proto3" json:"org,omitempty"`
 	Projects      []*AdminProject        `protobuf:"bytes,2,rep,name=projects,proto3" json:"projects,omitempty"`
+	OwnerEmails   []string               `protobuf:"bytes,3,rep,name=owner_emails,json=ownerEmails,proto3" json:"owner_emails,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -732,6 +733,13 @@ func (x *GetOrgResponse) GetOrg() *AdminOrg {
 func (x *GetOrgResponse) GetProjects() []*AdminProject {
 	if x != nil {
 		return x.Projects
+	}
+	return nil
+}
+
+func (x *GetOrgResponse) GetOwnerEmails() []string {
+	if x != nil {
+		return x.OwnerEmails
 	}
 	return nil
 }
@@ -817,8 +825,10 @@ func (x *ListUsersResponse) GetUsers() []*AdminUser {
 }
 
 type SuspendUserRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	UserId        string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// Why the account is suspended; kept on the audit row. At most 500 characters.
+	Reason        string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -856,6 +866,13 @@ func (*SuspendUserRequest) Descriptor() ([]byte, []int) {
 func (x *SuspendUserRequest) GetUserId() string {
 	if x != nil {
 		return x.UserId
+	}
+	return ""
+}
+
+func (x *SuspendUserRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
 	}
 	return ""
 }
@@ -1308,9 +1325,11 @@ func (x *ListLimitsRequest) GetPlan() string {
 }
 
 type ListLimitsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Limits        []*LimitRow            `protobuf:"bytes,1,rep,name=limits,proto3" json:"limits,omitempty"`
-	Overrides     []*LimitOverride       `protobuf:"bytes,2,rep,name=overrides,proto3" json:"overrides,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Limits    []*LimitRow            `protobuf:"bytes,1,rep,name=limits,proto3" json:"limits,omitempty"`
+	Overrides []*LimitOverride       `protobuf:"bytes,2,rep,name=overrides,proto3" json:"overrides,omitempty"`
+	// Every plan name a limit can be set for.
+	Plans         []string `protobuf:"bytes,3,rep,name=plans,proto3" json:"plans,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1355,6 +1374,13 @@ func (x *ListLimitsResponse) GetLimits() []*LimitRow {
 func (x *ListLimitsResponse) GetOverrides() []*LimitOverride {
 	if x != nil {
 		return x.Overrides
+	}
+	return nil
+}
+
+func (x *ListLimitsResponse) GetPlans() []string {
+	if x != nil {
+		return x.Plans
 	}
 	return nil
 }
@@ -1714,15 +1740,18 @@ const file_admin_v1_admin_proto_rawDesc = "" +
 	"\x10ListOrgsResponse\x12&\n" +
 	"\x04orgs\x18\x01 \x03(\v2\x12.admin.v1.AdminOrgR\x04orgs\"4\n" +
 	"\rGetOrgRequest\x12#\n" +
-	"\x06org_id\x18\x01 \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\x88\xe42\x01R\x05orgId\"j\n" +
+	"\x06org_id\x18\x01 \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\x88\xe42\x01R\x05orgId\"\x8d\x01\n" +
 	"\x0eGetOrgResponse\x12$\n" +
 	"\x03org\x18\x01 \x01(\v2\x12.admin.v1.AdminOrgR\x03org\x122\n" +
-	"\bprojects\x18\x02 \x03(\v2\x16.admin.v1.AdminProjectR\bprojects\"\x12\n" +
+	"\bprojects\x18\x02 \x03(\v2\x16.admin.v1.AdminProjectR\bprojects\x12!\n" +
+	"\fowner_emails\x18\x03 \x03(\tR\vownerEmails\"\x12\n" +
 	"\x10ListUsersRequest\">\n" +
 	"\x11ListUsersResponse\x12)\n" +
-	"\x05users\x18\x01 \x03(\v2\x13.admin.v1.AdminUserR\x05users\";\n" +
+	"\x05users\x18\x01 \x03(\v2\x13.admin.v1.AdminUserR\x05users\"\xb1\x01\n" +
 	"\x12SuspendUserRequest\x12%\n" +
-	"\auser_id\x18\x01 \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\x88\xe42\x01R\x06userId\">\n" +
+	"\auser_id\x18\x01 \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\x88\xe42\x01R\x06userId\x12t\n" +
+	"\x06reason\x18\x02 \x01(\tB\\\xbaHY\xba\x01V\n" +
+	"\x18admin.reason.max_len.500\x1a:this.size() <= 500 ? '' : 'must be at most 500 characters'R\x06reason\">\n" +
 	"\x13SuspendUserResponse\x12'\n" +
 	"\x04user\x18\x01 \x01(\v2\x13.admin.v1.AdminUserR\x04user\"=\n" +
 	"\x14UnsuspendUserRequest\x12%\n" +
@@ -1754,10 +1783,11 @@ const file_admin_v1_admin_proto_rawDesc = "" +
 	"\x05value\x18\x05 \x01(\x03R\x05value\"\x83\x01\n" +
 	"\x11ListLimitsRequest\x12n\n" +
 	"\x04plan\x18\x01 \x01(\tBZ\xbaHW\xba\x01Q\n" +
-	"\x15limit.plan.max_len.64\x1a8this.size() <= 64 ? '' : 'must be at most 64 characters'\xc8\x01\x01R\x04plan\"w\n" +
+	"\x15limit.plan.max_len.64\x1a8this.size() <= 64 ? '' : 'must be at most 64 characters'\xc8\x01\x01R\x04plan\"\x8d\x01\n" +
 	"\x12ListLimitsResponse\x12*\n" +
 	"\x06limits\x18\x01 \x03(\v2\x12.admin.v1.LimitRowR\x06limits\x125\n" +
-	"\toverrides\x18\x02 \x03(\v2\x17.admin.v1.LimitOverrideR\toverrides\"\xdd\x01\n" +
+	"\toverrides\x18\x02 \x03(\v2\x17.admin.v1.LimitOverrideR\toverrides\x12\x14\n" +
+	"\x05plans\x18\x03 \x03(\tR\x05plans\"\xdd\x01\n" +
 	"\x0fSetLimitRequest\x125\n" +
 	"\x06target\x18\x01 \x01(\v2\x15.admin.v1.LimitTargetB\x06\xbaH\x03\xc8\x01\x01R\x06target\x12k\n" +
 	"\x03key\x18\x02 \x01(\tBY\xbaHV\xba\x01P\n" +

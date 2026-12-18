@@ -425,10 +425,10 @@ func TestLogin_SuspendedIsForbidden(t *testing.T) {
 	f.auth.loginErr = &authn.SuspendedError{Contact: "help@example.com"}
 	rec := f.do(loginPost("", url.Values{"email": {"ada@example.com"}, "password": {"correct horse battery"}}))
 	assert.Equal(t, http.StatusForbidden, rec.Code)
-	assert.Contains(t, rec.Body.String(), "This account is suspended; contact help@example.com")
+	assert.Contains(t, rec.Body.String(), "This account is suspended. Contact help@example.com.")
 	assert.Nil(t, cookieNamed(rec, session.CookieName))
 
 	rec = f.do(jsonLogin("", url.Values{"email": {"ada@example.com"}, "password": {"correct horse battery"}}))
 	assert.Equal(t, http.StatusForbidden, rec.Code)
-	assert.JSONEq(t, `{"code":"AUT008","message":"This account is suspended; contact help@example.com"}`, rec.Body.String())
+	assert.JSONEq(t, `{"code":"AUT008","message":"This account is suspended. Contact help@example.com."}`, rec.Body.String())
 }

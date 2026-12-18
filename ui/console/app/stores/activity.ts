@@ -18,7 +18,8 @@ export interface ActivityEvent {
 
 const pageSize = 50;
 
-function toEvent(e: AuditEventPB): ActivityEvent {
+// toEvent maps an audit event to the plain shape the activity pages show.
+export function toEvent(e: AuditEventPB): ActivityEvent {
   return {
     id: e.id,
     occurredAt: e.occurredAt ? timestampDate(e.occurredAt) : undefined,

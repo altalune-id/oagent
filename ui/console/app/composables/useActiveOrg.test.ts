@@ -2,6 +2,7 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { useToast } from '#base/components/ui/toast';
 import { setClient } from '#test/nuxt-globals';
 import { useOrgsStore } from '~/stores/orgs';
 import { useActiveOrg } from './useActiveOrg';
@@ -30,6 +31,51 @@ describe('useActiveOrg', () => {
     const setActiveOrg = setup({ source: 'oidc', userId: 'u1', activeOrgSlug: 'acme' });
     await useActiveOrg().enter('beta');
     expect(setActiveOrg).toHaveBeenCalledWith({ orgId: 'betaId' });
+  });
+
+  it('ends a support session before switching to another org', async () => {
+    const support = { orgId: 'supId', orgSlug: 'acme', orgName: 'Acme' };
+    const calls: string[] = [];
+    const setActiveOrg = vi.fn(async () => {
+      calls.push('setActiveOrg');
+      return { me: { source: 'oidc', userId: 'u1', activeOrgSlug: 'beta' } };
+    });
+    const whoami = vi.fn().mockResolvedValueOnce({ source: 'oidc', userId: 'u1', staff: true, support, activeOrgSlug: 'acme' }).mockResolvedValue({ source: 'oidc', userId: 'u1', staff: true, activeOrgSlug: 'system' });
+    setClient('$authClient', { whoami, setActiveOrg });
+    setClient('$orgClient', { listOrgs: vi.fn().mockResolvedValue({ orgs: [{ id: 'betaId', slug: 'beta', name: 'Beta' }] }) });
+    const exitSupport = vi.fn(async () => {
+      calls.push('exitSupport');
+      return {};
+    });
+    setClient('$adminClient', { exitSupport });
+    vi.stubGlobal('useI18n', () => {
+      throw new Error('useI18n outside setup');
+    });
+    await useActiveOrg().enter('beta');
+    expect(calls).toEqual(['exitSupport', 'setActiveOrg']);
+    expect(setActiveOrg).toHaveBeenCalledWith({ orgId: 'betaId' });
+  });
+
+  it('shows a toast, and stays put, when ending the visit fails', async () => {
+    const support = { orgId: 'supId', orgSlug: 'acme', orgName: 'Acme' };
+    const setActiveOrg = vi.fn();
+    setClient('$authClient', { whoami: vi.fn().mockResolvedValue({ source: 'oidc', userId: 'u1', staff: true, support, activeOrgSlug: 'acme' }), setActiveOrg });
+    setClient('$orgClient', { listOrgs: vi.fn().mockResolvedValue({ orgs: [] }) });
+    setClient('$adminClient', { exitSupport: vi.fn().mockRejectedValue(new Error('down')) });
+    const { toasts } = useToast();
+    toasts.splice(0);
+    await expect(useActiveOrg().enter('beta')).resolves.toBeUndefined();
+    expect(setActiveOrg).not.toHaveBeenCalled();
+    expect(toasts.map(t => [t.kind, t.text])).toEqual([['error', 'error.support_exit']]);
+  });
+
+  it('keeps a support session while its own org opens', async () => {
+    const exitSupport = vi.fn();
+    setClient('$adminClient', { exitSupport });
+    const setActiveOrg = setup({ source: 'oidc', userId: 'u1', staff: true, activeOrgSlug: 'acme', support: { orgSlug: 'acme' } });
+    await useActiveOrg().enter('acme');
+    expect(exitSupport).not.toHaveBeenCalled();
+    expect(setActiveOrg).not.toHaveBeenCalled();
   });
 
   it('does nothing when the org is already active', async () => {

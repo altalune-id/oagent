@@ -11,7 +11,7 @@ func appCatalogue() []Def {
 
 func appSentence(key Key, n string) (string, bool) {
 	if key == ProjectAgents {
-		return "This project has reached its limit of " + n + " agents.", true
+		return "This project has reached its limit of " + n + plural(n == "1", " agent", " agents") + ".", true
 	}
 	return "", false
 }

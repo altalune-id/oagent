@@ -109,7 +109,7 @@ func (c *ControlPlane) GetOrg(
 	if err != nil {
 		return nil, err
 	}
-	out := &adminv1.GetOrgResponse{Org: orgProto(row), Projects: make([]*adminv1.AdminProject, 0, len(projects))}
+	out := &adminv1.GetOrgResponse{Org: orgProto(row), Projects: make([]*adminv1.AdminProject, 0, len(projects)), OwnerEmails: row.Owners}
 	for _, p := range projects {
 		out.Projects = append(out.Projects, projectProto(p))
 	}
@@ -137,7 +137,7 @@ func (c *ControlPlane) SuspendUser(
 	ctx context.Context,
 	req *connect.Request[adminv1.SuspendUserRequest],
 ) (*connect.Response[adminv1.SuspendUserResponse], error) {
-	row, err := c.svc.SuspendUser(ctx, req.Msg.GetUserId())
+	row, err := c.svc.SuspendUser(ctx, req.Msg.GetUserId(), req.Msg.GetReason())
 	if err != nil {
 		return nil, err
 	}
@@ -167,6 +167,7 @@ func (c *ControlPlane) ListLimits(
 	}
 	out := &adminv1.ListLimitsResponse{
 		Limits: make([]*adminv1.LimitRow, 0, len(list.Limits)), Overrides: make([]*adminv1.LimitOverride, 0, len(list.Overrides)),
+		Plans: limits.Plans(),
 	}
 	for _, r := range list.Limits {
 		out.Limits = append(out.Limits, limitProto(r))

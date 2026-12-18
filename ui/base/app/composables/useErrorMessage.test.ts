@@ -30,6 +30,16 @@ describe('useErrorMessage', () => {
     expect(shown).toEqual({ message: 'apperror.GEN004|{"field":"field.organization_id"}' });
   });
 
+  it('passes a numeric max as the plural count, so "1 project" reads singular', () => {
+    const t = vi.fn((key: string) => key);
+    vi.stubGlobal('useNuxtApp', () => ({ $i18n: { t, te: () => true, locale: 'en-US' } }));
+    useErrorMessage()(connectError('LIM001', { reason: 'org_projects', max: '1' }, ''), 'error.load_orgs');
+    expect(t).toHaveBeenCalledWith('apperror.LIM001_org_projects', expect.objectContaining({ max: '1' }), 1);
+    t.mockClear();
+    useErrorMessage()(connectError('ORG003', { slug: 'a' }, ''), 'error.load_orgs');
+    expect(t).toHaveBeenCalledWith('apperror.ORG003', { slug: 'a' });
+  });
+
   it('translates the fallback key for a plain error', () => {
     expect(useErrorMessage()(new Error('boom'), 'error.load_orgs')).toEqual({ message: 'error.load_orgs' });
   });

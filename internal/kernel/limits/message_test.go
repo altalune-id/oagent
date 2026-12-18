@@ -36,6 +36,19 @@ func TestMessage_UnknownKeyStillReads(t *testing.T) {
 	assert.Contains(t, m, "administrator")
 }
 
+func TestMessage_OneIsSingular(t *testing.T) {
+	for key, want := range map[limits.Key]string{
+		limits.UserOrgsCreated: "This account has reached its limit of 1 organization created.",
+		limits.UserOrgsJoined:  "This account has reached its limit of 1 organization joined.",
+		limits.OrgMembers:      "This organization has reached its limit of 1 member or pending invite.",
+		limits.OrgProjects:     "This organization has reached its limit of 1 project.",
+		limits.ProjectAgents:   "This project has reached its limit of 1 agent.",
+		"org.nope":             "The limit of 1 was reached.",
+	} {
+		assert.Equal(t, want, limits.Message(&limits.ReachedError{Key: key, Max: 1}, true, ""), key)
+	}
+}
+
 func TestMessage_NamesTheSubject(t *testing.T) {
 	m := limits.Message(&limits.ReachedError{Key: limits.OrgMembers, Max: 5}, true, "")
 	assert.Equal(t, "This organization has reached its limit of 5 members and pending invites.", m)

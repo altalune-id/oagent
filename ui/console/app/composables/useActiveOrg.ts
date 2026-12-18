@@ -1,9 +1,12 @@
 import { Code, ConnectError } from '@connectrpc/connect';
+import { useToast } from '#base/components/ui/toast';
+import { useErrorMessage } from '#base/composables/useErrorMessage';
+import { endSupport } from '~/components/support/useSupport';
 import { isPerson } from '~/lib/auth/person';
 import { useAuthStore } from '~/stores/auth';
 import { useOrgsStore } from '~/stores/orgs';
 
-// useActiveOrg switches a person's session to the org they open, before its pages load.
+// useActiveOrg switches a person's session to the org they open, before its pages load, ending a support session for another org first.
 export function useActiveOrg() {
   const auth = useAuthStore();
   const orgs = useOrgsStore();
@@ -18,6 +21,14 @@ export function useActiveOrg() {
 
   async function enter(slug: string): Promise<void> {
     await auth.load();
+    if (auth.me?.support && auth.me.support.orgSlug !== slug) {
+      try {
+        await endSupport();
+      } catch (e) {
+        useToast().push('error', useErrorMessage()(e, 'error.support_exit').message);
+        return;
+      }
+    }
     const me = auth.me;
     if (!me || !isPerson(me) || me.activeOrgSlug === slug) {
       return;

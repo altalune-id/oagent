@@ -104,6 +104,7 @@ message GetOrgRequest {
 message GetOrgResponse {
   AdminOrg org = 1;
   repeated AdminProject projects = 2;
+  repeated string owner_emails = 3;
 }
 
 message ListUsersRequest {}
@@ -117,6 +118,8 @@ message SuspendUserRequest {
     (buf.validate.field).required = true,
     (buf.validate.field).string.(oagent.v1.public_id) = true
   ];
+  // Why the account is suspended; kept on the audit row. At most 500 characters.
+  string reason = 2 [(buf.validate.field).cel = {id: "admin.reason.max_len.500", expression: "this.size() <= 500 ? '' : 'must be at most 500 characters'"}];
 }
 
 message SuspendUserResponse {
@@ -175,6 +178,8 @@ message ListLimitsRequest {
 message ListLimitsResponse {
   repeated LimitRow limits = 1;
   repeated LimitOverride overrides = 2;
+  // Every plan name a limit can be set for.
+  repeated string plans = 3;
 }
 
 message SetLimitRequest {
