@@ -227,3 +227,21 @@ func TestStore_EditBlocksAShareLockUntilItCommits(t *testing.T) {
 	_, err := f.store.Lock(ctx, org, r.ID, false)
 	assert.Error(t, err, "a row lock needs a transaction")
 }
+
+func TestStore_AnExpiredInviteHoldsNothing(t *testing.T) {
+	f := newPGFixture(t)
+	ctx := t.Context()
+	org := f.org()
+	r := f.save(org, "Viewer", scope.AgentRead)
+	expired := f.invite(org, r.ID, false)
+	f.exec(`UPDATE `+f.schema+`.invites SET expires_at = now() - interval '1 minute' WHERE id = $1`, expired)
+
+	n, err := f.store.CountHolders(in(ctx, org), org, r.ID)
+	require.NoError(t, err)
+	assert.Zero(t, n, "an expired invite cannot be accepted, so it holds nothing")
+
+	require.NoError(t, db.RunInTx(in(ctx, org), f.pool, func(ctx context.Context) error { return f.store.Delete(ctx, org, r.ID) }))
+	var left int
+	require.NoError(t, f.admin.QueryRowContext(ctx, `SELECT count(*) FROM `+f.schema+`.invites WHERE id = $1`, expired).Scan(&left))
+	assert.Zero(t, left, "the expired invite goes with the role")
+}

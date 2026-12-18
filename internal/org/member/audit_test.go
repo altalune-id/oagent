@@ -43,7 +43,7 @@ func TestRemove_Audits(t *testing.T) {
 	target := f.add(member.RoleMember).UserID
 	require.NoError(t, f.svc.Remove(f.ctx, owner, f.org, target))
 	assert.Equal(t, audit.Event{OrgID: f.org, Action: "member.removed", TargetKind: "user", TargetID: pub(target),
-		Detail: map[string]string{"email": mail(target), "role": "member"}}, a.Last())
+		Detail: map[string]string{"email": mail(target), "role": "member", "role_name": "Member"}}, a.Last())
 }
 
 func TestLeave_Audits(t *testing.T) {
@@ -51,7 +51,7 @@ func TestLeave_Audits(t *testing.T) {
 	target := f.add(member.RoleAdmin).UserID
 	require.NoError(t, f.svc.Leave(f.ctx, f.org, target))
 	assert.Equal(t, audit.Event{OrgID: f.org, Action: "member.left", TargetKind: "user", TargetID: pub(target),
-		Detail: map[string]string{"email": mail(target), "role": "admin"}}, a.Last())
+		Detail: map[string]string{"email": mail(target), "role": "admin", "role_name": "Admin"}}, a.Last())
 }
 
 func TestAddExisting_Audits(t *testing.T) {
@@ -60,7 +60,7 @@ func TestAddExisting_Audits(t *testing.T) {
 	_, err := f.svc.AddExisting(f.ctx, owner, f.org, person, member.RoleMember)
 	require.NoError(t, err)
 	assert.Equal(t, audit.Event{OrgID: f.org, Action: "member.added", TargetKind: "user", TargetID: pub(person),
-		Detail: map[string]string{"email": mail(person), "role": "member"}}, a.Last())
+		Detail: map[string]string{"email": mail(person), "role": "member", "role_name": "Member"}}, a.Last())
 }
 
 func TestAccept_Audits(t *testing.T) {
@@ -70,7 +70,7 @@ func TestAccept_Audits(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, added)
 	assert.Equal(t, audit.Event{OrgID: f.org, Action: "member.added", TargetKind: "user", TargetID: pub(person),
-		Detail: map[string]string{"email": mail(person), "role": "admin", "via": "invite"}}, a.Last())
+		Detail: map[string]string{"email": mail(person), "role": "admin", "role_name": "Admin", "via": "invite"}}, a.Last())
 
 	added, err = f.svc.AddFromInvite(f.ctx, f.org, person, member.RoleAdmin, uuid.Nil)
 	require.NoError(t, err)

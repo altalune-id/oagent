@@ -2,6 +2,7 @@ package member_test
 
 import (
 	"context"
+	"maps"
 	"testing"
 
 	"github.com/google/uuid"
@@ -151,4 +152,54 @@ func TestSetGrant_CustomActorUsesItsRole(t *testing.T) {
 	_, err = f.svc.SetGrant(f.ctx, leader, f.org, target, member.RoleMember, uuid.Nil)
 	assert.True(t, member.IsRoleNotAllowedError(err), "the lead lacks what member holds: %v", err)
 	require.NoError(t, f.svc.Remove(f.ctx, leader, f.org, target), "the lead covers the viewer role")
+}
+
+func TestSetGrant_FullCustomRoleCannotTouchOwners(t *testing.T) {
+	f, book := newGrantFixture(t)
+	full := uuid.New()
+	book[full] = bookRole{org: f.org, name: "Everything", perms: scope.Names()}
+	owner := f.add(member.RoleOwner)
+	second := f.add(member.RoleOwner)
+	boss := f.add(member.RoleMember)
+	_, err := f.svc.SetGrant(f.ctx, owner, f.org, boss.UserID, member.RoleCustom, full)
+	require.NoError(t, err)
+	target := f.add(member.RoleMember).UserID
+
+	_, err = f.svc.SetGrant(f.ctx, boss, f.org, target, member.RoleOwner, uuid.Nil)
+	assert.True(t, member.IsRoleNotAllowedError(err), "promote: %v", err)
+	_, err = f.svc.SetGrant(f.ctx, boss, f.org, second.UserID, member.RoleMember, uuid.Nil)
+	assert.True(t, member.IsRoleNotAllowedError(err), "demote: %v", err)
+	assert.True(t, member.IsRoleNotAllowedError(f.svc.Remove(f.ctx, boss, f.org, second.UserID)), "remove")
+	assert.Equal(t, member.RoleOwner, f.role(second.UserID))
+
+	_, err = f.svc.SetGrant(f.ctx, owner, f.org, target, member.RoleOwner, uuid.Nil)
+	require.NoError(t, err, "a built-in owner still can")
+}
+
+func TestCustomRoleHolders_AuditTheRole(t *testing.T) {
+	f, book := newGrantFixture(t)
+	a := &fakes.Auditor{}
+	f.svc.WithDirectory(fakeDirectory{}).WithAuditor(a)
+	viewer := uuid.New()
+	book[viewer] = bookRole{org: f.org, name: "Viewer", perms: []string{scope.AgentRead}}
+	owner := f.add(member.RoleOwner)
+	want := func(action string, user uuid.UUID, extra map[string]string) audit.Event {
+		detail := map[string]string{"email": mail(user), "role": "custom", "role_name": "Viewer", "role_id": "pub-" + viewer.String()[:8]}
+		maps.Copy(detail, extra)
+		return audit.Event{OrgID: f.org, Action: action, TargetKind: "user", TargetID: pub(user), Detail: detail}
+	}
+
+	joiner := uuid.New()
+	_, err := f.svc.AddFromInvite(f.ctx, f.org, joiner, member.RoleCustom, viewer)
+	require.NoError(t, err)
+	assert.Equal(t, want("member.added", joiner, map[string]string{"via": "invite"}), a.Last())
+
+	require.NoError(t, f.svc.Remove(f.ctx, owner, f.org, joiner))
+	assert.Equal(t, want("member.removed", joiner, nil), a.Last())
+
+	leaver := uuid.New()
+	_, err = f.svc.AddFromInvite(f.ctx, f.org, leaver, member.RoleCustom, viewer)
+	require.NoError(t, err)
+	require.NoError(t, f.svc.Leave(f.ctx, f.org, leaver))
+	assert.Equal(t, want("member.left", leaver, nil), a.Last())
 }

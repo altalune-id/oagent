@@ -112,7 +112,7 @@ func (s *postgresStore) CountHolders(ctx context.Context, orgID, id uuid.UUID) (
 	}
 	invites, err := s.count(ctx, "CountHolders", postgres.SELECT(postgres.COUNT(postgres.STAR).AS("count")).FROM(i).
 		WHERE(i.OrgID.EQ(postgres.UUID(orgID)).AND(i.RoleID.EQ(postgres.UUID(id))).
-			AND(i.AcceptedAt.IS_NULL()).AND(i.RevokedAt.IS_NULL())))
+			AND(i.AcceptedAt.IS_NULL()).AND(i.RevokedAt.IS_NULL()).AND(i.ExpiresAt.GT(postgres.TimestampzT(time.Now().UTC())))))
 	if err != nil {
 		return 0, err
 	}

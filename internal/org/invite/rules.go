@@ -16,6 +16,12 @@ func Authorize(a member.Actor, g member.Grant) error {
 	if a.Operator && a.UserID == uuid.Nil {
 		return nil
 	}
+	if g.Role == member.RoleOwner && !a.Owner {
+		if !scope.Grants(a.Permissions, scope.MemberWrite) {
+			return &authz.ForbiddenError{Permission: scope.MemberWrite}
+		}
+		return &member.RoleNotAllowedError{Role: string(g.Role), OwnerOnly: true}
+	}
 	if !scope.Grants(a.Permissions, scope.MemberWrite) {
 		return &authz.ForbiddenError{Permission: scope.MemberWrite}
 	}

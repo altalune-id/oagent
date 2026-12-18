@@ -42,7 +42,7 @@
   { "code": "MBR002", "name": "MemberAlreadyExists", "kind": "already_exists", "params": [], "reasons": [] },
   { "code": "MBR003", "name": "MemberInvalidRole", "kind": "invalid", "params": ["role"], "reasons": [] },
   { "code": "MBR004", "name": "MemberLastOwner", "kind": "failed_precondition", "params": [], "reasons": ["remove", "demote", "leave"] },
-  { "code": "MBR005", "name": "MemberRoleNotAllowed", "kind": "forbidden", "params": ["role", "permission"], "reasons": [] },
+  { "code": "MBR005", "name": "MemberRoleNotAllowed", "kind": "forbidden", "params": ["role", "permission"], "reasons": ["owner"] },
   { "code": "MBR006", "name": "MemberSelfChange", "kind": "failed_precondition", "params": [], "reasons": [] },
   { "code": "INV001", "name": "InviteNotUsable", "kind": "failed_precondition", "params": [], "reasons": ["expired", "revoked", "used", "not_found"] },
   { "code": "INV002", "name": "InviteEmailMismatch", "kind": "forbidden", "params": [], "reasons": [] },

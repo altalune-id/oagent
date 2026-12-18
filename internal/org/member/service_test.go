@@ -550,7 +550,7 @@ func TestService_ActorFor(t *testing.T) {
 		r    member.Requester
 		want member.Actor
 	}{
-		{"owner", f.svc, owner, member.Actor{UserID: owner.UserID, Permissions: member.BuiltinPermissions(member.RoleOwner)}},
+		{"owner", f.svc, owner, member.Actor{UserID: owner.UserID, Owner: true, Permissions: member.BuiltinPermissions(member.RoleOwner)}},
 		{"admin", f.svc, admin, member.Actor{UserID: admin.UserID, Permissions: member.BuiltinPermissions(member.RoleAdmin)}},
 		{"member", f.svc, plain, member.Actor{UserID: plain.UserID, Permissions: member.BuiltinPermissions(member.RoleMember)}},
 		{"non-person operator", f.svc, operator, member.Actor{Operator: true}},

@@ -19,6 +19,7 @@ type Requester struct {
 type Actor struct {
 	UserID      uuid.UUID
 	Operator    bool
+	Owner       bool
 	Permissions []string
 }
 
@@ -45,7 +46,11 @@ func Authorize(a Actor, userID uuid.UUID, target Grant, to *Grant) error {
 	if !scope.Grants(a.Permissions, scope.MemberWrite) {
 		return &authz.ForbiddenError{Permission: scope.MemberWrite}
 	}
-	// SECURITY: no one acts on, or grants, more than they hold; this is what keeps admins away from owners.
+	// SECURITY: owner powers need the built-in owner role; a custom role holding every permission is still no owner.
+	if (target.Role == RoleOwner || (to != nil && to.Role == RoleOwner)) && !a.Owner {
+		return &RoleNotAllowedError{Role: roleOf(to), OwnerOnly: true}
+	}
+	// SECURITY: no one acts on, or grants, more than they hold.
 	if p := scope.Missing(a.Permissions, target.Permissions); p != "" {
 		return &RoleNotAllowedError{Role: roleOf(to), Permission: p}
 	}

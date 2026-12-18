@@ -90,7 +90,12 @@ func IsLastOwnerError(err error) bool {
 }
 
 // RoleNotAllowedError refuses granting, changing or removing a role holding Permission, which the actor lacks; Role is the target role.
-type RoleNotAllowedError struct{ Role, Permission string }
+type RoleNotAllowedError struct {
+	Role       string
+	Permission string
+	// OwnerOnly marks a refusal because owner powers need the built-in owner role.
+	OwnerOnly bool
+}
 
 func (e *RoleNotAllowedError) Error() string {
 	return fmt.Sprintf("member: role %q not allowed: lacks %q", apperror.Echo(e.Role), apperror.Echo(e.Permission))
@@ -98,6 +103,14 @@ func (e *RoleNotAllowedError) Error() string {
 
 // ToAppError maps RoleNotAllowedError to the forbidden envelope naming the target role and the missing permission.
 func (e *RoleNotAllowedError) ToAppError() *apperror.AppError {
+	if e.OwnerOnly {
+		meta := map[string]string{"reason": "owner"}
+		if e.Role != "" {
+			meta["role"] = apperror.Echo(e.Role)
+		}
+		msg := "Only an owner can grant, change or remove the owner role"
+		return apperror.New(apperror.CodeMemberRoleNotAllowed, msg).WithMeta(meta).WithCause(e)
+	}
 	msg := "You can't give or change a role that includes " + e.Permission + ", because you don't hold it"
 	meta := map[string]string{"permission": apperror.Echo(e.Permission)}
 	if e.Role != "" {

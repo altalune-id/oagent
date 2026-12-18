@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"time"
 
 	"github.com/go-jet/jet/v2/postgres"
 	"github.com/go-jet/jet/v2/qrm"
@@ -44,11 +45,11 @@ func (s *postgresStore) Update(ctx context.Context, r *Role) error {
 	return err
 }
 
-// Delete removes orgID's role id with the used-up invites that named it; the key refuses it while a member or a pending invite holds it.
+// Delete removes orgID's role id with the used-up and expired invites naming it; the key refuses it while a member or live invite holds it.
 func (s *postgresStore) Delete(ctx context.Context, orgID, id uuid.UUID) error {
 	i := s.invites
 	spent := i.DELETE().WHERE(i.OrgID.EQ(postgres.UUID(orgID)).AND(i.RoleID.EQ(postgres.UUID(id))).
-		AND(i.AcceptedAt.IS_NOT_NULL().OR(i.RevokedAt.IS_NOT_NULL())))
+		AND(i.AcceptedAt.IS_NOT_NULL().OR(i.RevokedAt.IS_NOT_NULL()).OR(i.ExpiresAt.LT_EQ(postgres.TimestampzT(time.Now().UTC())))))
 	if err := db.Write(ctx, s.pool, func(q qrm.DB) error { _, err := spent.ExecContext(ctx, q); return err }); err != nil {
 		return fmt.Errorf("role.postgres: Delete: %w", err)
 	}

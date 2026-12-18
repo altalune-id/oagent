@@ -118,6 +118,7 @@
   "apperror.MBR004_leave": "You are the last owner. Make someone else an owner before you leave.",
   "apperror.MBR004_remove": "The last owner cannot be removed. Make someone else an owner first.",
   "apperror.MBR005": "You can't give or change a role that includes {permission}, because you don't hold it",
+  "apperror.MBR005_owner": "Only an owner can grant, change or remove the owner role",
   "apperror.MBR006": "You cannot change your own role or remove yourself. Use Leave organization instead.",
   "apperror.ORG001": "Organization not found",
   "apperror.ORG002": "An organization with the slug {slug} already exists",

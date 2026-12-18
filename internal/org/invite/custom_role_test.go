@@ -2,6 +2,7 @@ package invite_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/google/uuid"
@@ -77,4 +78,18 @@ func TestService_AcceptCustomRoleJoinsWithIt(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, member.RoleCustom, m.Role)
 	assert.Equal(t, viewer, m.RoleID)
+}
+
+func TestService_FullCustomRoleCannotInviteAnOwner(t *testing.T) {
+	f := newFixture(t)
+	full := uuid.New()
+	f.members.WithRoles(roleBook{full: {org: f.org, name: "Everything", perms: scope.Names()}})
+	_, err := f.members.SetGrant(f.ctx, f.owner, f.org, f.plain.UserID, member.RoleCustom, full)
+	require.NoError(t, err)
+	_, err = f.svc.Create(f.ctx, f.plain, f.org, "boss@x.io", member.RoleOwner)
+	rn, ok := errors.AsType[*member.RoleNotAllowedError](err)
+	require.True(t, ok, "got %v", err)
+	assert.True(t, rn.OwnerOnly)
+	_, err = f.svc.Create(f.ctx, f.owner, f.org, "boss@x.io", member.RoleOwner)
+	require.NoError(t, err)
 }

@@ -542,7 +542,11 @@ func TestPostgres_CustomRoleInviteRoundTrips(t *testing.T) {
 	assert.Equal(t, viewer.ID, ms[i].RoleID)
 	assert.Equal(t, viewer.PublicID, ms[i].RolePublicID)
 	assert.Equal(t, "Viewer", ms[i].RoleName)
-	perms, err := f.members.PermissionsIn(f.ctx, f.org.ID, bob.ID)
+	var perms []string
+	err = db.RunInTx(f.scoped(), f.pool, func(ctx context.Context) error {
+		perms, err = f.members.PermissionsIn(ctx, f.org.ID, bob.ID)
+		return err
+	})
 	require.NoError(t, err)
 	assert.Equal(t, []string{scope.AgentRead}, perms)
 

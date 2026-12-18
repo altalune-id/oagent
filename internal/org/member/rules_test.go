@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"altalune.id/oagent/internal/kernel/authz"
 	"altalune.id/oagent/internal/org/member"
@@ -54,7 +55,7 @@ func TestAuthorize(t *testing.T) {
 	actors := map[string]member.Actor{
 		"operator":   {Operator: true},
 		"staff":      {UserID: uuid.New(), Permissions: member.BuiltinPermissions(member.RoleAdmin)},
-		"owner":      {UserID: uuid.New(), Permissions: member.BuiltinPermissions(member.RoleOwner)},
+		"owner":      {UserID: uuid.New(), Owner: true, Permissions: member.BuiltinPermissions(member.RoleOwner)},
 		"admin":      {UserID: uuid.New(), Permissions: member.BuiltinPermissions(member.RoleAdmin)},
 		"member":     {UserID: uuid.New(), Permissions: member.BuiltinPermissions(member.RoleMember)},
 		"non-member": {UserID: uuid.New()},
@@ -172,4 +173,28 @@ func TestIsStaff_CustomRoleNeverStaff(t *testing.T) {
 	sys := uuid.New()
 	ms := []*member.Membership{{OrgID: sys, UserID: uuid.New(), Role: member.RoleCustom, RoleID: uuid.New()}}
 	assert.False(t, member.IsStaff(ms, sys))
+}
+
+// SECURITY: a custom role holding every permission is still no owner: owner powers need the built-in role.
+func TestAuthorize_FullCustomRoleIsNoOwner(t *testing.T) {
+	full := member.Actor{UserID: uuid.New(), Permissions: scope.Names()}
+	owner := member.Builtin(member.RoleOwner)
+	plain := member.Builtin(member.RoleMember)
+
+	for name, err := range map[string]error{
+		"promote to owner": member.Authorize(full, uuid.New(), plain, &owner),
+		"demote an owner":  member.Authorize(full, uuid.New(), owner, &plain),
+		"remove an owner":  member.Authorize(full, uuid.New(), owner, nil),
+	} {
+		rn, ok := errors.AsType[*member.RoleNotAllowedError](err)
+		require.True(t, ok, "%s: got %v", name, err)
+		assert.True(t, rn.OwnerOnly, name)
+	}
+	assert.NoError(t, member.Authorize(full, uuid.New(), plain, &member.Grant{Role: member.RoleAdmin, Permissions: member.BuiltinPermissions(member.RoleAdmin)}),
+		"everything else is still judged by permissions")
+
+	builtin := member.Actor{UserID: uuid.New(), Owner: true, Permissions: member.BuiltinPermissions(member.RoleOwner)}
+	assert.NoError(t, member.Authorize(builtin, uuid.New(), plain, &owner))
+	assert.NoError(t, member.Authorize(builtin, uuid.New(), owner, &plain))
+	assert.NoError(t, member.Authorize(builtin, uuid.New(), owner, nil))
 }

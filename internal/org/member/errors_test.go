@@ -64,3 +64,9 @@ func TestRoleNotAllowedError_NamesTheMissingPermission(t *testing.T) {
 	assert.Equal(t, map[string]string{"role": "custom", "permission": "org:write"}, ae.Meta())
 	assert.Equal(t, "You can't give or change a role that includes org:write, because you don't hold it", ae.Error())
 }
+
+func TestRoleNotAllowedError_OwnerOnly(t *testing.T) {
+	ae := (&RoleNotAllowedError{Role: "owner", OwnerOnly: true}).ToAppError()
+	assert.Equal(t, map[string]string{"role": "owner", "reason": "owner"}, ae.Meta())
+	assert.Equal(t, "Only an owner can grant, change or remove the owner role", ae.Message())
+}

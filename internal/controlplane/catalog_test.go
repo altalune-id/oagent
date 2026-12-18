@@ -136,6 +136,7 @@ func samples() []error {
 		&member.LastOwnerError{Reason: member.LastOwnerDemote},
 		&member.LastOwnerError{Reason: member.LastOwnerLeave},
 		&member.RoleNotAllowedError{Role: string(member.RoleOwner), Permission: "org:write"},
+		&member.RoleNotAllowedError{Role: string(member.RoleOwner), OwnerOnly: true},
 		&member.SelfChangeError{},
 
 		&invite.NotUsableError{Reason: invite.ReasonExpired},

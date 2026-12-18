@@ -99,14 +99,14 @@ func (s *Service) PermissionsOf(ctx context.Context, m *Membership) ([]string, e
 	return r.Permissions, nil
 }
 
-// PermissionsIn returns the permissions userID holds in orgID; none outside their orgs. It joins the transaction on ctx.
+// PermissionsIn returns what userID holds in orgID, none outside their orgs; it locks the membership FOR SHARE in the transaction on ctx.
 func (s *Service) PermissionsIn(ctx context.Context, orgID, userID uuid.UUID) ([]string, error) {
-	m, err := s.Find(ctx, orgID, userID)
+	m, err := s.store.LockMember(tenant.WithOrg(ctx, orgID), orgID, userID)
 	if IsNotFoundError(err) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, s.errOrReport(ctx, "member: permissions in", err)
 	}
 	return s.PermissionsOf(ctx, m)
 }
@@ -339,7 +339,7 @@ func (s *Service) Remove(ctx context.Context, r Requester, orgID, userID uuid.UU
 			if err := s.store.Delete(ctx, orgID, userID); err != nil {
 				return err
 			}
-			if err := s.audit(ctx, orgID, userID, "member.removed", map[string]string{"role": string(m.Role)}); err != nil {
+			if err := s.auditRole(ctx, orgID, userID, "member.removed", m.Role, m.RoleID, nil); err != nil {
 				return err
 			}
 			return s.removed(ctx, orgID, userID)
@@ -358,7 +358,7 @@ func (s *Service) Leave(ctx context.Context, orgID, userID uuid.UUID) error {
 			if err := s.store.Delete(ctx, orgID, userID); err != nil {
 				return err
 			}
-			if err := s.audit(ctx, orgID, userID, "member.left", map[string]string{"role": string(m.Role)}); err != nil {
+			if err := s.auditRole(ctx, orgID, userID, "member.left", m.Role, m.RoleID, nil); err != nil {
 				return err
 			}
 			return s.revokeKeys(ctx, orgID, userID)
@@ -391,7 +391,7 @@ func (s *Service) AddExisting(ctx context.Context, r Requester, orgID, userID uu
 		if err := s.store.Add(ctx, m); err != nil {
 			return err
 		}
-		return s.audit(ctx, orgID, userID, "member.added", map[string]string{"role": string(role)})
+		return s.auditRole(ctx, orgID, userID, "member.added", role, uuid.Nil, nil)
 	})
 	if err != nil {
 		return nil, s.errOrReport(ctx, "member: add existing", err)
@@ -414,7 +414,7 @@ func (s *Service) AddFromInvite(ctx context.Context, orgID, userID uuid.UUID, ro
 		if err != nil || !added {
 			return err
 		}
-		return s.audit(ctx, orgID, userID, "member.added", map[string]string{"role": string(role), "via": "invite"})
+		return s.auditRole(ctx, orgID, userID, "member.added", role, roleID, map[string]string{"via": "invite"})
 	})
 	if err != nil {
 		return false, s.errOrReport(ctx, "member: add from invite", err)
@@ -508,7 +508,7 @@ func (s *Service) actor(ctx context.Context, r Requester, orgID uuid.UUID, owner
 	}
 	a := Actor{UserID: r.UserID}
 	if slices.Contains(owners, r.UserID) {
-		a.Permissions = BuiltinPermissions(RoleOwner)
+		a.Owner, a.Permissions = true, BuiltinPermissions(RoleOwner)
 		return a, nil
 	}
 	m, err := s.store.LockMember(ctx, orgID, r.UserID)
@@ -518,10 +518,31 @@ func (s *Service) actor(ctx context.Context, r Requester, orgID uuid.UUID, owner
 	if err != nil {
 		return Actor{}, err
 	}
+	a.Owner = m.Role == RoleOwner
 	if a.Permissions, err = s.PermissionsOf(ctx, m); err != nil {
 		return Actor{}, err
 	}
 	return a, nil
+}
+
+func (s *Service) auditRole(
+	ctx context.Context, orgID, userID uuid.UUID, action string, role Role, roleID uuid.UUID, detail map[string]string,
+) error {
+	if s.auditor == nil {
+		return nil
+	}
+	g, err := s.Describe(ctx, orgID, role, roleID)
+	if err != nil {
+		return err
+	}
+	if detail == nil {
+		detail = map[string]string{}
+	}
+	detail["role"], detail["role_name"] = string(role), g.Name
+	if g.PublicID != "" {
+		detail["role_id"] = g.PublicID
+	}
+	return s.audit(ctx, orgID, userID, action, detail)
 }
 
 func (s *Service) audit(ctx context.Context, orgID, userID uuid.UUID, action string, detail map[string]string) error {

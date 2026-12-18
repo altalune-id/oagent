@@ -118,6 +118,7 @@
   "apperror.MBR004_leave": "Anda adalah pemilik terakhir. Jadikan orang lain pemilik sebelum keluar.",
   "apperror.MBR004_remove": "Pemilik terakhir tidak bisa dikeluarkan. Jadikan orang lain pemilik terlebih dahulu.",
   "apperror.MBR005": "Anda tidak bisa memberikan atau mengubah peran yang mencakup {permission}, karena Anda tidak memilikinya",
+  "apperror.MBR005_owner": "Hanya pemilik yang bisa memberikan, mengubah, atau mencabut peran pemilik",
   "apperror.MBR006": "Anda tidak bisa mengubah peran Anda sendiri atau mengeluarkan diri sendiri. Gunakan Keluar dari organisasi.",
   "apperror.ORG001": "Organisasi tidak ditemukan",
   "apperror.ORG002": "Organisasi dengan slug {slug} sudah ada",

@@ -13,7 +13,7 @@ import (
 )
 
 func person(role member.Role) member.Actor {
-	return member.Actor{UserID: uuid.New(), Permissions: member.BuiltinPermissions(role)}
+	return member.Actor{UserID: uuid.New(), Owner: role == member.RoleOwner, Permissions: member.BuiltinPermissions(role)}
 }
 
 func TestAuthorize(t *testing.T) {
