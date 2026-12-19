@@ -239,6 +239,19 @@ func TestAuthenticate_AnOutageAnswers503WithoutAChallenge(t *testing.T) {
 	assert.NotContains(t, rec.Body.String(), "provider down")
 }
 
+func TestAuthenticate_SuspendedIs403(t *testing.T) {
+	var s seen
+	o := AuthOptions{Chain: authn.Chain{&chainStub{}, tokenStub{err: &authn.SuspendedError{Contact: "help@example.com"}}}, KeyPrefix: "oagent_", Resource: mcpResource(t)}
+	rec := call(guarded(t, o, &s), http.Header{"Authorization": {"Bearer a.b.c"}})
+	assert.False(t, s.called)
+	assert.Equal(t, http.StatusForbidden, rec.Code)
+	assert.Empty(t, rec.Header().Get("WWW-Authenticate"), "no challenge, so a client does not sign in again in a loop")
+	var body rootmcp.ErrorPayload
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	assert.Equal(t, "AUT008", body.Code)
+	assert.Contains(t, body.Message, "help@example.com")
+}
+
 // NOTE: RFC 6750 Section 3.1 step-up: a token never granted the tool's scope gets a 403 naming it, before dispatch.
 func TestAuthenticate_TokenWithoutTheToolScopeGetsAStepUp(t *testing.T) {
 	var s seen
@@ -297,7 +310,7 @@ func allToolScopes() []string {
 	var out []string
 	for _, perms := range permission.Table() {
 		for _, s := range perms {
-			if !slices.Contains(out, s) {
+			if s != authz.StaffOnly && !slices.Contains(out, s) {
 				out = append(out, s)
 			}
 		}

@@ -14,6 +14,7 @@ type Orgs struct {
 	CreatedAt postgres.ColumnTimestampz
 	UpdatedAt postgres.ColumnTimestampz
 	IsSystem  postgres.ColumnBool
+	Plan      postgres.ColumnString
 
 	AllColumns postgres.ColumnList
 }
@@ -32,7 +33,8 @@ func NewOrgs(schema, tablePrefix string) *Orgs {
 		createdAt = postgres.TimestampzColumn("created_at")
 		updatedAt = postgres.TimestampzColumn("updated_at")
 		isSystem  = postgres.BoolColumn("is_system")
-		all       = postgres.ColumnList{id, publicID, slug, name, createdBy, createdAt, updatedAt, isSystem}
+		plan      = postgres.StringColumn("plan")
+		all       = postgres.ColumnList{id, publicID, slug, name, createdBy, createdAt, updatedAt, isSystem, plan}
 	)
 	return &Orgs{
 		Table:      postgres.NewTable(schema, tablePrefix+"orgs", "orgs", all...),
@@ -44,6 +46,7 @@ func NewOrgs(schema, tablePrefix string) *Orgs {
 		CreatedAt:  createdAt,
 		UpdatedAt:  updatedAt,
 		IsSystem:   isSystem,
+		Plan:       plan,
 		AllColumns: all,
 	}
 }

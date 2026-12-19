@@ -12,7 +12,10 @@ import (
 
 	orgv1 "altalune.id/oagent/gen/go/org/v1"
 	orgv1connect "altalune.id/oagent/gen/go/org/v1/orgv1connect"
+	rolev1 "altalune.id/oagent/gen/go/role/v1"
+	rolev1connect "altalune.id/oagent/gen/go/role/v1/rolev1connect"
 	"altalune.id/oagent/internal/org"
+	"altalune.id/oagent/internal/org/role"
 	"altalune.id/oagent/internal/testutil/fakes"
 )
 
@@ -43,4 +46,16 @@ func TestRecoverHTTP(t *testing.T) {
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 	assert.Equal(t, http.StatusInternalServerError, rec.Code)
+}
+
+func TestHandler_MountsRoleService(t *testing.T) {
+	roles := role.NewService(&fakes.RoleStore{}, fakes.Transactor{}, nil)
+	srv := New(Services{Roles: roles, Refs: fakes.NewPublicIDs()}, nil, Options{})
+	require.NotNil(t, srv.RoleSvc)
+	ts := httptest.NewServer(srv.Handler(""))
+	t.Cleanup(ts.Close)
+	c := rolev1connect.NewRoleServiceClient(http.DefaultClient, ts.URL+"/api")
+
+	_, err := c.ListRoles(context.Background(), connect.NewRequest(&rolev1.ListRolesRequest{OrgId: "abcdefghjkmnpqrstuvwx"}))
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err), "mounted, and an unknown org is not found")
 }

@@ -210,6 +210,10 @@ func (d fakeDirectory) UserPublicID(_ context.Context, id uuid.UUID) (string, er
 	return "pub-" + id.String()[:8], d.publicErr
 }
 
+func (d fakeDirectory) UserRef(_ context.Context, id uuid.UUID) (publicID, email string, err error) {
+	return "pub-" + id.String()[:8], id.String()[:8] + "@example.com", d.publicErr
+}
+
 func (d fakeDirectory) OrgIDByPublicID(_ context.Context, publicID string) (uuid.UUID, error) {
 	if id, ok := d.orgs[publicID]; ok {
 		return id, nil
@@ -539,8 +543,6 @@ func TestService_ActorFor(t *testing.T) {
 	owner := f.add(member.RoleOwner)
 	admin := f.add(member.RoleAdmin)
 	plain := f.add(member.RoleMember)
-	staff := member.Requester{UserID: uuid.New(), Operator: true}
-	support := newService(f.store).WithOperatorSupport(true)
 
 	cases := []struct {
 		name string
@@ -548,11 +550,9 @@ func TestService_ActorFor(t *testing.T) {
 		r    member.Requester
 		want member.Actor
 	}{
-		{"owner", f.svc, owner, member.Actor{UserID: owner.UserID, Permissions: member.BuiltinPermissions(member.RoleOwner)}},
+		{"owner", f.svc, owner, member.Actor{UserID: owner.UserID, Owner: true, Permissions: member.BuiltinPermissions(member.RoleOwner)}},
 		{"admin", f.svc, admin, member.Actor{UserID: admin.UserID, Permissions: member.BuiltinPermissions(member.RoleAdmin)}},
 		{"member", f.svc, plain, member.Actor{UserID: plain.UserID, Permissions: member.BuiltinPermissions(member.RoleMember)}},
-		{"staff, support off", f.svc, staff, member.Actor{UserID: staff.UserID}},
-		{"staff, support on", support, staff, member.Actor{UserID: staff.UserID, Permissions: member.BuiltinPermissions(member.RoleAdmin)}},
 		{"non-person operator", f.svc, operator, member.Actor{Operator: true}},
 	}
 	for _, tc := range cases {
@@ -582,7 +582,8 @@ func TestService_ActorForMatchesTheRoleChangePath(t *testing.T) {
 
 	for _, to := range []member.Role{member.RoleOwner, member.RoleAdmin, member.RoleMember} {
 		_, viaService := f.svc.SetRole(f.ctx, admin, f.org, target.UserID, to)
-		viaActor := member.Authorize(a, tm, to)
+		g := member.Builtin(to)
+		viaActor := member.Authorize(a, tm.UserID, member.Builtin(tm.Role), &g)
 		assert.Equal(t, viaActor == nil, viaService == nil, "role %s", to)
 		_, _ = f.svc.SetRole(f.ctx, operator, f.org, target.UserID, member.RoleMember)
 	}
@@ -593,20 +594,30 @@ func TestService_AddFromInvite(t *testing.T) {
 	owner := f.add(member.RoleOwner)
 	newcomer := uuid.New()
 
-	added, err := f.svc.AddFromInvite(f.ctx, f.org, newcomer, member.RoleAdmin)
+	added, err := f.svc.AddFromInvite(f.ctx, f.org, newcomer, member.RoleAdmin, uuid.Nil)
 	require.NoError(t, err)
 	assert.True(t, added)
 	assert.Equal(t, member.RoleAdmin, f.role(newcomer))
 
-	added, err = f.svc.AddFromInvite(f.ctx, f.org, owner.UserID, member.RoleMember)
+	added, err = f.svc.AddFromInvite(f.ctx, f.org, owner.UserID, member.RoleMember, uuid.Nil)
 	require.NoError(t, err)
 	assert.False(t, added, "an existing member is left alone")
 	assert.Equal(t, member.RoleOwner, f.role(owner.UserID), "an owner is never downgraded by an invite")
 
-	_, err = f.svc.AddFromInvite(f.ctx, f.org, uuid.New(), member.Role("root"))
+	_, err = f.svc.AddFromInvite(f.ctx, f.org, uuid.New(), member.Role("root"), uuid.Nil)
 	assert.True(t, member.IsInvalidRoleError(err))
 
 	f.store.Err = errors.New("db down")
-	_, err = f.svc.AddFromInvite(f.ctx, f.org, uuid.New(), member.RoleMember)
+	_, err = f.svc.AddFromInvite(f.ctx, f.org, uuid.New(), member.RoleMember, uuid.Nil)
 	assert.True(t, isUnexpected(err))
+}
+
+// SECURITY: a person flagged operator who does not belong to the org gets no permissions there.
+func TestActor_NoOperatorSupport(t *testing.T) {
+	f := newOrgFixture(t)
+	f.add(member.RoleOwner)
+	outsider := member.Requester{UserID: uuid.New(), Operator: true}
+	got, err := f.svc.ActorFor(f.ctx, outsider, f.org)
+	require.NoError(t, err)
+	assert.Equal(t, member.Actor{UserID: outsider.UserID}, got)
 }

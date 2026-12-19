@@ -42,7 +42,7 @@ describe('appShell', () => {
     const full = mount(AppShell, { props: { full: true, breakpoint: 'lg' }, slots: { default: '<main>Page</main>', sidebar: '<nav>Nav</nav>' } });
     expect(full.classes()).toEqual(expect.arrayContaining(['drawer', 'lg:drawer-open']));
     expect(full.classes()).not.toContain('md:drawer-open');
-    expect(full.get('.drawer-side').classes()).toEqual(['drawer-side', 'z-40']);
+    expect(full.get('.drawer-side').classes()).toEqual(['drawer-side', 'z-40', 'top-[var(--app-banner-h,0px)]', 'h-[calc(100dvh-var(--app-banner-h,0px))]']);
     expect(window.matchMedia).toHaveBeenCalledWith('(min-width: 64rem)');
     full.unmount();
   });

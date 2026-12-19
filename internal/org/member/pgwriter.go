@@ -18,7 +18,7 @@ var errLockOutsideTx = errors.New("member.postgres: a row lock needs a transacti
 // Add inserts m; a second membership for the same org and user is an *AlreadyMemberError.
 func (s *postgresStore) Add(ctx context.Context, m *Membership) error {
 	t := s.memberships
-	stmt := t.INSERT(t.AllColumns).VALUES(m.ID, m.PublicID, m.OrgID, m.UserID, string(m.Role), m.CreatedAt.UTC())
+	stmt := t.INSERT(t.AllColumns).VALUES(m.ID, m.PublicID, m.OrgID, m.UserID, string(m.Role), m.CreatedAt.UTC(), roleIDExpr(m.RoleID))
 	if err := db.Write(ctx, s.pool, func(q qrm.DB) error { _, err := stmt.ExecContext(ctx, q); return err }); err != nil {
 		if db.IsUniqueViolation(err) {
 			return &AlreadyMemberError{OrgID: m.OrgID, UserID: m.UserID}
@@ -31,7 +31,7 @@ func (s *postgresStore) Add(ctx context.Context, m *Membership) error {
 // AddIfAbsent inserts m, doing nothing when the org already has the user; it reports whether a row was added.
 func (s *postgresStore) AddIfAbsent(ctx context.Context, m *Membership) (bool, error) {
 	t := s.memberships
-	stmt := t.INSERT(t.AllColumns).VALUES(m.ID, m.PublicID, m.OrgID, m.UserID, string(m.Role), m.CreatedAt.UTC()).
+	stmt := t.INSERT(t.AllColumns).VALUES(m.ID, m.PublicID, m.OrgID, m.UserID, string(m.Role), m.CreatedAt.UTC(), roleIDExpr(m.RoleID)).
 		ON_CONFLICT(t.OrgID, t.UserID).DO_NOTHING()
 	var res sql.Result
 	err := db.Write(ctx, s.pool, func(q qrm.DB) (err error) {
@@ -93,9 +93,9 @@ func (s *postgresStore) LockMember(ctx context.Context, orgID, userID uuid.UUID)
 }
 
 // UpdateRole sets userID's role in orgID; a missing membership is a *NotFoundError.
-func (s *postgresStore) UpdateRole(ctx context.Context, orgID, userID uuid.UUID, role Role) error {
+func (s *postgresStore) UpdateRole(ctx context.Context, orgID, userID uuid.UUID, role Role, roleID uuid.UUID) error {
 	t := s.memberships
-	stmt := t.UPDATE(t.Role).SET(postgres.String(string(role))).
+	stmt := t.UPDATE(t.Role, t.RoleID).SET(postgres.String(string(role)), roleIDExpr(roleID)).
 		WHERE(t.OrgID.EQ(postgres.UUID(orgID)).AND(t.UserID.EQ(postgres.UUID(userID))))
 	return s.execOne(ctx, "UpdateRole", stmt)
 }
@@ -124,4 +124,11 @@ func (s *postgresStore) execOne(ctx context.Context, op string, stmt postgres.St
 		return &NotFoundError{}
 	}
 	return nil
+}
+
+func roleIDExpr(id uuid.UUID) postgres.Expression {
+	if id == uuid.Nil {
+		return postgres.NULL
+	}
+	return postgres.UUID(id)
 }

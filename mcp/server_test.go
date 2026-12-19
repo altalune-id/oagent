@@ -597,3 +597,32 @@ func TestNewServer_DefaultImplementationName(t *testing.T) {
 		t.Fatalf("server name %q, want oagent", got)
 	}
 }
+
+type callScopesKey struct{}
+
+func TestServer_CallContextSeesToolScopes(t *testing.T) {
+	seen := make(chan []string, 1)
+	reg := mcp.NewRegistry()
+	reg.Register(mcp.ToolSpec{
+		Name:   "blog_publish",
+		Scopes: []string{"posts:read", "posts:write"},
+		Handler: func(ctx context.Context, _ json.RawMessage) (json.RawMessage, error) {
+			got, _ := ctx.Value(callScopesKey{}).([]string)
+			seen <- got
+			return json.RawMessage(`{}`), nil
+		},
+	}, nil)
+	withScopes := func(ctx context.Context, scopes []string) context.Context {
+		return context.WithValue(ctx, callScopesKey{}, scopes)
+	}
+	srv := mcp.NewServer(mcp.WithRegistry(reg), mcp.WithScopes(scopesFromContext), mcp.WithCallContext(withScopes))
+	session := connect(t, srv, "posts:read", "posts:write")
+
+	res, err := session.CallTool(t.Context(), &sdkmcp.CallToolParams{Name: "blog_publish"})
+	if err != nil || res.IsError {
+		t.Fatalf("CallTool: %v %+v", err, res)
+	}
+	if got := <-seen; !slices.Equal(got, []string{"posts:read", "posts:write"}) {
+		t.Fatalf("handler saw scopes %v, want the tool's scopes", got)
+	}
+}

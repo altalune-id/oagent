@@ -25,6 +25,7 @@ type Authenticator struct {
 	scheme     Scheme
 	owners     OwnerRoles
 	unexpected apperror.UnexpectedFunc
+	contact    string
 	now        func() time.Time
 }
 
@@ -48,7 +49,13 @@ func NewAuthenticator(
 	}
 }
 
-// Authenticate implements authn.Authenticator. SECURITY: every rejection is one opaque *authn.UnauthorizedError.
+// WithContact names who the owner of a personal key is told to ask when they are suspended.
+func (a *Authenticator) WithContact(contact string) *Authenticator {
+	a.contact = contact
+	return a
+}
+
+// Authenticate implements authn.Authenticator. SECURITY: every rejection is one opaque *authn.UnauthorizedError, but a suspended owner.
 func (a *Authenticator) Authenticate(ctx context.Context, c authn.Credential) (session.Principal, error) {
 	if c.Kind != authn.KindAPIKey || !strings.HasPrefix(c.Token, a.scheme.Prefix()) {
 		return session.Principal{}, &authn.UnauthorizedError{}
@@ -65,10 +72,14 @@ func (a *Authenticator) Authenticate(ctx context.Context, c authn.Credential) (s
 		return session.Principal{}, &authn.UnauthorizedError{}
 	}
 	p := principalFor(k, now)
-	if k.Kind == KindPersonal {
-		if p, err = a.actAsOwner(ctx, k, p); err != nil {
-			return session.Principal{}, err
-		}
+	switch k.Kind {
+	case KindPersonal:
+		p, err = a.actAsOwner(ctx, k, p)
+	case KindOrg, KindProject:
+		p, err = a.capByCreator(ctx, k, p)
+	}
+	if err != nil {
+		return session.Principal{}, err
 	}
 	if a.usage != nil {
 		a.usage.Record(tenant.Context{OrgID: k.OrgID}, k.ID, now)
@@ -81,7 +92,7 @@ func (a *Authenticator) actAsOwner(ctx context.Context, k *APIKey, p session.Pri
 	if a.owners == nil || k.CreatedBy == uuid.Nil {
 		return session.Principal{}, &authn.UnauthorizedError{}
 	}
-	role, ok, err := a.owners.Role(ctx, k.OrgID, k.CreatedBy)
+	granted, ok, err := a.owners.Permissions(ctx, k.OrgID, k.CreatedBy)
 	if err != nil {
 		if a.unexpected != nil {
 			_ = a.unexpected(ctx, "apikey: owner role", err)
@@ -91,10 +102,65 @@ func (a *Authenticator) actAsOwner(ctx context.Context, k *APIKey, p session.Pri
 	if !ok {
 		return session.Principal{}, &authn.UnauthorizedError{}
 	}
-	granted := member.BuiltinPermissions(role)
-	p.Scopes = slices.DeleteFunc(p.Scopes, func(s string) bool { return !scope.Grants(granted, s) })
+	suspended, err := a.owners.Suspended(ctx, k.CreatedBy)
+	if err != nil {
+		if a.unexpected != nil {
+			_ = a.unexpected(ctx, "apikey: owner suspended", err)
+		}
+		return session.Principal{}, &authn.UnauthorizedError{}
+	}
+	if suspended {
+		return session.Principal{}, &authn.SuspendedError{Contact: a.contact}
+	}
+	p.Scopes = within(p.Scopes, granted)
 	p.OwnerID = k.CreatedBy
 	return p, nil
+}
+
+// SECURITY: org and project keys never exceed their creator's role: member once the creator leaves, admin minus writes with no creator.
+func (a *Authenticator) capByCreator(ctx context.Context, k *APIKey, p session.Principal) (session.Principal, error) {
+	granted := orphanPermissions()
+	if k.CreatedBy != uuid.Nil {
+		perms, err := a.creatorPermissions(ctx, k)
+		if err != nil {
+			return session.Principal{}, err
+		}
+		granted = perms
+	}
+	p.Scopes = within(p.Scopes, granted)
+	return p, nil
+}
+
+func (a *Authenticator) creatorPermissions(ctx context.Context, k *APIKey) ([]string, error) {
+	if a.owners == nil {
+		return member.BuiltinPermissions(member.RoleMember), nil
+	}
+	perms, isMember, err := a.owners.Permissions(ctx, k.OrgID, k.CreatedBy)
+	if err != nil {
+		if a.unexpected != nil {
+			_ = a.unexpected(ctx, "apikey: creator role", err)
+		}
+		return nil, &authn.UnauthorizedError{}
+	}
+	if !isMember {
+		return member.BuiltinPermissions(member.RoleMember), nil
+	}
+	return perms, nil
+}
+
+func orphanPermissions() []string {
+	out := []string{}
+	for _, s := range scope.Names() {
+		orphanWrite := s == scope.MemberWrite || s == scope.ApikeyWrite || s == scope.RoleWrite
+		if !orphanWrite && scope.Grants(member.BuiltinPermissions(member.RoleAdmin), s) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func within(scopes, granted []string) []string {
+	return slices.DeleteFunc(scopes, func(s string) bool { return !scope.Grants(granted, s) })
 }
 
 // SECURITY: a key is never an operator, and scopes a key can't hold left in an old row are dropped.

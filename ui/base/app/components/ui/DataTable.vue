@@ -2,13 +2,14 @@
 import type { Column, TableSort } from './types';
 import { useSlots } from 'vue';
 
-const { columns, rows, rowKey, caption, loading = false, stacked = false } = defineProps<{
+const { columns, rows, rowKey, caption, loading = false, stacked = false, fixed = false } = defineProps<{
   columns: Column[],
   rows: T[],
   rowKey: keyof T & string,
   caption: string,
   loading?: boolean,
   stacked?: boolean,
+  fixed?: boolean,
 }>();
 
 const slots = useSlots();
@@ -50,7 +51,7 @@ function cell(row: T, key: string): unknown {
         </li>
       </ul>
       <div class="max-w-full overflow-x-auto rounded-box border border-base-300 bg-base-100" :class="{ 'max-sm:hidden': stacked && !loading }">
-        <table class="table table-sm text-ui" :aria-busy="loading || undefined">
+        <table class="table table-sm text-ui" :class="{ 'table-fixed': fixed }" :aria-busy="loading || undefined">
           <caption class="sr-only">
             {{ caption }}
           </caption>
@@ -58,7 +59,7 @@ function cell(row: T, key: string): unknown {
             <tr>
               <th
                 v-for="col in columns" :key="col.key" scope="col" class="bg-base-200 text-xs font-medium"
-                :class="{ 'text-end': col.align === 'end' }" :aria-sort="col.sortable ? ariaSort(col.key) : undefined"
+                :class="[col.width, { 'text-end': col.align === 'end' }]" :aria-sort="col.sortable ? ariaSort(col.key) : undefined"
               >
                 <button v-if="col.sortable" type="button" class="inline-flex items-center gap-1 hover:underline" @click="toggleSort(col.key)">
                   {{ col.label }}<Icon name="lucide:arrow-down-up" size="12" aria-hidden="true" />
@@ -76,7 +77,7 @@ function cell(row: T, key: string): unknown {
           </tbody>
           <tbody v-else>
             <tr v-for="row in rows" :key="String(cell(row, rowKey))">
-              <td v-for="col in columns" :key="col.key" :class="{ 'text-end tabular-nums': col.align === 'end', 'font-mono text-xs': col.mono, 'text-base-content/70': col.muted }">
+              <td v-for="col in columns" :key="col.key" :class="[col.width, { 'text-end tabular-nums': col.align === 'end', 'font-mono text-xs': col.mono, 'text-base-content/70': col.muted }]">
                 <slot :name="`cell-${col.key}`" :row="row">
                   {{ cell(row, col.key) }}
                 </slot>

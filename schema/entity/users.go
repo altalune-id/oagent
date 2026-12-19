@@ -18,6 +18,8 @@ type Users struct {
 	TermsAcceptedAt postgres.ColumnTimestampz
 	CreatedAt       postgres.ColumnTimestampz
 	UpdatedAt       postgres.ColumnTimestampz
+	LastSignInAt    postgres.ColumnTimestampz
+	SuspendedAt     postgres.ColumnTimestampz
 
 	AllColumns postgres.ColumnList
 }
@@ -40,8 +42,11 @@ func NewUsers(schema, tablePrefix string) *Users {
 		termsAcceptedAt = postgres.TimestampzColumn("terms_accepted_at")
 		createdAt       = postgres.TimestampzColumn("created_at")
 		updatedAt       = postgres.TimestampzColumn("updated_at")
+		lastSignInAt    = postgres.TimestampzColumn("last_sign_in_at")
+		suspendedAt     = postgres.TimestampzColumn("suspended_at")
 		all             = postgres.ColumnList{
 			id, publicID, email, name, avatarURL, passwordHash, idpIssuer, idpSubject, locale, termsAcceptedAt, createdAt, updatedAt,
+			lastSignInAt, suspendedAt,
 		}
 	)
 	return &Users{
@@ -58,6 +63,8 @@ func NewUsers(schema, tablePrefix string) *Users {
 		TermsAcceptedAt: termsAcceptedAt,
 		CreatedAt:       createdAt,
 		UpdatedAt:       updatedAt,
+		LastSignInAt:    lastSignInAt,
+		SuspendedAt:     suspendedAt,
 		AllColumns:      all,
 	}
 }

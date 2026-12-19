@@ -86,3 +86,19 @@ func TestUnauthorizedError_ToAppError(t *testing.T) {
 	assert.Equal(t, "Sign in required", ae.Message())
 	assert.NotContains(t, ae.Error(), "secret detail")
 }
+
+func TestChain_ReturnsSuspendedAtOnce(t *testing.T) {
+	first := &fakeAuthn{err: &SuspendedError{Contact: "help@example.com"}}
+	second := &fakeAuthn{p: session.Principal{Source: session.SourceBasic}}
+	_, err := Chain{first, second}.Authenticate(context.Background(), Credential{Kind: KindToken})
+	_, ok := errors.AsType[*SuspendedError](err)
+	require.True(t, ok, "got %v", err)
+	assert.False(t, IsUnauthorizedError(err))
+	assert.Zero(t, second.calls, "a later authenticator is not tried")
+
+	ae := (&SuspendedError{Contact: "help@example.com"}).ToAppError()
+	assert.Equal(t, apperror.CodeAuthAccountSuspended, ae.Code())
+	assert.Contains(t, ae.Message(), "help@example.com")
+	assert.NotContains(t, (&SuspendedError{}).ToAppError().Message(), "contact  ")
+	assert.True(t, IsSuspendedError(err))
+}

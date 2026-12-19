@@ -47,7 +47,7 @@ func authServerWith(t *testing.T, refs *fakes.PublicIDs, p session.Principal) st
 	t.Helper()
 	srv := New(Services{
 		Orgs:     org.NewService(&fakes.OrgStore{}, fakes.Transactor{}, nil).WithCreation(true),
-		Projects: project.NewService(&fakes.ProjectStore{}, nil),
+		Projects: project.NewService(&fakes.ProjectStore{}, fakes.Transactor{}, nil),
 		Agents:   agent.NewService(&fakes.AgentStore{}, fakes.Transactor{}, nil),
 		Users:    user.NewService(fakes.NewUserStore(), nil),
 		Refs:     refs,
@@ -110,7 +110,7 @@ func TestTenantFromPrincipal(t *testing.T) {
 		got, gotErr = tenant.From(ctx)
 		return connect.NewResponse(&emptypb.Empty{}), nil
 	}
-	h := tenantFromPrincipal()(next)
+	h := tenantFromPrincipal(nil)(next)
 
 	p := session.Principal{UserID: uuid.New(), ActiveOrgID: uuid.New(), ActiveProjectID: uuid.New(), Source: session.SourceLocal}
 	_, err := h(session.PrincipalInto(context.Background(), p), connect.NewRequest(&emptypb.Empty{}))

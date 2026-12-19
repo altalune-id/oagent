@@ -113,3 +113,15 @@ func (s *postgresStore) scanOrgsWith(
 	}
 	return out, nil
 }
+
+// CountCreatedBy counts the orgs userID created, the system org aside, through the count_orgs_created_by definer.
+func (s *postgresStore) CountCreatedBy(ctx context.Context, userID uuid.UUID) (int64, error) {
+	var res struct {
+		Count int64 `alias:"count"`
+	}
+	stmt := postgres.RawStatement(s.countCreatedByStmt, postgres.RawArgs{"#user": userID})
+	if err := db.Read(ctx, s.pool, func(q qrm.DB) error { return stmt.QueryContext(ctx, q, &res) }); err != nil {
+		return 0, fmt.Errorf("org.postgres: CountCreatedBy: %w", err)
+	}
+	return res.Count, nil
+}

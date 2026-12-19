@@ -168,7 +168,7 @@ func TestService_EnvironmentSurvivesAStaleSave(t *testing.T) {
 	stale, err := f.projects.ByID(scope, p.ID)
 	require.NoError(t, err)
 
-	svc := project.NewService(f.projects, apperror.NewReporter(nil, false).Unexpected)
+	svc := project.NewService(f.projects, db.NewTransactor(f.pool), apperror.NewReporter(nil, false).Unexpected)
 	_, err = svc.UpdateEnvironment(scope, p.ID, project.EnvironmentStaging)
 	require.NoError(t, err)
 	stale.Name = "Web renamed"
@@ -421,4 +421,18 @@ func TestProjectStore_ResolveNamesTheOrgWithoutAScope(t *testing.T) {
 		_, err = f.projects.Resolve(t.Context(), bad)
 		assert.True(t, project.IsNotFoundError(err), "%q is not a public id", bad)
 	}
+}
+
+func TestProjectStore_CountIsPerOrg(t *testing.T) {
+	f := newProjectFixture(t)
+	ctx := t.Context()
+	orgID, other := f.seedOrg(t, "acme"), f.seedOrg(t, "other")
+	for _, slug := range []string{"one", "two"} {
+		require.NoError(t, f.projects.Save(tenant.Into(ctx, tenant.Context{OrgID: orgID}), newProject(t, orgID, slug, uuid.Nil)))
+	}
+	require.NoError(t, f.projects.Save(tenant.Into(ctx, tenant.Context{OrgID: other}), newProject(t, other, "one", uuid.Nil)))
+
+	n, err := f.projects.Count(tenant.Into(ctx, tenant.Context{OrgID: orgID}), orgID)
+	require.NoError(t, err)
+	assert.Equal(t, int64(2), n)
 }

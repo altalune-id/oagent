@@ -264,3 +264,56 @@ func TestPostgresStore_Lock(t *testing.T) {
 	err := db.RunInTx(ctx, pool, func(ctx context.Context) error { return s.Lock(ctx, uuid.New()) })
 	assert.True(t, user.IsNotFoundError(err))
 }
+
+func TestPostgres_RecordSignIn(t *testing.T) {
+	s, _ := newPGStore(t)
+	ctx := t.Context()
+	u := mustNew(t, "ada@example.com")
+	require.NoError(t, s.Save(ctx, u))
+	got, err := s.ByID(ctx, u.ID)
+	require.NoError(t, err)
+	assert.Nil(t, got.LastSignInAt)
+	assert.Nil(t, got.SuspendedAt)
+
+	at := time.Date(2026, 5, 6, 7, 8, 9, 0, time.UTC)
+	require.NoError(t, s.RecordSignIn(ctx, u.ID, at))
+	got, err = s.ByID(ctx, u.ID)
+	require.NoError(t, err)
+	require.NotNil(t, got.LastSignInAt)
+	assert.True(t, at.Equal(*got.LastSignInAt))
+	assert.Nil(t, got.SuspendedAt)
+
+	u.Name = "Stale save"
+	require.NoError(t, s.Save(ctx, u))
+	got, err = s.ByID(ctx, u.ID)
+	require.NoError(t, err)
+	require.NotNil(t, got.LastSignInAt, "a save of a stale user keeps the sign-in time")
+	assert.True(t, at.Equal(*got.LastSignInAt))
+
+	assert.True(t, user.IsNotFoundError(s.RecordSignIn(ctx, uuid.New(), at)))
+}
+
+func TestPostgres_SetSuspended(t *testing.T) {
+	s, _ := newPGStore(t)
+	ctx := t.Context()
+	u := mustNew(t, "ada@example.com")
+	require.NoError(t, s.Save(ctx, u))
+	at := time.Date(2026, 5, 6, 7, 8, 9, 0, time.UTC)
+	require.NoError(t, s.SetSuspended(ctx, u.ID, &at))
+	got, err := s.ByID(ctx, u.ID)
+	require.NoError(t, err)
+	require.NotNil(t, got.SuspendedAt)
+	assert.True(t, at.Equal(*got.SuspendedAt))
+
+	u.Name = "Stale save"
+	require.NoError(t, s.Save(ctx, u))
+	got, err = s.ByID(ctx, u.ID)
+	require.NoError(t, err)
+	assert.NotNil(t, got.SuspendedAt, "a save of a stale user keeps the suspension")
+
+	require.NoError(t, s.SetSuspended(ctx, u.ID, nil))
+	got, err = s.ByID(ctx, u.ID)
+	require.NoError(t, err)
+	assert.Nil(t, got.SuspendedAt)
+	assert.True(t, user.IsNotFoundError(s.SetSuspended(ctx, uuid.New(), &at)))
+}

@@ -781,3 +781,17 @@ func TestPostgres_WebSearchUseReadsLatestPublished(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []agent.Named{{ID: searcher.ID, PublicID: searcher.PublicID, Name: searcher.Name}}, got)
 }
+
+func TestPostgres_AgentCountInProject(t *testing.T) {
+	f := newPgFixture(t)
+	orgID, projectID := f.seedScope(t)
+	otherProject := f.seedProject(t, orgID)
+	for _, slug := range []string{"one", "two"} {
+		require.NoError(t, f.store.Save(in(orgID), newAgent(t, orgID, projectID, slug)))
+	}
+	require.NoError(t, f.store.Save(in(orgID), newAgent(t, orgID, otherProject, "one")))
+
+	n, err := f.store.CountInProject(in(orgID), projectID)
+	require.NoError(t, err)
+	assert.Equal(t, int64(2), n)
+}

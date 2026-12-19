@@ -13,7 +13,7 @@ import (
 )
 
 func person(role member.Role) member.Actor {
-	return member.Actor{UserID: uuid.New(), Permissions: member.BuiltinPermissions(role)}
+	return member.Actor{UserID: uuid.New(), Owner: role == member.RoleOwner, Permissions: member.BuiltinPermissions(role)}
 }
 
 func TestAuthorize(t *testing.T) {
@@ -39,7 +39,7 @@ func TestAuthorize(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := invite.Authorize(tc.actor, tc.role)
+			err := invite.Authorize(tc.actor, member.Builtin(tc.role))
 			if tc.want == nil {
 				assert.NoError(t, err)
 				return
@@ -51,6 +51,6 @@ func TestAuthorize(t *testing.T) {
 
 func TestAuthorize_CustomRoleSet(t *testing.T) {
 	a := member.Actor{UserID: uuid.New(), Permissions: []string{scope.MemberRead, scope.MemberWrite}}
-	assert.True(t, member.IsRoleNotAllowedError(invite.Authorize(a, member.RoleMember)),
+	assert.True(t, member.IsRoleNotAllowedError(invite.Authorize(a, member.Builtin(member.RoleMember))),
 		"a member holds agent:*, which this set does not")
 }

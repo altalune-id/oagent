@@ -6,12 +6,17 @@ import { useAuthStore } from '~/stores/auth';
 import { can, useCan } from './useCan';
 
 describe('can', () => {
-  it('follows the signed-in person\'s permissions, operators and wildcards', () => {
+  it('follows the signed-in person\'s permissions and wildcards', () => {
     expect(can({ permissions: ['*'] }, 'org:write')).toBe(true);
     expect(can({ permissions: ['apikey:*'] }, 'apikey:write')).toBe(true);
-    expect(can({ operator: true }, 'org:write')).toBe(true);
     expect(can({ permissions: ['apikey:read', 'org:read'] }, 'apikey:write')).toBe(false);
     expect(can({}, 'member:write')).toBe(false);
+  });
+
+  it('gives staff and operators only the permissions they hold', () => {
+    expect(can({ operator: true }, 'org:write')).toBe(false);
+    expect(can({ staff: true, permissions: ['org:read'] }, 'org:write')).toBe(false);
+    expect(can({ staff: true, permissions: ['org:read'] }, 'org:read')).toBe(true);
   });
 
   it('leaves the decision to the server when nobody is signed in', () => {

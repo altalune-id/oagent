@@ -1,17 +1,18 @@
 import type { ShownError } from '#base/lib/apperror/message';
-import type { Party, Role } from './roles';
+import type { CustomRole, Party } from './roles';
 import type { Member } from '~/stores/members';
 import { useErrorMessage } from '#base/composables/useErrorMessage';
 import { useAuthStore } from '~/stores/auth';
 import { toMember, useMembersStore } from '~/stores/members';
 import { useOrgsStore } from '~/stores/orgs';
+import { useRolesStore } from '~/stores/roles';
 import { displayName, initials } from './names';
-import { canRemove, roleOptions } from './roles';
+import { canRemove, roleKey, roleOptions, splitKey } from './roles';
 
 export interface MemberRow extends Member {
   initials: string;
   self: boolean;
-  roles: Role[];
+  roles: string[];
   removable: boolean;
 }
 
@@ -21,6 +22,7 @@ export type Confirming
 
 export function useMembers(orgId: string) {
   const members = useMembersStore();
+  const customRoles = useRolesStore();
   const auth = useAuthStore();
   const orgs = useOrgsStore();
   const errorMessage = useErrorMessage();
@@ -31,19 +33,27 @@ export function useMembers(orgId: string) {
   const error = ref<ShownError | null>(null);
   const confirming = ref<Confirming | null>(null);
 
+  const custom = computed<CustomRole[]>(() => customRoles.items);
+  const roleNames = computed(() => Object.fromEntries(custom.value.map(r => [roleKey('custom', r.id), r.name])));
   const viewer = computed<Party>(() => {
     const userId = auth.me?.userId ?? '';
-    return { userId, role: (userId && members.byUser(userId)?.role) || '' };
+    const me = userId ? members.byUser(userId) : undefined;
+    return { userId, role: me?.role ?? '', roleId: me?.roleId };
   });
   const lastOwner = computed(() => viewer.value.role === 'owner' && members.items.filter(m => m.role === 'owner').length === 1);
   const canLeave = computed(() => viewer.value.role !== '' && !lastOwner.value);
   const rows = computed<MemberRow[]>(() => members.items.map(m => ({
     ...m,
+    role: roleKey(m.role, m.roleId),
     initials: initials(m.name, m.email),
     self: viewer.value.userId !== '' && m.userId === viewer.value.userId,
-    roles: roleOptions(viewer.value, m),
-    removable: canRemove(viewer.value, m),
+    roles: roleOptions(viewer.value, m, custom.value),
+    removable: canRemove(viewer.value, m, custom.value),
   })));
+
+  function roleLabel(key: string): string {
+    return roleNames.value[key] ?? t(`members.role_${key}`);
+  }
   const confirmMessage = computed(() => {
     const c = confirming.value;
     if (!c) {
@@ -51,7 +61,7 @@ export function useMembers(orgId: string) {
     }
     switch (c.kind) {
       case 'role':
-        return t('members.role_confirm', { name: c.name, from: t(`members.role_${c.from}`), to: t(`members.role_${c.to}`) });
+        return t('members.role_confirm', { name: c.name, from: roleLabel(c.from), to: roleLabel(c.to) });
       case 'remove':
         return t('members.remove_confirm', { name: c.name });
       default:
@@ -60,12 +70,13 @@ export function useMembers(orgId: string) {
   });
 
   async function load() {
-    await Promise.all([auth.load(), members.load(orgId)]);
+    await Promise.all([auth.load(), members.load(orgId), customRoles.load(orgId)]);
   }
 
   function askRole(userId: string, role: string) {
     const m = members.byUser(userId);
-    confirming.value = m && m.role !== role ? { kind: 'role', userId, name: displayName(m), from: m.role, to: role } : null;
+    const from = m ? roleKey(m.role, m.roleId) : '';
+    confirming.value = m && from !== role ? { kind: 'role', userId, name: displayName(m), from, to: role } : null;
   }
 
   async function setRole(userId: string, role: string) {
@@ -73,9 +84,10 @@ export function useMembers(orgId: string) {
     if (!before) {
       return;
     }
-    members.replace(orgId, { ...before, role });
+    const { role: name, roleId } = splitKey(role);
+    members.replace(orgId, { ...before, role: name, roleId: roleId || undefined });
     try {
-      const res = await client.setMemberRole({ orgId, userId, role });
+      const res = await client.setMemberRole(roleId ? { orgId, userId, role: name, roleId } : { orgId, userId, role: name });
       if (res.member) {
         members.replace(orgId, toMember(res.member));
       }
@@ -146,6 +158,8 @@ export function useMembers(orgId: string) {
   return {
     rows,
     viewer,
+    custom,
+    roleNames,
     canLeave,
     loading: computed(() => members.loading),
     loadError: computed(() => members.error),

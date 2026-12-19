@@ -2,11 +2,12 @@ package views
 
 import "altalune.id/oagent/internal/web/layout"
 
-// SignInErrorData is a refused OIDC sign-in: Code is AUT005, AUT006 or AUT007, and Reason is AUT005's.
+// SignInErrorData is a refused OIDC sign-in: Code is AUT005, AUT006, AUT007, AUT008 or LIM001, and Reason is AUT005's.
 type SignInErrorData struct {
-	Code   string
-	Reason string
-	Email  string
+	Code    string
+	Reason  string
+	Email   string
+	Message string
 	// AnotherURL starts a new sign-in with the account picker; BackURL is the sign-in page.
 	AnotherURL string
 	BackURL    string
@@ -32,6 +33,10 @@ func (v SignInErrorData) copy() signInErrorCopy {
 			title: "You need an invite", lead: v.Email,
 			rest: "has no account here. Ask an admin to invite this email, then sign in again.", another: true,
 		}
+	case v.Code == "LIM001":
+		return signInErrorCopy{title: "You can't join this organization", rest: v.Message}
+	case v.Code == "AUT008":
+		return signInErrorCopy{title: "You can't sign in here", rest: v.Message}
 	case v.Code == "AUT007" && v.PasswordOff:
 		return signInErrorCopy{
 			title: "This account uses another sign-in", lead: v.Email,
@@ -63,7 +68,11 @@ templ SignInError(d layout.LayoutData, v SignInErrorData) {
 				if c.another && v.AnotherURL != "" {
 					<a class="btn btn-primary btn-block" href={ templ.SafeURL(v.AnotherURL) }>Sign in with another account</a>
 				}
-				<a class="btn btn-ghost btn-block" href={ templ.SafeURL(v.BackURL) }>Back to sign in</a>
+				if v.Code == "AUT008" {
+					<a class="btn btn-ghost self-start" href={ templ.SafeURL(v.BackURL) }>Back to sign in</a>
+				} else {
+					<a class="btn btn-ghost btn-block" href={ templ.SafeURL(v.BackURL) }>Back to sign in</a>
+				}
 			</div>
 			<p class="text-xs text-base-content/70">Error code: { v.Code }</p>
 		}

@@ -51,7 +51,9 @@ const props = withDefaults(defineProps<{
   confirmMessage?: string,
   labels?: PendingInvitesLabels,
   moment?: (d?: Date) => string,
+  roleNames?: Record<string, string>,
 }>(), {
+  roleNames: () => ({}),
   canManage: false,
   busy: false,
   error: null,
@@ -96,7 +98,7 @@ const emit = defineEmits<{
 }>();
 
 function roleLabel(r: string): string {
-  return ({ owner: props.labels.owner, admin: props.labels.admin, member: props.labels.member } as Record<string, string>)[r] ?? r;
+  return ({ owner: props.labels.owner, admin: props.labels.admin, member: props.labels.member, ...props.roleNames } as Record<string, string>)[r] ?? r;
 }
 
 function statusLabel(s: string): string {
@@ -151,7 +153,7 @@ const linkFor = computed(() => props.pending.find(i => i.id === props.rowLink?.i
           <span class="font-medium">{{ row.email }}</span>
         </template>
         <template #cell-role="{ row }">
-          <AppBadge :label="roleLabel(row.role)" />
+          <AppBadge :label="roleLabel(row.role)" class="h-auto max-w-full whitespace-normal break-words py-0.5" />
         </template>
         <template #cell-status="{ row }">
           <StatusLabel :tone="statusTone(row.status)" :label="statusLabel(row.status)" />

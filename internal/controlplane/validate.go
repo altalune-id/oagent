@@ -128,6 +128,8 @@ func reasonOf(ruleID string) (reason apperror.FieldReason, param string) {
 //nolint:gochecknoglobals // a fixed lookup table.
 var messageRuleFields = map[string]string{
 	"thread.list_runs.thread_or_agent": "project_id",
+	"member.role_id.custom":            "role_id",
+	"invite.role_id.custom":            "role_id",
 }
 
 //nolint:gochecknoglobals // a fixed lookup table.

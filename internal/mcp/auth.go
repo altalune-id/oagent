@@ -41,7 +41,7 @@ type AuthOptions struct {
 	Logger     *slog.Logger
 }
 
-// Authenticate turns a key, provider token or Basic credential into a Principal. SECURITY: no cookies; one opaque 401; 503 on outage.
+// Authenticate turns a key, provider token or Basic credential into a Principal. SECURITY: no cookies; one 401; 503 outage; 403 suspended.
 func Authenticate(o AuthOptions) func(http.Handler) http.Handler {
 	log := o.Logger
 	if log == nil {
@@ -67,6 +67,11 @@ func Authenticate(o AuthOptions) func(http.Handler) http.Handler {
 			if authn.IsUnavailableError(err) {
 				log.ErrorContext(r.Context(), "mcp: credential check unavailable", "request_id", reqid.FromContext(r.Context()), "cause", err)
 				writeUnavailable(w, r)
+				return
+			}
+			if se, ok := errors.AsType[*authn.SuspendedError](err); ok {
+				ae := se.ToAppError()
+				writePayload(w, r, http.StatusForbidden, rootmcp.ErrorPayload{Code: string(ae.Code()), Message: ae.Message()})
 				return
 			}
 			if err != nil {
@@ -190,7 +195,7 @@ func ScopesFromContext(ctx context.Context) []string {
 	held := map[string]struct{}{}
 	for _, perms := range permission.Table() {
 		for _, perm := range perms {
-			if authz.Allowed(p, perm) {
+			if authz.Admits(p, perm) {
 				held[perm] = struct{}{}
 			}
 		}

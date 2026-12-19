@@ -1,3 +1,4 @@
+import type { CustomRole, Party } from '../roles';
 import { create } from '@bufbuild/protobuf';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -28,9 +29,9 @@ describe('useInvite', () => {
     setKnownKeys();
   });
 
-  async function loaded(role = 'owner') {
-    const viewerRole = ref(role);
-    const inv = useInvite('CEJfSG6fWkpY2S4t2Y24G', viewerRole);
+  async function loaded(role = 'owner', custom: CustomRole[] = []) {
+    const viewerRole = ref<Party>({ userId: 'v', role });
+    const inv = useInvite('CEJfSG6fWkpY2S4t2Y24G', viewerRole, ref(custom));
     await inv.load();
     return { inv, viewerRole };
   }
@@ -39,10 +40,10 @@ describe('useInvite', () => {
     const { inv, viewerRole } = await loaded('admin');
     expect(inv.roles.value).toEqual(['admin', 'member']);
     expect(inv.canInvite.value).toBe(true);
-    viewerRole.value = 'member';
+    viewerRole.value = { userId: 'v', role: 'member' };
     expect(inv.roles.value).toEqual([]);
     expect(inv.canInvite.value).toBe(false);
-    viewerRole.value = 'owner';
+    viewerRole.value = { userId: 'v', role: 'owner' };
     expect(inv.roles.value).toEqual(['owner', 'admin', 'member']);
   });
 
@@ -198,5 +199,15 @@ describe('useInvite', () => {
     expect(inv.fieldErrors.value).toEqual({ email: 'validation.email_format' });
     inv.close();
     expect(inv.fieldErrors.value).toEqual({});
+  });
+
+  it('offers custom roles after the built-in ones and sends role custom with its id', async () => {
+    const { inv } = await loaded('admin', [{ id: 'R3StGXR8Z5jdHj6BmyT2a', name: 'Viewer', permissions: ['agent:read'] }, { id: 'R2StGXR8Z5jdHj6BmyT2a', name: 'Wide', permissions: ['org:write'] }]);
+    expect(inv.roles.value).toEqual(['admin', 'member', 'custom:R3StGXR8Z5jdHj6BmyT2a']);
+    inv.open();
+    inv.email.value = 'cy@x.io';
+    inv.role.value = 'custom:R3StGXR8Z5jdHj6BmyT2a';
+    await inv.submit();
+    expect(client.createInvite).toHaveBeenCalledWith({ orgId: 'CEJfSG6fWkpY2S4t2Y24G', email: 'cy@x.io', role: 'custom', roleId: 'R3StGXR8Z5jdHj6BmyT2a' });
   });
 });

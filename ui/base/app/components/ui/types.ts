@@ -25,6 +25,7 @@ export interface Column {
   muted?: boolean;
   hideLabel?: boolean;
   sortable?: boolean;
+  width?: string;
 }
 
 export interface TableSort {

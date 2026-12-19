@@ -8,13 +8,18 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"altalune.id/oagent/apperror"
+	"altalune.id/oagent/internal/kernel/audit"
 	"altalune.id/oagent/internal/kernel/authz"
 	"altalune.id/oagent/internal/kernel/db"
+	"altalune.id/oagent/internal/kernel/limits"
+	"altalune.id/oagent/internal/kernel/tenant"
 	"altalune.id/oagent/internal/org/member"
+	"altalune.id/oagent/internal/testutil/fakes"
 )
 
 func (f *memberFixture) service() *member.Service {
@@ -195,4 +200,58 @@ func TestService_FailedEffectRollsBack(t *testing.T) {
 	require.NoError(t, err, "the removal rolled back")
 	assert.Equal(t, member.RoleAdmin, m.Role, "the role change rolled back")
 	assert.Len(t, e.sessionsEnded, 2, "effects ran inside the transaction")
+}
+
+func TestAddExisting_LimitRefusalLeavesNoRow(t *testing.T) {
+	f := newMemberFixture(t)
+	lim := limits.NewService(limits.NewStore(f.pool, f.schema, ""), limits.Config{Cloud: true})
+	svc := f.service().WithLimits(lim)
+	o := f.org()
+	owner, joiner := f.user(), f.user()
+	f.add(o.ID, owner.ID, member.RoleOwner)
+	for range 2 {
+		f.add(f.org().ID, joiner.ID, member.RoleMember)
+	}
+	by := member.Requester{UserID: owner.ID}
+	ctx := tenant.Into(f.ctx, tenant.Context{OrgID: o.ID, UserID: owner.ID})
+	key := func(err error) limits.Key {
+		t.Helper()
+		re, ok := errors.AsType[*limits.ReachedError](err)
+		require.True(t, ok, "want a limit refusal, got %v", err)
+		return re.Key
+	}
+
+	require.NoError(t, lim.SetOverride(f.ctx, limits.Subject{Kind: limits.SubjectUser, ID: joiner.ID}, limits.UserOrgsJoined, 2, uuid.Nil))
+	_, err := svc.AddExisting(ctx, by, o.ID, joiner.ID, member.RoleMember)
+	assert.Equal(t, limits.UserOrgsJoined, key(err), "the joiner's other orgs count though the owner's scope cannot read them")
+
+	require.NoError(t, lim.ClearOverride(f.ctx, limits.Subject{Kind: limits.SubjectUser, ID: joiner.ID}, limits.UserOrgsJoined))
+	require.NoError(t, lim.SetOverride(f.ctx, limits.Subject{Kind: limits.SubjectOrg, ID: o.ID}, limits.OrgMembers, 1, uuid.Nil))
+	_, err = svc.AddExisting(ctx, by, o.ID, joiner.ID, member.RoleMember)
+	assert.Equal(t, limits.OrgMembers, key(err))
+
+	_, err = f.store.Find(f.in(o.ID), o.ID, joiner.ID)
+	assert.True(t, member.IsNotFoundError(err), "no membership row")
+}
+
+func TestAudit_FailedWriteRollsBackTheRoleChange(t *testing.T) {
+	f := newMemberFixture(t)
+	o, owner, target := f.org(), f.user(), f.user()
+	f.add(o.ID, owner.ID, member.RoleOwner)
+	f.add(o.ID, target.ID, member.RoleMember)
+	auditor := &fakes.Auditor{Err: errors.New("audit down")}
+	svc := f.service().WithDirectory(fakeDirectory{}).WithAuditor(auditor)
+
+	_, err := svc.SetRole(f.ctx, member.Requester{UserID: owner.ID}, o.ID, target.ID, member.RoleAdmin)
+	require.Error(t, err)
+	m, err := f.store.Find(f.in(o.ID), o.ID, target.ID)
+	require.NoError(t, err)
+	assert.Equal(t, member.RoleMember, m.Role, "the role change rolled back with the audit row")
+
+	svc.WithAuditor(audit.NewWriter(f.pool, f.schema, ""))
+	_, err = svc.SetRole(f.ctx, member.Requester{UserID: owner.ID}, o.ID, target.ID, member.RoleAdmin)
+	require.NoError(t, err)
+	var action string
+	require.NoError(t, f.admin.QueryRowContext(f.ctx, `SELECT action FROM `+f.schema+`.audit_events WHERE org_id = $1`, o.ID).Scan(&action))
+	assert.Equal(t, "member.role_changed", action)
 }

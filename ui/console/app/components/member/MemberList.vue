@@ -10,6 +10,7 @@ import Avatar from '#base/components/ui/Avatar.vue';
 import DataTable from '#base/components/ui/DataTable.vue';
 import ErrorText from '#base/components/ui/ErrorText.vue';
 import { displayName } from './names';
+import { groupRoles } from './roles';
 
 export interface MemberListRow {
   userId: string;
@@ -40,6 +41,8 @@ export interface MemberListLabels {
   empty: string;
   actions: string;
   actionsColumn: string;
+  builtin: string;
+  custom: string;
 }
 
 const props = withDefaults(defineProps<{
@@ -50,7 +53,9 @@ const props = withDefaults(defineProps<{
   confirming?: { kind: 'remove' | 'leave' | 'role', name: string } | null,
   confirmMessage?: string,
   labels?: MemberListLabels,
+  roleNames?: Record<string, string>,
 }>(), {
+  roleNames: () => ({}),
   canLeave: false,
   busy: false,
   error: null,
@@ -74,6 +79,8 @@ const props = withDefaults(defineProps<{
     empty: 'No members yet.',
     actions: 'Actions for {name}',
     actionsColumn: 'Actions',
+    builtin: 'Built-in',
+    custom: 'Custom',
   }),
 });
 
@@ -94,7 +101,7 @@ function roleLabel(role: string): string {
     case 'member':
       return props.labels.memberRole;
     default:
-      return role;
+      return props.roleNames[role] ?? role;
   }
 }
 
@@ -159,12 +166,14 @@ function onRole(m: MemberListRow, event: Event) {
         </span>
       </template>
       <template #cell-role="{ row }">
-        <label v-if="row.roles.length > 0" class="select select-xs w-32 text-xs">
+        <label v-if="row.roles.length > 0" class="select select-xs w-40 text-xs">
           <span class="sr-only">{{ labels.role }}: {{ displayName(row) }}</span>
           <select :value="row.role" :disabled="busy" @change="onRole(row, $event)">
-            <option v-for="r in row.roles" :key="r" :value="r">
-              {{ roleLabel(r) }}
-            </option>
+            <optgroup v-for="g in groupRoles(row.roles)" :key="g.key" :label="g.key === 'custom' ? labels.custom : labels.builtin">
+              <option v-for="r in g.roles" :key="r" :value="r">
+                {{ roleLabel(r) }}
+              </option>
+            </optgroup>
           </select>
         </label>
         <AppBadge v-else :label="roleLabel(row.role)" />

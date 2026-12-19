@@ -8,6 +8,7 @@ import (
 
 	"altalune.id/oagent/apperror"
 	"altalune.id/oagent/internal/kernel/authz"
+	"altalune.id/oagent/internal/kernel/limits"
 )
 
 // NotFoundError reports that the user is not a member of the org.
@@ -88,20 +89,34 @@ func IsLastOwnerError(err error) bool {
 	return ok
 }
 
-// RoleNotAllowedError reports a non-owner granting, changing or removing the owner role; Role is the target role, empty for a removal.
-type RoleNotAllowedError struct{ Role string }
-
-func (e *RoleNotAllowedError) Error() string {
-	return fmt.Sprintf("member: role %q not allowed", apperror.Echo(e.Role))
+// RoleNotAllowedError refuses granting, changing or removing a role holding Permission, which the actor lacks; Role is the target role.
+type RoleNotAllowedError struct {
+	Role       string
+	Permission string
+	// OwnerOnly marks a refusal because owner powers need the built-in owner role.
+	OwnerOnly bool
 }
 
-// ToAppError maps RoleNotAllowedError to the forbidden envelope with the target role.
+func (e *RoleNotAllowedError) Error() string {
+	return fmt.Sprintf("member: role %q not allowed: lacks %q", apperror.Echo(e.Role), apperror.Echo(e.Permission))
+}
+
+// ToAppError maps RoleNotAllowedError to the forbidden envelope naming the target role and the missing permission.
 func (e *RoleNotAllowedError) ToAppError() *apperror.AppError {
-	ae := apperror.New(apperror.CodeMemberRoleNotAllowed, "Only an owner can grant, change or remove the owner role").WithCause(e)
-	if e.Role != "" {
-		ae = ae.WithMeta(map[string]string{"role": apperror.Echo(e.Role)})
+	if e.OwnerOnly {
+		meta := map[string]string{"reason": "owner"}
+		if e.Role != "" {
+			meta["role"] = apperror.Echo(e.Role)
+		}
+		msg := "Only an owner can grant, change or remove the owner role"
+		return apperror.New(apperror.CodeMemberRoleNotAllowed, msg).WithMeta(meta).WithCause(e)
 	}
-	return ae
+	msg := "You can't give or change a role that includes " + e.Permission + ", because you don't hold it"
+	meta := map[string]string{"permission": apperror.Echo(e.Permission)}
+	if e.Role != "" {
+		meta["role"] = apperror.Echo(e.Role)
+	}
+	return apperror.New(apperror.CodeMemberRoleNotAllowed, msg).WithMeta(meta).WithCause(e)
 }
 
 // IsRoleNotAllowedError reports whether err's tree contains a *RoleNotAllowedError.
@@ -129,5 +144,11 @@ func IsSelfChangeError(err error) bool {
 // IsExpectedError reports whether err is a domain outcome callers handle, not an incident to report.
 func IsExpectedError(err error) bool {
 	return IsNotFoundError(err) || IsAlreadyMemberError(err) || IsInvalidRoleError(err) ||
-		IsLastOwnerError(err) || IsRoleNotAllowedError(err) || IsSelfChangeError(err) || authz.IsForbiddenError(err)
+		IsLastOwnerError(err) || IsRoleNotAllowedError(err) || IsSelfChangeError(err) || authz.IsForbiddenError(err) ||
+		limits.IsReachedError(err) || isTyped(err)
+}
+
+func isTyped(err error) bool {
+	_, ok := apperror.AsAppError(err)
+	return ok
 }

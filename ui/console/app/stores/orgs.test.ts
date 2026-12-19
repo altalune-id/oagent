@@ -24,6 +24,15 @@ describe('useOrgsStore', () => {
     expect(orgs.bySlug('nope')).toBeUndefined();
   });
 
+  it('shows the org of a live support session so its routes resolve', async () => {
+    setClient('$orgClient', { listOrgs: vi.fn().mockResolvedValue({ orgs: [{ ...acme, role: 'owner' }] }) });
+    setClient('$authClient', { whoami: vi.fn().mockResolvedValue({ source: 'oidc', support: { orgId: 'B6rTn2YkM8wQz3XpN5vGd', orgSlug: 'globex', orgName: 'Globex' } }) });
+    const orgs = useOrgsStore();
+    await orgs.load();
+    expect(orgs.items.map(o => o.slug)).toEqual(['acme', 'globex']);
+    expect(orgs.bySlug('globex')).toEqual({ id: 'B6rTn2YkM8wQz3XpN5vGd', slug: 'globex', name: 'Globex', role: '' });
+  });
+
   it('treats a missing list as empty', async () => {
     setClient('$orgClient', { listOrgs: vi.fn().mockResolvedValue({}) });
     const orgs = useOrgsStore();

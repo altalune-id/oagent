@@ -8,6 +8,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	adminv1connect "altalune.id/oagent/gen/go/admin/v1/adminv1connect"
 	agentv1connect "altalune.id/oagent/gen/go/agent/v1/agentv1connect"
 	apikeyv1connect "altalune.id/oagent/gen/go/apikey/v1/apikeyv1connect"
 	approvalv1connect "altalune.id/oagent/gen/go/approval/v1/approvalv1connect"
@@ -22,6 +23,7 @@ import (
 	modelproviderv1connect "altalune.id/oagent/gen/go/modelprovider/v1/modelproviderv1connect"
 	orgv1connect "altalune.id/oagent/gen/go/org/v1/orgv1connect"
 	projectv1connect "altalune.id/oagent/gen/go/project/v1/projectv1connect"
+	rolev1connect "altalune.id/oagent/gen/go/role/v1/rolev1connect"
 	threadv1connect "altalune.id/oagent/gen/go/thread/v1/threadv1connect"
 	webhookv1connect "altalune.id/oagent/gen/go/webhook/v1/webhookv1connect"
 	webtoolv1connect "altalune.id/oagent/gen/go/webtool/v1/webtoolv1connect"
@@ -47,6 +49,7 @@ type Client struct {
 	Webhooks webhookv1connect.WebhookServiceClient
 	Auth     authv1connect.AuthServiceClient
 	Members  memberv1connect.MemberServiceClient
+	Roles    rolev1connect.RoleServiceClient
 	Invites  invitev1connect.InviteServiceClient
 
 	ModelProviders modelproviderv1connect.ModelProviderServiceClient
@@ -57,6 +60,7 @@ type Client struct {
 	Approvals      approvalv1connect.ApprovalServiceClient
 	Knowledge      knowledgev1connect.KnowledgeServiceClient
 	Memory         memoryv1connect.MemoryServiceClient
+	Admin          adminv1connect.AdminServiceClient
 	Threads        threadv1connect.ThreadServiceClient
 }
 
@@ -76,6 +80,7 @@ func New(baseURL string, cred Credential) *Client {
 		Webhooks: webhookv1connect.NewWebhookServiceClient(httpClient, base, opts...),
 		Auth:     authv1connect.NewAuthServiceClient(httpClient, base, opts...),
 		Members:  memberv1connect.NewMemberServiceClient(httpClient, base, opts...),
+		Roles:    rolev1connect.NewRoleServiceClient(httpClient, base, opts...),
 		Invites:  invitev1connect.NewInviteServiceClient(httpClient, base, opts...),
 
 		ModelProviders: modelproviderv1connect.NewModelProviderServiceClient(httpClient, base, opts...),
@@ -86,6 +91,7 @@ func New(baseURL string, cred Credential) *Client {
 		Approvals:      approvalv1connect.NewApprovalServiceClient(httpClient, base, opts...),
 		Knowledge:      knowledgev1connect.NewKnowledgeServiceClient(httpClient, base, opts...),
 		Memory:         memoryv1connect.NewMemoryServiceClient(httpClient, base, opts...),
+		Admin:          adminv1connect.NewAdminServiceClient(httpClient, base, opts...),
 		Threads:        threadv1connect.NewThreadServiceClient(httpClient, base, opts...),
 	}
 }

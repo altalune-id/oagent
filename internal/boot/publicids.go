@@ -14,6 +14,7 @@ import (
 	"altalune.id/oagent/internal/memory"
 	"altalune.id/oagent/internal/modelprovider"
 	"altalune.id/oagent/internal/org"
+	"altalune.id/oagent/internal/org/role"
 	"altalune.id/oagent/internal/project"
 	"altalune.id/oagent/internal/user"
 	"altalune.id/oagent/internal/webhook"
@@ -31,6 +32,7 @@ type publicIDs struct {
 	servers   *mcpserver.Service
 	knowledge *knowledge.Service
 	memory    memory.Store
+	roles     *role.Service
 }
 
 func newPublicIDs(s *Services) publicIDs {
@@ -46,6 +48,7 @@ func newPublicIDs(s *Services) publicIDs {
 		servers:   s.MCPServers,
 		knowledge: s.Knowledge,
 		memory:    s.MemoryStores,
+		roles:     s.Roles,
 	}
 }
 
@@ -234,6 +237,18 @@ func (p publicIDs) MCPServerPublicID(ctx context.Context, id uuid.UUID) (publicI
 		return "", false, notFoundIsAbsent(err)
 	}
 	return s.PublicID, true, nil
+}
+
+// RoleID resolves a custom role's public id to its id and org.
+func (p publicIDs) RoleID(ctx context.Context, publicID string) (id, orgID uuid.UUID, ok bool, err error) {
+	if p.roles == nil {
+		return uuid.Nil, uuid.Nil, false, nil
+	}
+	id, orgID, err = p.roles.Resolve(ctx, publicID)
+	if err != nil {
+		return uuid.Nil, uuid.Nil, false, notFoundIsAbsent(err)
+	}
+	return id, orgID, true, nil
 }
 
 func notFoundIsAbsent(err error) error {

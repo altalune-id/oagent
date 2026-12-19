@@ -362,10 +362,18 @@ components:
         role:
           type: string
           title: role
-          description: owner, admin or member.
+          description: owner, admin, member or custom.
         joinedAt:
           title: joined_at
           $ref: '#/components/schemas/google.protobuf.Timestamp'
+        roleId:
+          type: string
+          title: role_id
+          description: The custom role's public id; empty for a built-in role.
+        roleName:
+          type: string
+          title: role_name
+          description: The custom role's name; empty for a built-in role.
       title: Member
       additionalProperties: false
     member.v1.RemoveMemberRequest:
@@ -410,13 +418,22 @@ components:
             - owner
             - admin
             - member
-          description: owner, admin or member; only an owner grants or changes the owner role.
+            - custom
+          description: owner, admin, member or custom; nobody grants a role holding a permission they lack.
+        roleId:
+          type: string
+          title: role_id
+          description: |
+            The custom role's public id, set exactly when role is custom.
+            oagent.public_id = true
       title: SetMemberRoleRequest
       required:
         - orgId
         - userId
         - role
       additionalProperties: false
+      description: |
+        member.role_id.custom
     member.v1.SetMemberRoleResponse:
       type: object
       properties:

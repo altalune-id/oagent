@@ -17,7 +17,7 @@ const { items, copyLabel = 'Copy {label}' } = defineProps<{
       <dd class="flex min-w-0 flex-wrap items-center gap-x-2 text-ui">
         <slot :name="`value-${i}`" :item="item">
           <span :class="{ 'font-mono text-xs break-all': item.mono }">{{ item.value }}</span>
-          <CopyButton v-if="item.copy && item.value" :value="item.value" :label="copyLabel.replace('{label}', item.label)" />
+          <CopyButton v-if="item.copy && item.value" class="-my-1" :value="item.value" :label="copyLabel.replace('{label}', item.label)" />
         </slot>
       </dd>
     </div>

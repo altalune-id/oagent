@@ -1,14 +1,14 @@
 import type { Ref } from 'vue';
 import type { ShownError } from '#base/lib/apperror/message';
 
-import type { Role } from '../roles';
+import type { CustomRole, Party } from '../roles';
 import { create } from '@bufbuild/protobuf';
 import { useErrorMessage } from '#base/composables/useErrorMessage';
 import { useValidation } from '#base/composables/useValidation';
 import { errorCode } from '#base/lib/apperror/message';
 import { CreateInviteRequestSchema } from '#gen/invite/v1/invite_pb';
 import { toInvite, useInvitesStore } from '~/stores/invites';
-import { inviteRoles } from '../roles';
+import { inviteRoles, splitKey } from '../roles';
 
 export interface InviteLink {
   id: string;
@@ -16,8 +16,8 @@ export interface InviteLink {
   link: string;
 }
 
-// orgId is the org's public id; viewerRole is '' when the viewer is not a member.
-export function useInvite(orgId: string, viewerRole: Ref<string>) {
+// orgId is the org's public id; the viewer's role is '' when they are not a member.
+export function useInvite(orgId: string, viewer: Ref<Party>, custom: Ref<CustomRole[]> = ref([])) {
   const invites = useInvitesStore();
   const errorMessage = useErrorMessage();
   const validation = useValidation(CreateInviteRequestSchema, {
@@ -29,7 +29,7 @@ export function useInvite(orgId: string, viewerRole: Ref<string>) {
 
   const modalOpen = ref(false);
   const email = ref('');
-  const role = ref<Role>('member');
+  const role = ref('member');
   const busy = ref(false);
   const error = ref<ShownError | null>(null);
   const sent = ref<InviteLink | null>(null);
@@ -37,7 +37,7 @@ export function useInvite(orgId: string, viewerRole: Ref<string>) {
   const confirming = ref<{ id: string, email: string } | null>(null);
   const notice = ref('');
 
-  const roles = computed(() => inviteRoles(viewerRole.value));
+  const roles = computed(() => inviteRoles(viewer.value, custom.value));
   const canInvite = computed(() => roles.value.length > 0);
   const sentMessage = computed(() => (sent.value ? t('invites.emailed', { email: sent.value.email }) : ''));
   const confirmMessage = computed(() => (confirming.value ? t('invites.revoke_confirm', { email: confirming.value.email }) : ''));
@@ -81,7 +81,8 @@ export function useInvite(orgId: string, viewerRole: Ref<string>) {
     if (busy.value) {
       return;
     }
-    const req = { orgId, email: email.value.trim(), role: role.value };
+    const { role: name, roleId } = splitKey(role.value);
+    const req = roleId ? { orgId, email: email.value.trim(), role: name, roleId } : { orgId, email: email.value.trim(), role: name };
     if (!validation.check(create(CreateInviteRequestSchema, req))) {
       error.value = validation.formError.value;
       return;

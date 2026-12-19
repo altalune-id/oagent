@@ -119,6 +119,11 @@ describe('keyValue', () => {
     expect(w.get('dt').classes()).toEqual(['text-ui', 'text-base-content/70']);
   });
 
+  it('keeps a row with a copy button as tall as a plain row', () => {
+    const w = mount(KeyValue, { props: { items: [{ label: 'ID', value: 'kT4v', mono: true, copy: true }] } });
+    expect(w.get('dd button').classes()).toContain('-my-1');
+  });
+
   it('lets a slot replace one value', () => {
     const w = mount(KeyValue, { props: { items: [{ label: 'Status' }] }, slots: { 'value-0': '<b>Live</b>' } });
     expect(w.get('dd').text()).toBe('Live');

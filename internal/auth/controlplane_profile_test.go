@@ -13,6 +13,7 @@ import (
 	authv1 "altalune.id/oagent/gen/go/auth/v1"
 	"altalune.id/oagent/internal/kernel/authn"
 	"altalune.id/oagent/internal/kernel/authz"
+	"altalune.id/oagent/internal/kernel/limits"
 	"altalune.id/oagent/internal/kernel/session"
 	"altalune.id/oagent/internal/org"
 	"altalune.id/oagent/internal/user"
@@ -154,8 +155,8 @@ func TestCreateOwnOrg(t *testing.T) {
 		connect.NewRequest(&authv1.CreateOwnOrgRequest{Name: "Key Org"}))
 	assert.True(t, authz.IsForbiddenError(err), "a key never owns an org")
 
-	rec.err = &org.AlreadyOwnedError{}
+	rec.err = &limits.ReachedError{Key: limits.UserOrgsCreated, Max: 1}
 	_, err = s.CreateOwnOrg(profileCtx(session.Principal{UserID: ada, Source: session.SourceOIDC}, "sid-1"),
 		connect.NewRequest(&authv1.CreateOwnOrgRequest{Name: "Second"}))
-	assert.True(t, org.IsAlreadyOwnedError(err))
+	assert.True(t, limits.IsReachedError(err))
 }

@@ -5,6 +5,7 @@ import AppModal from '#base/components/ui/AppModal.vue';
 import ErrorText from '#base/components/ui/ErrorText.vue';
 import FieldError from '#base/components/ui/FieldError.vue';
 import SecretField from '#base/components/ui/SecretField.vue';
+import { groupRoles } from '../roles';
 
 export interface InviteModalLabels {
   title: string;
@@ -18,6 +19,8 @@ export interface InviteModalLabels {
   done: string;
   linkHint: string;
   copy: string;
+  builtin: string;
+  custom: string;
 }
 
 const props = withDefaults(defineProps<{
@@ -29,7 +32,9 @@ const props = withDefaults(defineProps<{
   sentLink?: string,
   sentMessage?: string,
   labels?: InviteModalLabels,
+  roleNames?: Record<string, string>,
 }>(), {
+  roleNames: () => ({}),
   busy: false,
   error: null,
   fieldErrors: () => ({}),
@@ -47,6 +52,8 @@ const props = withDefaults(defineProps<{
     done: 'Done',
     linkHint: 'Share this link if the email doesn\'t arrive. It is shown only now.',
     copy: 'Copy link',
+    builtin: 'Built-in',
+    custom: 'Custom',
   }),
 });
 
@@ -54,7 +61,7 @@ const emit = defineEmits<{ submit: [], close: [] }>();
 const email = defineModel<string>('email', { default: '' });
 const role = defineModel<string>('role', { default: 'member' });
 function roleLabel(r: string): string {
-  return ({ owner: props.labels.owner, admin: props.labels.admin, member: props.labels.member } as Record<string, string>)[r] ?? r;
+  return ({ owner: props.labels.owner, admin: props.labels.admin, member: props.labels.member, ...props.roleNames } as Record<string, string>)[r] ?? r;
 }
 </script>
 
@@ -88,9 +95,11 @@ function roleLabel(r: string): string {
             v-model="role" class="select select-sm w-full text-ui" :class="{ 'select-error': fieldErrors.role }" :disabled="busy"
             :aria-invalid="!!fieldErrors.role" aria-describedby="invite-role-error"
           >
-            <option v-for="r in roles" :key="r" :value="r">
-              {{ roleLabel(r) }}
-            </option>
+            <optgroup v-for="g in groupRoles(roles)" :key="g.key" :label="g.key === 'custom' ? labels.custom : labels.builtin">
+              <option v-for="r in g.roles" :key="r" :value="r">
+                {{ roleLabel(r) }}
+              </option>
+            </optgroup>
           </select>
         </label>
         <FieldError id="invite-role-error" :message="fieldErrors.role" />

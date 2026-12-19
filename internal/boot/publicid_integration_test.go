@@ -20,6 +20,8 @@ import (
 	"google.golang.org/protobuf/types/dynamicpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	orgv1connect "altalune.id/oagent/gen/go/org/v1/orgv1connect"
+	"altalune.id/oagent/internal/kernel/session"
 	"altalune.id/oagent/internal/org/member"
 	"altalune.id/oagent/internal/permission"
 )
@@ -37,6 +39,9 @@ func fillProbe(msg *dynamicpb.Message) {
 		case fd.IsList() && fd.Name() == "event_types":
 			list := msg.Mutable(fd).List()
 			list.Append(protoreflect.ValueOfString("agent.created"))
+		case fd.IsList() && fd.Name() == "permissions":
+			list := msg.Mutable(fd).List()
+			list.Append(protoreflect.ValueOfString("agent:read"))
 		case fd.IsList() && fd.Name() == "scopes":
 			list := msg.Mutable(fd).List()
 			list.Append(protoreflect.ValueOfString("agent:read"))
@@ -124,7 +129,9 @@ func errorText(t *testing.T, err error) string {
 func TestPublicIDs_NoRPCAnswersWithAUUID(t *testing.T) {
 	f := newAPIFixture(t)
 	s := seedReach(t, f)
-	cookie, _, _ := f.personCookieIn(t, s.orgB, "b-owner@example.com", member.RoleOwner)
+	cookie, owner, _ := f.personCookieIn(t, s.orgB, "b-owner@example.com", member.RoleOwner)
+	_, err := f.svcs.Orgs.Update(session.PrincipalInto(t.Context(), owner), s.orgB, "Org B renamed", "org-b")
+	require.NoError(t, err, "an audit row with a person as actor, so ListOrgActivity answers with one")
 	table := permission.Table()
 	var answered []string
 	for _, proc := range reachOrder() {
@@ -141,6 +148,9 @@ func TestPublicIDs_NoRPCAnswersWithAUUID(t *testing.T) {
 			answered = append(answered, proc)
 		}
 		assert.Empty(t, uuidShaped.FindAllString(body, -1), "%s answered with a UUID: %s", proc, body)
+		if proc == orgv1connect.OrgServiceListOrgActivityProcedure {
+			assert.Contains(t, body, `"actorKind":"user"`, "the activity holds the rename")
+		}
 	}
 	for _, proc := range reachOrder() {
 		if !slices.ContainsFunc(table[proc], func(p string) bool { return !strings.HasSuffix(p, ":read") }) {

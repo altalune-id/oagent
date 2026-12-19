@@ -2,6 +2,7 @@
 package permission
 
 import (
+	adminv1connect "altalune.id/oagent/gen/go/admin/v1/adminv1connect"
 	agentv1connect "altalune.id/oagent/gen/go/agent/v1/agentv1connect"
 	apikeyv1connect "altalune.id/oagent/gen/go/apikey/v1/apikeyv1connect"
 	approvalv1connect "altalune.id/oagent/gen/go/approval/v1/approvalv1connect"
@@ -16,6 +17,7 @@ import (
 	modelproviderv1connect "altalune.id/oagent/gen/go/modelprovider/v1/modelproviderv1connect"
 	orgv1connect "altalune.id/oagent/gen/go/org/v1/orgv1connect"
 	projectv1connect "altalune.id/oagent/gen/go/project/v1/projectv1connect"
+	rolev1connect "altalune.id/oagent/gen/go/role/v1/rolev1connect"
 	threadv1connect "altalune.id/oagent/gen/go/thread/v1/threadv1connect"
 	webhookv1connect "altalune.id/oagent/gen/go/webhook/v1/webhookv1connect"
 	"altalune.id/oagent/gen/go/webtool/v1/webtoolv1connect"
@@ -26,10 +28,11 @@ import (
 // Table maps every procedure to the permissions its caller must hold, all of them. SECURITY: a missing or empty entry is denied.
 func Table() map[string][]string {
 	return map[string][]string{
-		orgv1connect.OrgServiceCreateOrgProcedure: {scope.OrgWrite},
-		orgv1connect.OrgServiceGetOrgProcedure:    {scope.OrgRead},
-		orgv1connect.OrgServiceListOrgsProcedure:  {scope.OrgRead},
-		orgv1connect.OrgServiceUpdateOrgProcedure: {scope.OrgWrite},
+		orgv1connect.OrgServiceCreateOrgProcedure:       {scope.OrgWrite},
+		orgv1connect.OrgServiceGetOrgProcedure:          {scope.OrgRead},
+		orgv1connect.OrgServiceListOrgsProcedure:        {scope.OrgRead},
+		orgv1connect.OrgServiceUpdateOrgProcedure:       {scope.OrgWrite},
+		orgv1connect.OrgServiceListOrgActivityProcedure: {scope.MemberWrite},
 
 		projectv1connect.ProjectServiceCreateProjectProcedure:            {scope.ProjectWrite},
 		projectv1connect.ProjectServiceGetProjectProcedure:               {scope.ProjectRead},
@@ -124,6 +127,10 @@ func Table() map[string][]string {
 		memberv1connect.MemberServiceSetMemberRoleProcedure: {scope.MemberWrite},
 		memberv1connect.MemberServiceRemoveMemberProcedure:  {scope.MemberWrite},
 		memberv1connect.MemberServiceLeaveOrgProcedure:      {authz.PersonOnly},
+		rolev1connect.RoleServiceListRolesProcedure:         {scope.MemberRead},
+		rolev1connect.RoleServiceCreateRoleProcedure:        {scope.RoleWrite},
+		rolev1connect.RoleServiceUpdateRoleProcedure:        {scope.RoleWrite},
+		rolev1connect.RoleServiceDeleteRoleProcedure:        {scope.RoleWrite},
 
 		invitev1connect.InviteServiceListInvitesProcedure:        {scope.MemberRead},
 		invitev1connect.InviteServiceCreateInviteProcedure:       {scope.MemberWrite},
@@ -139,6 +146,19 @@ func Table() map[string][]string {
 		authv1connect.AuthServiceSignOutEverywhereProcedure: {authz.PersonOnly},
 		authv1connect.AuthServiceSetActiveOrgProcedure:      {authz.PersonOnly},
 		authv1connect.AuthServiceCreateOwnOrgProcedure:      {authz.PersonOnly},
+
+		adminv1connect.AdminServiceStartSupportProcedure:         {authz.StaffOnly},
+		adminv1connect.AdminServiceRenewSupportProcedure:         {authz.StaffOnly},
+		adminv1connect.AdminServiceExitSupportProcedure:          {authz.StaffOnly},
+		adminv1connect.AdminServiceListOrgsProcedure:             {authz.StaffOnly},
+		adminv1connect.AdminServiceGetOrgProcedure:               {authz.StaffOnly},
+		adminv1connect.AdminServiceListUsersProcedure:            {authz.StaffOnly},
+		adminv1connect.AdminServiceSuspendUserProcedure:          {authz.StaffOnly},
+		adminv1connect.AdminServiceUnsuspendUserProcedure:        {authz.StaffOnly},
+		adminv1connect.AdminServiceListLimitsProcedure:           {authz.StaffOnly},
+		adminv1connect.AdminServiceSetLimitProcedure:             {authz.StaffOnly},
+		adminv1connect.AdminServiceClearLimitProcedure:           {authz.StaffOnly},
+		adminv1connect.AdminServiceListPlatformActivityProcedure: {authz.StaffOnly},
 	}
 }
 

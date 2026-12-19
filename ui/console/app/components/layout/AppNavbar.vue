@@ -10,7 +10,7 @@ import { useAuthStore } from '~/stores/auth';
 const route = useRoute();
 
 const pageError = useError();
-const hasNav = computed(() => !!route.params.org && !pageError.value);
+const hasNav = computed(() => (!!route.params.org || route.path.startsWith('/admin')) && !pageError.value);
 
 const auth = useAuthStore();
 const { apiUrl } = useRuntimeConfig().public;

@@ -44,6 +44,11 @@ func (s *MemoryStore) Load(_ context.Context, sid string) (Principal, bool, erro
 	return r.p, true, nil
 }
 
+// LoadForUpdate returns the live session for sid, like Load.
+func (s *MemoryStore) LoadForUpdate(ctx context.Context, sid string) (Principal, bool, error) {
+	return s.Load(ctx, sid)
+}
+
 // Update replaces the Principal of p's live session sid and keeps its expiry.
 func (s *MemoryStore) Update(_ context.Context, sid string, p Principal) error {
 	s.mu.Lock()

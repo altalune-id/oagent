@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/DATA-DOG/go-sqlmock"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -274,4 +275,13 @@ func TestAfterCommit_RunsAtOnceWithoutATransaction(t *testing.T) {
 	ran := 0
 	AfterCommit(context.Background(), func() { ran++ })
 	assert.Equal(t, 1, ran)
+}
+
+type otherKey struct{}
+
+func TestWithReadOnly_SurvivesDerivedContext(t *testing.T) {
+	assert.False(t, ReadOnly(context.Background()))
+	marked := WithReadOnly(context.Background())
+	assert.True(t, ReadOnly(context.WithValue(marked, otherKey{}, 1)))
+	assert.True(t, ReadOnly(tenant.WithOrg(marked, uuid.New())))
 }

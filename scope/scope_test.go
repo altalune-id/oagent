@@ -46,7 +46,7 @@ func TestCatalog_Holders(t *testing.T) {
 		switch s.Name {
 		case MemberWrite:
 			assert.Equal(t, HolderPerson, s.Holder, s.Name)
-		case ApikeyWrite:
+		case ApikeyWrite, RoleWrite:
 			assert.Equal(t, HolderConsole, s.Holder, s.Name)
 		default:
 			assert.Equal(t, HolderAny, s.Holder, s.Name)
@@ -147,4 +147,11 @@ func TestCatalog_EveryLabelInEveryLocale(t *testing.T) {
 			assert.NotEmpty(t, keys[s.LabelKey], "%s: %s has no label", locale, s.Name)
 		}
 	}
+}
+
+func TestMissing_NamesTheFirstUncoveredPermission(t *testing.T) {
+	assert.Equal(t, OrgRead, Missing([]string{"agent:*"}, []string{"*"}))
+	assert.Equal(t, AgentWrite, Missing([]string{AgentRead}, []string{"agent:*"}))
+	assert.Empty(t, Missing([]string{"*"}, []string{OrgWrite}))
+	assert.Empty(t, Missing([]string{AgentRead}, nil))
 }

@@ -30,13 +30,15 @@ type Invite struct {
 	// The invite's public id.
 	Id    string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Email string `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
-	// owner, admin or member.
+	// owner, admin, member or custom.
 	Role string `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty"`
 	// pending, expired or draft.
 	Status        string                 `protobuf:"bytes,4,opt,name=status,proto3" json:"status,omitempty"`
 	InvitedByName string                 `protobuf:"bytes,5,opt,name=invited_by_name,json=invitedByName,proto3" json:"invited_by_name,omitempty"`
 	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// The custom role's public id; empty for a built-in role.
+	RoleId        string `protobuf:"bytes,8,opt,name=role_id,json=roleId,proto3" json:"role_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -120,13 +122,22 @@ func (x *Invite) GetCreatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Invite) GetRoleId() string {
+	if x != nil {
+		return x.RoleId
+	}
+	return ""
+}
+
 type CreateInviteRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The organization's public id.
 	OrgId string `protobuf:"bytes,1,opt,name=org_id,json=orgId,proto3" json:"org_id,omitempty"`
 	Email string `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
-	// owner, admin or member; you can only invite to a role whose permissions you hold.
-	Role          string `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty"`
+	// owner, admin, member or custom; you can only invite to a role whose permissions you hold.
+	Role string `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty"`
+	// The custom role's public id, set exactly when role is custom.
+	RoleId        string `protobuf:"bytes,4,opt,name=role_id,json=roleId,proto3" json:"role_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -178,6 +189,13 @@ func (x *CreateInviteRequest) GetEmail() string {
 func (x *CreateInviteRequest) GetRole() string {
 	if x != nil {
 		return x.Role
+	}
+	return ""
+}
+
+func (x *CreateInviteRequest) GetRoleId() string {
+	if x != nil {
+		return x.RoleId
 	}
 	return ""
 }
@@ -845,7 +863,7 @@ var File_invite_v1_invite_proto protoreflect.FileDescriptor
 
 const file_invite_v1_invite_proto_rawDesc = "" +
 	"\n" +
-	"\x16invite/v1/invite.proto\x12\tinvite.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x18mcp/v1/annotations.proto\x1a\x15oagent/v1/rules.proto\"\xf8\x01\n" +
+	"\x16invite/v1/invite.proto\x12\tinvite.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x18mcp/v1/annotations.proto\x1a\x15oagent/v1/rules.proto\"\x91\x02\n" +
 	"\x06Invite\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12\x12\n" +
@@ -855,11 +873,14 @@ const file_invite_v1_invite_proto_rawDesc = "" +
 	"\n" +
 	"expires_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x129\n" +
 	"\n" +
-	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\x92\x01\n" +
+	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x17\n" +
+	"\arole_id\x18\b \x01(\tR\x06roleId\"\xc2\x02\n" +
 	"\x13CreateInviteRequest\x12#\n" +
 	"\x06org_id\x18\x01 \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\x88\xe42\x01R\x05orgId\x12\"\n" +
-	"\x05email\x18\x02 \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\x98\xe42\x01R\x05email\x122\n" +
-	"\x04role\x18\x03 \x01(\tB\x1e\xbaH\x1b\xc8\x01\x01r\x16R\x05ownerR\x05adminR\x06memberR\x04role\"U\n" +
+	"\x05email\x18\x02 \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\x98\xe42\x01R\x05email\x12:\n" +
+	"\x04role\x18\x03 \x01(\tB&\xbaH#\xc8\x01\x01r\x1eR\x05ownerR\x05adminR\x06memberR\x06customR\x04role\x12\"\n" +
+	"\arole_id\x18\x04 \x01(\tB\t\xbaH\x06r\x04\x88\xe42\x01R\x06roleId:\x81\x01\xbaH~\x1a|\n" +
+	"\x15invite.role_id.custom\x1ac(this.role == 'custom') == (this.role_id != '') ? '' : 'role_id is set exactly when role is custom'\"U\n" +
 	"\x14CreateInviteResponse\x12)\n" +
 	"\x06invite\x18\x01 \x01(\v2\x11.invite.v1.InviteR\x06invite\x12\x12\n" +
 	"\x04link\x18\x02 \x01(\tR\x04link\"e\n" +

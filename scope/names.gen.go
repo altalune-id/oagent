@@ -31,4 +31,5 @@ const (
 	MemberWrite    = "member:write"
 	ApikeyRead     = "apikey:read"
 	ApikeyWrite    = "apikey:write"
+	RoleWrite      = "role:write"
 )

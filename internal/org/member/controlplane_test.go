@@ -3,7 +3,6 @@ package member_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -370,7 +369,7 @@ func staffPerson(userID uuid.UUID) session.Principal {
 	return session.Principal{Source: session.SourceLocal, UserID: userID, ActiveOrgID: uuid.New(), Scopes: []string{"*"}, Operator: true}
 }
 
-// SECURITY: staff (an operator who is a person) manage like an admin only outside their own orgs, and only where operator support is on.
+// SECURITY: staff (a person once flagged operator) manage only where their own role lets them.
 func TestMemberService_OperatorPerson(t *testing.T) {
 	ctx := context.Background()
 	set := func(c memberv1connect.MemberServiceClient, f *cpFixture, user uuid.UUID, role string) error {
@@ -382,22 +381,7 @@ func TestMemberService_OperatorPerson(t *testing.T) {
 		return err
 	}
 
-	t.Run("outside their orgs with support on they manage like an admin", func(t *testing.T) {
-		f := newCPFixture(t)
-		f.svc.WithOperatorSupport(true)
-		owner := f.add(member.RoleOwner, "owner@example.com")
-		plain := f.add(member.RoleMember, "member@example.com")
-		other := f.add(member.RoleMember, "other@example.com")
-		c := f.client(staffPerson(uuid.New()))
-		require.NoError(t, set(c, f, plain, "admin"))
-		assert.Equal(t, member.RoleAdmin, f.role(plain))
-		require.NoError(t, remove(c, f, other))
-		assert.Equal(t, apperror.CodeMemberRoleNotAllowed, errCode(t, set(c, f, owner, "member")))
-		assert.Equal(t, apperror.CodeMemberRoleNotAllowed, errCode(t, set(c, f, plain, "owner")))
-		assert.Equal(t, apperror.CodeMemberRoleNotAllowed, errCode(t, remove(c, f, owner)))
-		assert.Equal(t, member.RoleOwner, f.role(owner))
-	})
-	t.Run("outside their orgs with support off they are refused", func(t *testing.T) {
+	t.Run("outside their orgs they are refused", func(t *testing.T) {
 		f := newCPFixture(t)
 		owner := f.add(member.RoleOwner, "owner@example.com")
 		target := f.add(member.RoleMember, "member@example.com")
@@ -407,24 +391,21 @@ func TestMemberService_OperatorPerson(t *testing.T) {
 		assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(remove(c, f, owner)))
 		assert.Equal(t, member.RoleMember, f.role(target))
 	})
-	for _, support := range []bool{false, true} {
-		t.Run(fmt.Sprintf("inside their org they follow their role (support %v)", support), func(t *testing.T) {
-			f := newCPFixture(t)
-			f.svc.WithOperatorSupport(support)
-			owner := f.add(member.RoleOwner, "owner@example.com")
-			f.add(member.RoleOwner, "second@example.com")
-			admin := f.add(member.RoleAdmin, "admin@example.com")
-			plain := f.add(member.RoleMember, "member@example.com")
-			c := f.client(staffPerson(admin))
-			assert.Equal(t, apperror.CodeMemberSelfChange, errCode(t, set(c, f, admin, "member")))
-			assert.Equal(t, apperror.CodeMemberRoleNotAllowed, errCode(t, set(c, f, owner, "admin")))
-			assert.Equal(t, apperror.CodeMemberRoleNotAllowed, errCode(t, remove(c, f, owner)))
-			assert.Equal(t, apperror.CodeMemberRoleNotAllowed, errCode(t, set(c, f, plain, "owner")))
-			require.NoError(t, set(c, f, plain, "admin"), "an admin still manages members")
-			assert.Equal(t, member.RoleOwner, f.role(owner))
-			assert.Equal(t, member.RoleAdmin, f.role(admin))
-		})
-	}
+	t.Run("inside their org they follow their role", func(t *testing.T) {
+		f := newCPFixture(t)
+		owner := f.add(member.RoleOwner, "owner@example.com")
+		f.add(member.RoleOwner, "second@example.com")
+		admin := f.add(member.RoleAdmin, "admin@example.com")
+		plain := f.add(member.RoleMember, "member@example.com")
+		c := f.client(staffPerson(admin))
+		assert.Equal(t, apperror.CodeMemberSelfChange, errCode(t, set(c, f, admin, "member")))
+		assert.Equal(t, apperror.CodeMemberRoleNotAllowed, errCode(t, set(c, f, owner, "admin")))
+		assert.Equal(t, apperror.CodeMemberRoleNotAllowed, errCode(t, remove(c, f, owner)))
+		assert.Equal(t, apperror.CodeMemberRoleNotAllowed, errCode(t, set(c, f, plain, "owner")))
+		require.NoError(t, set(c, f, plain, "admin"), "an admin still manages members")
+		assert.Equal(t, member.RoleOwner, f.role(owner))
+		assert.Equal(t, member.RoleAdmin, f.role(admin))
+	})
 }
 
 func TestRequesterFrom(t *testing.T) {
@@ -436,7 +417,7 @@ func TestRequesterFrom(t *testing.T) {
 		ok   bool
 	}{
 		{"person", session.Principal{UserID: person, Source: session.SourceLocal}, member.Requester{UserID: person}, true},
-		{"staff", session.Principal{UserID: person, Source: session.SourceLocal, Operator: true}, member.Requester{UserID: person, Operator: true}, true},
+		{"staff", session.Principal{UserID: person, Source: session.SourceLocal, Operator: true, Staff: true}, member.Requester{UserID: person}, true},
 		{"non-person operator", session.Principal{Source: session.SourceBasic, Operator: true}, member.Requester{Operator: true}, true},
 		{"key", session.Principal{KeyID: uuid.New(), OwnerID: person, Source: session.SourceAPIKey}, member.Requester{}, false},
 		{"nobody", session.Principal{}, member.Requester{}, false},
@@ -463,4 +444,61 @@ func TestMemberService_DomainRefusesAnUnknownRoleWithoutTheRules(t *testing.T) {
 	_, err := c.SetMemberRole(context.Background(), connect.NewRequest(&memberv1.SetMemberRoleRequest{OrgId: f.orgPub(), UserId: f.user(target), Role: "root"}))
 	assert.Equal(t, apperror.CodeMemberInvalidRole, errCode(t, err))
 	assert.Equal(t, member.RoleMember, f.role(target))
+}
+
+func TestRequesterFrom_PersonNeverOperator(t *testing.T) {
+	p := session.Principal{UserID: uuid.New(), Source: session.SourceOIDC, Operator: true, Staff: true}
+	got, err := member.RequesterFrom(session.PrincipalInto(context.Background(), p))
+	require.NoError(t, err)
+	assert.False(t, got.Operator)
+	assert.Equal(t, p.UserID, got.UserID)
+}
+
+func TestSetMemberRole_Custom(t *testing.T) {
+	f := newCPFixture(t)
+	viewer, foreign := uuid.New(), uuid.New()
+	f.svc.WithRoles(roleBook{viewer: {org: f.org, name: "Viewer", perms: []string{"agent:read"}}, foreign: {org: uuid.New(), name: "X"}})
+	owner := f.add(member.RoleOwner, "owner@example.com")
+	target := f.add(member.RoleMember, "member@example.com")
+	c := f.client(personIn(owner, f.org))
+	ctx := context.Background()
+
+	resp, err := c.SetMemberRole(ctx, connect.NewRequest(&memberv1.SetMemberRoleRequest{
+		OrgId: f.orgPub(), UserId: f.user(target), Role: "custom", RoleId: f.ids.Role(viewer, f.org),
+	}))
+	require.NoError(t, err)
+	assert.Equal(t, "custom", resp.Msg.GetMember().GetRole())
+	m, err := f.svc.Find(ctx, f.org, target)
+	require.NoError(t, err)
+	assert.Equal(t, viewer, m.RoleID)
+
+	_, err = c.SetMemberRole(ctx, connect.NewRequest(&memberv1.SetMemberRoleRequest{
+		OrgId: f.orgPub(), UserId: f.user(target), Role: "custom", RoleId: f.ids.Role(foreign, uuid.New()),
+	}))
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err), "a role of another org is an invalid role")
+	_, err = c.SetMemberRole(ctx, connect.NewRequest(&memberv1.SetMemberRoleRequest{
+		OrgId: f.orgPub(), UserId: f.user(target), Role: "custom", RoleId: "abcdefghjkmnpqrstuvwx",
+	}))
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err), "an unknown role answers the same")
+	m, err = f.svc.Find(ctx, f.org, target)
+	require.NoError(t, err)
+	assert.Equal(t, viewer, m.RoleID, "unchanged")
+}
+
+// SECURITY: the console hides roles above the caller, so only the API meets this refusal; it must say what is missing.
+func TestSetMemberRole_EscalationNamesTheMissingPermission(t *testing.T) {
+	f := newCPFixture(t)
+	wide := uuid.New()
+	f.svc.WithRoles(roleBook{wide: {org: f.org, name: "Wide", perms: []string{"agent:read", "org:write"}}})
+	admin := f.add(member.RoleAdmin, "admin@example.com")
+	target := f.add(member.RoleMember, "member@example.com")
+
+	_, err := f.client(personIn(admin, f.org)).SetMemberRole(context.Background(), connect.NewRequest(&memberv1.SetMemberRoleRequest{
+		OrgId: f.orgPub(), UserId: f.user(target), Role: "custom", RoleId: f.ids.Role(wide, f.org),
+	}))
+	assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+	d := errDetail(t, err)
+	assert.Equal(t, "MBR005", d.GetCode())
+	assert.Equal(t, "org:write", d.GetMeta()["permission"])
+	assert.Contains(t, err.Error(), "includes org:write, because you don't hold it")
 }

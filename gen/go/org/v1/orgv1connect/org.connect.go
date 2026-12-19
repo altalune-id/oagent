@@ -41,6 +41,9 @@ const (
 	OrgServiceListOrgsProcedure = "/org.v1.OrgService/ListOrgs"
 	// OrgServiceUpdateOrgProcedure is the fully-qualified name of the OrgService's UpdateOrg RPC.
 	OrgServiceUpdateOrgProcedure = "/org.v1.OrgService/UpdateOrg"
+	// OrgServiceListOrgActivityProcedure is the fully-qualified name of the OrgService's
+	// ListOrgActivity RPC.
+	OrgServiceListOrgActivityProcedure = "/org.v1.OrgService/ListOrgActivity"
 )
 
 // OrgServiceClient is a client for the org.v1.OrgService service.
@@ -49,6 +52,7 @@ type OrgServiceClient interface {
 	GetOrg(context.Context, *connect.Request[v1.GetOrgRequest]) (*connect.Response[v1.GetOrgResponse], error)
 	ListOrgs(context.Context, *connect.Request[v1.ListOrgsRequest]) (*connect.Response[v1.ListOrgsResponse], error)
 	UpdateOrg(context.Context, *connect.Request[v1.UpdateOrgRequest]) (*connect.Response[v1.UpdateOrgResponse], error)
+	ListOrgActivity(context.Context, *connect.Request[v1.ListOrgActivityRequest]) (*connect.Response[v1.ListOrgActivityResponse], error)
 }
 
 // NewOrgServiceClient constructs a client for the org.v1.OrgService service. By default, it uses
@@ -86,15 +90,22 @@ func NewOrgServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...
 			connect.WithSchema(orgServiceMethods.ByName("UpdateOrg")),
 			connect.WithClientOptions(opts...),
 		),
+		listOrgActivity: connect.NewClient[v1.ListOrgActivityRequest, v1.ListOrgActivityResponse](
+			httpClient,
+			baseURL+OrgServiceListOrgActivityProcedure,
+			connect.WithSchema(orgServiceMethods.ByName("ListOrgActivity")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // orgServiceClient implements OrgServiceClient.
 type orgServiceClient struct {
-	createOrg *connect.Client[v1.CreateOrgRequest, v1.CreateOrgResponse]
-	getOrg    *connect.Client[v1.GetOrgRequest, v1.GetOrgResponse]
-	listOrgs  *connect.Client[v1.ListOrgsRequest, v1.ListOrgsResponse]
-	updateOrg *connect.Client[v1.UpdateOrgRequest, v1.UpdateOrgResponse]
+	createOrg       *connect.Client[v1.CreateOrgRequest, v1.CreateOrgResponse]
+	getOrg          *connect.Client[v1.GetOrgRequest, v1.GetOrgResponse]
+	listOrgs        *connect.Client[v1.ListOrgsRequest, v1.ListOrgsResponse]
+	updateOrg       *connect.Client[v1.UpdateOrgRequest, v1.UpdateOrgResponse]
+	listOrgActivity *connect.Client[v1.ListOrgActivityRequest, v1.ListOrgActivityResponse]
 }
 
 // CreateOrg calls org.v1.OrgService.CreateOrg.
@@ -117,12 +128,18 @@ func (c *orgServiceClient) UpdateOrg(ctx context.Context, req *connect.Request[v
 	return c.updateOrg.CallUnary(ctx, req)
 }
 
+// ListOrgActivity calls org.v1.OrgService.ListOrgActivity.
+func (c *orgServiceClient) ListOrgActivity(ctx context.Context, req *connect.Request[v1.ListOrgActivityRequest]) (*connect.Response[v1.ListOrgActivityResponse], error) {
+	return c.listOrgActivity.CallUnary(ctx, req)
+}
+
 // OrgServiceHandler is an implementation of the org.v1.OrgService service.
 type OrgServiceHandler interface {
 	CreateOrg(context.Context, *connect.Request[v1.CreateOrgRequest]) (*connect.Response[v1.CreateOrgResponse], error)
 	GetOrg(context.Context, *connect.Request[v1.GetOrgRequest]) (*connect.Response[v1.GetOrgResponse], error)
 	ListOrgs(context.Context, *connect.Request[v1.ListOrgsRequest]) (*connect.Response[v1.ListOrgsResponse], error)
 	UpdateOrg(context.Context, *connect.Request[v1.UpdateOrgRequest]) (*connect.Response[v1.UpdateOrgResponse], error)
+	ListOrgActivity(context.Context, *connect.Request[v1.ListOrgActivityRequest]) (*connect.Response[v1.ListOrgActivityResponse], error)
 }
 
 // NewOrgServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -156,6 +173,12 @@ func NewOrgServiceHandler(svc OrgServiceHandler, opts ...connect.HandlerOption) 
 		connect.WithSchema(orgServiceMethods.ByName("UpdateOrg")),
 		connect.WithHandlerOptions(opts...),
 	)
+	orgServiceListOrgActivityHandler := connect.NewUnaryHandler(
+		OrgServiceListOrgActivityProcedure,
+		svc.ListOrgActivity,
+		connect.WithSchema(orgServiceMethods.ByName("ListOrgActivity")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/org.v1.OrgService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case OrgServiceCreateOrgProcedure:
@@ -166,6 +189,8 @@ func NewOrgServiceHandler(svc OrgServiceHandler, opts ...connect.HandlerOption) 
 			orgServiceListOrgsHandler.ServeHTTP(w, r)
 		case OrgServiceUpdateOrgProcedure:
 			orgServiceUpdateOrgHandler.ServeHTTP(w, r)
+		case OrgServiceListOrgActivityProcedure:
+			orgServiceListOrgActivityHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -189,4 +214,8 @@ func (UnimplementedOrgServiceHandler) ListOrgs(context.Context, *connect.Request
 
 func (UnimplementedOrgServiceHandler) UpdateOrg(context.Context, *connect.Request[v1.UpdateOrgRequest]) (*connect.Response[v1.UpdateOrgResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("org.v1.OrgService.UpdateOrg is not implemented"))
+}
+
+func (UnimplementedOrgServiceHandler) ListOrgActivity(context.Context, *connect.Request[v1.ListOrgActivityRequest]) (*connect.Response[v1.ListOrgActivityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("org.v1.OrgService.ListOrgActivity is not implemented"))
 }

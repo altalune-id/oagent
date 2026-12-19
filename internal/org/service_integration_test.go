@@ -14,6 +14,7 @@ import (
 	"altalune.id/oagent/internal/kernel/db"
 	"altalune.id/oagent/internal/kernel/tenant"
 	"altalune.id/oagent/internal/org"
+	"altalune.id/oagent/internal/testutil/fakes"
 )
 
 func TestService_CreateWithAFailedHookLeavesNoOrg(t *testing.T) {
@@ -51,4 +52,17 @@ func TestService_CreateRunsTheHookInTheSameUnitOfWork(t *testing.T) {
 	assert.True(t, hookInTx)
 	_, err = store.ByID(tenant.Into(t.Context(), tenant.Context{OrgID: o.ID}), o.ID)
 	require.NoError(t, err)
+}
+
+func TestOrgAudit_FailedWriteRollsBackTheUpdate(t *testing.T) {
+	store, pool := newOrgStore(t)
+	svc := org.NewService(store, db.NewTransactor(pool), apperror.NewReporter(nil, false).Unexpected)
+	o, err := svc.Create(t.Context(), org.CreateRequest{Slug: "acme", Name: "Acme"})
+	require.NoError(t, err)
+
+	_, err = svc.WithAuditor(&fakes.Auditor{Err: errors.New("audit down")}).Update(t.Context(), o.ID, "Renamed", "acme")
+	require.Error(t, err)
+	got, err := store.ByID(tenant.Into(t.Context(), tenant.Context{OrgID: o.ID}), o.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "Acme", got.Name, "the rename rolled back with the audit row")
 }

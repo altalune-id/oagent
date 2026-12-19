@@ -10,11 +10,20 @@ import (
 
 // OrgStore is an org.Store test double. ByID/BySlug/List return Org/Orgs (or Err); Save records the org and returns SaveFn/Err.
 type OrgStore struct {
-	Err    error
-	Org    *org.Org
-	Orgs   []*org.Org
-	SaveFn func(*org.Org) error
-	Saved  *org.Org
+	Err     error
+	Org     *org.Org
+	Orgs    []*org.Org
+	SaveFn  func(*org.Org) error
+	Saved   *org.Org
+	Created map[uuid.UUID]int64
+}
+
+// CountCreatedBy implements org.Store.
+func (f *OrgStore) CountCreatedBy(_ context.Context, userID uuid.UUID) (int64, error) {
+	if f.Err != nil {
+		return 0, f.Err
+	}
+	return f.Created[userID], nil
 }
 
 var _ org.Store = (*OrgStore)(nil)

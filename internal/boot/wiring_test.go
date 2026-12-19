@@ -46,7 +46,7 @@ func TestRefResolver(t *testing.T) {
 	require.NoError(t, err)
 
 	r := refResolver{
-		projects: project.NewService(&fakes.ProjectStore{Project: p}, testUnexpected()),
+		projects: project.NewService(&fakes.ProjectStore{Project: p}, fakes.Transactor{}, testUnexpected()),
 		orgs:     org.NewService(&fakes.OrgStore{Org: o}, fakes.Transactor{}, testUnexpected()),
 	}
 
@@ -68,36 +68,36 @@ func TestOwnerRoles(t *testing.T) {
 	require.NoError(t, err)
 	r := ownerRoles{members: members}
 
-	role, ok, err := r.Role(context.Background(), orgID, userID)
+	perms, ok, err := r.Permissions(context.Background(), orgID, userID)
 	require.NoError(t, err)
 	assert.True(t, ok)
-	assert.Equal(t, member.RoleAdmin, role)
+	assert.Equal(t, member.BuiltinPermissions(member.RoleAdmin), perms)
 
-	_, ok, err = r.Role(context.Background(), orgID, uuid.New())
+	_, ok, err = r.Permissions(context.Background(), orgID, uuid.New())
 	require.NoError(t, err)
 	assert.False(t, ok)
 
 	store.Err = errors.New("db down")
-	_, _, err = r.Role(context.Background(), orgID, userID)
+	_, _, err = r.Permissions(context.Background(), orgID, userID)
 	assert.Error(t, err)
 }
 
 func TestProjectOrgs(t *testing.T) {
 	p, err := project.NewProject(uuid.New(), "acme", "Acme", uuid.Nil)
 	require.NoError(t, err)
-	r := projectOrgs{projects: project.NewService(&fakes.ProjectStore{Project: p}, testUnexpected())}
+	r := projectOrgs{projects: project.NewService(&fakes.ProjectStore{Project: p}, fakes.Transactor{}, testUnexpected())}
 
 	got, err := r.OrgOf(context.Background(), p.ID)
 	require.NoError(t, err)
 	assert.Equal(t, p.OrgID, got)
 
-	_, err = projectOrgs{projects: project.NewService(&fakes.ProjectStore{Err: &project.NotFoundError{}}, testUnexpected())}.OrgOf(context.Background(), uuid.New())
+	_, err = projectOrgs{projects: project.NewService(&fakes.ProjectStore{Err: &project.NotFoundError{}}, fakes.Transactor{}, testUnexpected())}.OrgOf(context.Background(), uuid.New())
 	assert.True(t, project.IsNotFoundError(err))
 }
 
 func TestRefResolver_PropagatesNotFound(t *testing.T) {
 	r := refResolver{
-		projects: project.NewService(&fakes.ProjectStore{Err: &project.NotFoundError{}}, testUnexpected()),
+		projects: project.NewService(&fakes.ProjectStore{Err: &project.NotFoundError{}}, fakes.Transactor{}, testUnexpected()),
 		orgs:     org.NewService(&fakes.OrgStore{Err: &org.NotFoundError{}}, fakes.Transactor{}, testUnexpected()),
 	}
 
@@ -115,15 +115,15 @@ func TestProjectIDs(t *testing.T) {
 	b, err := project.NewProject(orgID, "beta", "Beta", uuid.Nil)
 	require.NoError(t, err)
 
-	ids, err := projectIDs{projects: project.NewService(&fakes.ProjectStore{Projects: []*project.Project{a, b}}, testUnexpected())}.ProjectIDs(context.Background(), orgID)
+	ids, err := projectIDs{projects: project.NewService(&fakes.ProjectStore{Projects: []*project.Project{a, b}}, fakes.Transactor{}, testUnexpected())}.ProjectIDs(context.Background(), orgID)
 	require.NoError(t, err)
 	assert.Equal(t, []uuid.UUID{a.ID, b.ID}, ids)
 
-	ids, err = projectIDs{projects: project.NewService(&fakes.ProjectStore{}, testUnexpected())}.ProjectIDs(context.Background(), orgID)
+	ids, err = projectIDs{projects: project.NewService(&fakes.ProjectStore{}, fakes.Transactor{}, testUnexpected())}.ProjectIDs(context.Background(), orgID)
 	require.NoError(t, err)
 	assert.Empty(t, ids)
 
-	_, err = projectIDs{projects: project.NewService(&fakes.ProjectStore{Err: errors.New("db down")}, testUnexpected())}.ProjectIDs(context.Background(), orgID)
+	_, err = projectIDs{projects: project.NewService(&fakes.ProjectStore{Err: errors.New("db down")}, fakes.Transactor{}, testUnexpected())}.ProjectIDs(context.Background(), orgID)
 	assert.Error(t, err)
 }
 

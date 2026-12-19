@@ -295,3 +295,18 @@ func TestOrgStore_ConcurrentSameSlugExactlyOneWins(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, all, 1)
 }
+
+func TestOrgStore_CountCreatedBySeesEveryOrgButTheSystemOne(t *testing.T) {
+	store, pool := newOrgStore(t)
+	ctx := t.Context()
+	creator := seedUser(t, pool)
+	sys, err := org.NewSystemOrg("sys", "Sys", creator)
+	require.NoError(t, err)
+	for _, o := range []*org.Org{sys, newOrg(t, "one", creator), newOrg(t, "two", creator), newOrg(t, "else", seedUser(t, pool))} {
+		require.NoError(t, store.Save(tenant.WithOrg(ctx, o.ID), o))
+	}
+
+	n, err := store.CountCreatedBy(tenant.WithOrg(ctx, uuid.New()), creator)
+	require.NoError(t, err)
+	assert.Equal(t, int64(2), n, "counted across orgs the scope cannot read")
+}

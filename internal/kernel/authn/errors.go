@@ -47,3 +47,23 @@ func IsUnavailableError(err error) bool {
 	_, ok := errors.AsType[*UnavailableError](err)
 	return ok
 }
+
+// SuspendedError refuses a credential whose person is suspended; Contact is who to ask, when set.
+type SuspendedError struct{ Contact string }
+
+func (*SuspendedError) Error() string { return "authn: account suspended" }
+
+// ToAppError maps SuspendedError to the AuthAccountSuspended envelope.
+func (e *SuspendedError) ToAppError() *apperror.AppError {
+	msg := "This account is suspended."
+	if e.Contact != "" {
+		msg += " Contact " + e.Contact + "."
+	}
+	return apperror.New(apperror.CodeAuthAccountSuspended, msg).WithCause(e)
+}
+
+// IsSuspendedError reports whether err wraps a *SuspendedError.
+func IsSuspendedError(err error) bool {
+	_, ok := errors.AsType[*SuspendedError](err)
+	return ok
+}

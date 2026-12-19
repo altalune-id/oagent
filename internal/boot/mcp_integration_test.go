@@ -5,7 +5,9 @@ package boot
 import (
 	"encoding/json"
 	"io"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -124,28 +126,9 @@ func TestMCP_ToolResultsHoldNoUUID(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(body, &list))
 	require.NotEmpty(t, list.Result.Tools)
-	values := map[string]any{
-		"org_id": s.pub.org, "project_id": s.pub.project, "invite_id": s.pub.invite, "user_id": s.pub.member,
-		"delivery_id": s.pub.delivery, "name": "Probe", "email": "probe@example.com", "role": "member",
-		"url": "https://example.com/probe", "event_types": []string{"agent.created"},
-		"source_id": s.pub.source, "seed_url": "https://example.com/docs", "query": "refunds", "end_user_id": s.pub.endUser,
-		"store_id": s.pub.memoryStore,
-	}
-	ids := map[string]string{
-		"org": s.pub.org, "project": s.pub.project, "agent": s.pub.agent, "webhook": s.pub.webhook, "channel": s.pub.connection,
-		"mcp_server": s.pub.server, "model_provider": s.pub.provider, "knowledge_source": s.pub.source, "memory": s.pub.memory, "memory_store": s.pub.memoryStore,
-	}
 	answered := 0
 	for _, tool := range list.Result.Tools {
-		args := map[string]any{}
-		for prop := range tool.InputSchema.Properties {
-			if v, ok := values[snake(prop)]; ok {
-				args[prop] = v
-			}
-			if prop == "id" {
-				args[prop] = toolDomainID(ids, tool.Name)
-			}
-		}
+		args := s.pub.toolArgs(tool.Name, slices.Collect(maps.Keys(tool.InputSchema.Properties)))
 		raw, err := json.Marshal(map[string]any{
 			"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": tool.Name, "arguments": args},
 		})
@@ -158,6 +141,30 @@ func TestMCP_ToolResultsHoldNoUUID(t *testing.T) {
 		assert.Empty(t, uuidShaped.FindAllString(string(body), -1), "%s answered with a UUID: %s", tool.Name, body)
 	}
 	assert.Greater(t, answered, len(list.Result.Tools)/2, "most tools must succeed for the check to mean anything")
+}
+
+func (ids reachIDs) toolArgs(tool string, props []string) map[string]any {
+	values := map[string]any{
+		"org_id": ids.org, "project_id": ids.project, "invite_id": ids.invite, "user_id": ids.member,
+		"delivery_id": ids.delivery, "name": "Probe", "email": "probe@example.com", "role": "member",
+		"url": "https://example.com/probe", "event_types": []string{"agent.created"},
+		"source_id": ids.source, "seed_url": "https://example.com/docs", "query": "refunds", "end_user_id": ids.endUser,
+		"store_id": ids.memoryStore,
+	}
+	domainIDs := map[string]string{
+		"org": ids.org, "project": ids.project, "agent": ids.agent, "webhook": ids.webhook, "channel": ids.connection,
+		"mcp_server": ids.server, "model_provider": ids.provider, "knowledge_source": ids.source, "memory": ids.memory, "memory_store": ids.memoryStore,
+	}
+	args := map[string]any{}
+	for _, prop := range props {
+		if v, ok := values[snake(prop)]; ok {
+			args[prop] = v
+		}
+		if prop == "id" {
+			args[prop] = toolDomainID(domainIDs, tool)
+		}
+	}
+	return args
 }
 
 func toolDomainID(ids map[string]string, tool string) string {

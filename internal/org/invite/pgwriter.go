@@ -23,8 +23,9 @@ func (s *postgresStore) LockEmail(ctx context.Context, orgID uuid.UUID, email st
 func (s *postgresStore) Insert(ctx context.Context, i *Invite) error {
 	t := s.invites
 	stmt := t.INSERT(t.AllColumns).VALUES(
-		i.ID, i.PublicID, i.OrgID, i.Email, string(i.Role), tokenExpr(i.TokenHash), i.Draft, i.EmailOnly, userExpr(i.InvitedBy),
+		i.ID, i.PublicID, i.OrgID, i.Email, string(i.Role), tokenExpr(i.TokenHash), i.Draft, i.EmailOnly, nullableUUID(i.InvitedBy),
 		i.ExpiresAt.UTC(), entity.NullTimestampz(), entity.NullUUID(), entity.NullTimestampz(), i.CreatedAt.UTC(), i.UpdatedAt.UTC(),
+		nullableUUID(i.RoleID),
 	)
 	if err := db.Write(ctx, s.pool, func(q qrm.DB) error { _, err := stmt.ExecContext(ctx, q); return err }); err != nil {
 		return fmt.Errorf("invite.postgres: Insert: %w", err)
@@ -37,10 +38,11 @@ func (s *postgresStore) Update(ctx context.Context, i *Invite) error {
 	t := s.invites
 	stmt := t.UPDATE().SET(
 		t.Role.SET(postgres.String(string(i.Role))),
+		t.RoleID.SET(nullableUUID(i.RoleID)),
 		t.TokenHash.SET(tokenExpr(i.TokenHash)),
 		t.Draft.SET(postgres.Bool(i.Draft)),
 		t.EmailOnly.SET(postgres.Bool(i.EmailOnly)),
-		t.InvitedBy.SET(userExpr(i.InvitedBy)),
+		t.InvitedBy.SET(nullableUUID(i.InvitedBy)),
 		t.ExpiresAt.SET(postgres.TimestampzT(i.ExpiresAt.UTC())),
 		t.UpdatedAt.SET(postgres.TimestampzT(i.UpdatedAt.UTC())),
 	).WHERE(t.ID.EQ(postgres.UUID(i.ID)))
@@ -104,7 +106,7 @@ func tokenExpr(hash string) postgres.StringExpression {
 	return postgres.String(hash)
 }
 
-func userExpr(id uuid.UUID) postgres.StringExpression {
+func nullableUUID(id uuid.UUID) postgres.StringExpression {
 	if id == uuid.Nil {
 		return entity.NullUUID()
 	}

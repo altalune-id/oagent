@@ -30,6 +30,17 @@ describe('confirmModal', () => {
     w.unmount();
   });
 
+  it('draws the confirm button in the asked variant, error by default', async () => {
+    const h = handle();
+    h.target.value = { id: 'x' };
+    const w = mount(ConfirmModal, { props: { ...props, handle: h } });
+    expect(w.findAll('button').find(b => b.text() === 'Revoke')!.classes()).toContain('btn-error');
+    await w.setProps({ confirmVariant: 'primary' });
+    const confirm = w.findAll('button').find(b => b.text() === 'Revoke')!;
+    expect(confirm.classes()).toContain('btn-primary');
+    expect(confirm.classes()).not.toContain('btn-error');
+  });
+
   it('cancels and confirms through the handle', async () => {
     const h = handle();
     h.target.value = {};

@@ -1,4 +1,5 @@
 import type { Client } from '@connectrpc/connect';
+import type { AdminService } from '#gen/admin/v1/admin_pb';
 import type { AgentService } from '#gen/agent/v1/agent_pb';
 import type { APIKeyService } from '#gen/apikey/v1/apikey_pb';
 import type { ApprovalService } from '#gen/approval/v1/approval_pb';
@@ -13,6 +14,7 @@ import type { MemoryService } from '#gen/memory/v1/memory_pb';
 import type { ModelProviderService } from '#gen/modelprovider/v1/modelprovider_pb';
 import type { OrgService } from '#gen/org/v1/org_pb';
 import type { ProjectService } from '#gen/project/v1/project_pb';
+import type { RoleService } from '#gen/role/v1/role_pb';
 import type { ThreadService } from '#gen/thread/v1/thread_pb';
 import type { WebhookService } from '#gen/webhook/v1/webhook_pb';
 import type { WebToolService } from '#gen/webtool/v1/webtool_pb';
@@ -31,10 +33,12 @@ declare module '#app' {
     $apiKeyClient: Client<typeof APIKeyService>;
     $webhookClient: Client<typeof WebhookService>;
     $memberClient: Client<typeof MemberService>;
+    $roleClient: Client<typeof RoleService>;
     $inviteClient: Client<typeof InviteService>;
     $knowledgeClient: Client<typeof KnowledgeService>;
     $memoryClient: Client<typeof MemoryService>;
     $webToolClient: Client<typeof WebToolService>;
+    $adminClient: Client<typeof AdminService>;
     $authClient: Client<typeof AuthService>;
   }
 }

@@ -12,8 +12,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"altalune.id/oagent/config"
+	"altalune.id/oagent/internal/admin"
 	"altalune.id/oagent/internal/boot"
 	"altalune.id/oagent/internal/cli"
+	"altalune.id/oagent/internal/kernel/limits"
 	"altalune.id/oagent/internal/org/member"
 	"altalune.id/oagent/reqid"
 )
@@ -37,6 +39,18 @@ func (f fakeApp) SetPassword(context.Context, string, string) error { return f.r
 
 func (f fakeApp) AddMember(context.Context, string, string, member.Role) (*member.Member, error) {
 	return nil, f.runErr
+}
+
+func (f fakeApp) ListLimits(context.Context, string) (admin.LimitList, error) {
+	return admin.LimitList{}, f.runErr
+}
+
+func (f fakeApp) SetLimit(context.Context, admin.Target, string, int64) (limits.Def, int64, error) {
+	return limits.Def{}, 0, f.runErr
+}
+
+func (f fakeApp) UnsetLimit(context.Context, admin.Target, string) (limits.Def, int64, error) {
+	return limits.Def{}, 0, f.runErr
 }
 
 func setServeEnv(t *testing.T) {

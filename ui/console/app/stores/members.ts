@@ -8,6 +8,8 @@ export interface Member {
   email: string;
   name: string;
   role: string;
+  roleId?: string;
+  roleName?: string;
   joinedAt?: Date;
 }
 
@@ -17,6 +19,8 @@ export function toMember(m: MemberPB): Member {
     email: m.email,
     name: m.name,
     role: m.role,
+    roleId: m.roleId || undefined,
+    roleName: m.roleName || undefined,
     joinedAt: m.joinedAt ? timestampDate(m.joinedAt) : undefined,
   };
 }

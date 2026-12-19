@@ -47,6 +47,18 @@ func (m *memStore) Live(_ context.Context, orgID uuid.UUID, email string) (*invi
 	})
 }
 
+func (m *memStore) CountLive(_ context.Context, orgID uuid.UUID, exceptEmail string, now time.Time) (int64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var n int64
+	for _, r := range m.rows {
+		if r.OrgID == orgID && !r.Draft && r.AcceptedAt == nil && r.RevokedAt == nil && r.Email != exceptEmail && now.Before(r.ExpiresAt) {
+			n++
+		}
+	}
+	return n, m.Err
+}
+
 func (m *memStore) Lock(ctx context.Context, id uuid.UUID) (*invite.Invite, error) {
 	return m.ByID(ctx, id)
 }
@@ -149,6 +161,12 @@ func (b *mailBox) Enqueue(_ context.Context, m mailer.Message) (uuid.UUID, error
 	}
 	b.sent = append(b.sent, m)
 	return uuid.New(), nil
+}
+
+func (b *mailBox) last() mailer.Message {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.sent[len(b.sent)-1]
 }
 
 func (b *mailBox) count() int {

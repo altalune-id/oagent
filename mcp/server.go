@@ -26,13 +26,14 @@ const metaKeyUI = "ui"
 
 // Server is a streamable-HTTP MCP server.
 type Server struct {
-	name       string
-	version    string
-	ui         bool
-	scopesFrom ScopesFunc
-	mapErr     ErrorMapper
-	logger     *slog.Logger
-	registry   *Registry
+	name        string
+	version     string
+	ui          bool
+	scopesFrom  ScopesFunc
+	callContext func(ctx context.Context, scopes []string) context.Context
+	mapErr      ErrorMapper
+	logger      *slog.Logger
+	registry    *Registry
 
 	unmappedCode string
 	allowedHosts []string
@@ -175,6 +176,9 @@ func (s *Server) dispatch(spec ToolSpec) sdkmcp.ToolHandler {
 	return func(ctx context.Context, req *sdkmcp.CallToolRequest) (*sdkmcp.CallToolResult, error) {
 		if err := s.authorize(ctx, spec); err != nil {
 			return s.failure(ctx, spec.Name, err), nil
+		}
+		if s.callContext != nil {
+			ctx = s.callContext(ctx, spec.Scopes)
 		}
 		out, err := spec.Handler(ctx, normalize(req.Params.Arguments))
 		if err != nil {

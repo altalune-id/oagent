@@ -106,7 +106,7 @@ func newTestServer(t *testing.T) *testServer {
 
 	api := controlplane.New(controlplane.Services{
 		Orgs:     org.NewService(&fakes.OrgStore{Org: acme}, fakes.Transactor{}, nil),
-		Projects: project.NewService(&fakes.ProjectStore{}, nil),
+		Projects: project.NewService(&fakes.ProjectStore{}, fakes.Transactor{}, nil),
 		Users:    user.NewService(fakes.NewUserStore(), nil),
 		Refs:     ids,
 	}, nil, controlplane.Options{Authn: authn.InterceptorOptions{

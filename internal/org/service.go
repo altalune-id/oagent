@@ -7,7 +7,9 @@ import (
 	"github.com/google/uuid"
 
 	"altalune.id/oagent/apperror"
+	"altalune.id/oagent/internal/kernel/audit"
 	"altalune.id/oagent/internal/kernel/db"
+	"altalune.id/oagent/internal/kernel/limits"
 	"altalune.id/oagent/internal/kernel/tenant"
 	slugpkg "altalune.id/oagent/slug"
 )
@@ -22,11 +24,20 @@ type Service struct {
 	afterCreate     func(ctx context.Context, o *Org) error
 	creationAllowed bool
 	memberRoles     MemberRoles
+	limits          Limits
+	staff           Staff
+	auditor         Auditor
 }
 
 // NewService builds a Service over store; Create runs as one unit of work on uow and is allowed until WithCreation(false).
 func NewService(store Store, uow db.Transactor, unexpected apperror.UnexpectedFunc) *Service {
 	return &Service{store: store, uow: uow, unexpected: unexpected, creationAllowed: true}
+}
+
+// WithAuditor records every change to an org's name or slug.
+func (s *Service) WithAuditor(a Auditor) *Service {
+	s.auditor = a
+	return s
 }
 
 // WithCreation sets whether Create may add orgs; boot passes the OrgCreation capability.
@@ -56,6 +67,18 @@ func (s *Service) MemberRoles(ctx context.Context, userID uuid.UUID) (map[uuid.U
 	return roles, nil
 }
 
+// WithLimits makes Create check the user.orgs_created limit.
+func (s *Service) WithLimits(l Limits) *Service {
+	s.limits = l
+	return s
+}
+
+// WithStaffLookup exempts staff from the user.orgs_created limit.
+func (s *Service) WithStaffLookup(st Staff) *Service {
+	s.staff = st
+	return s
+}
+
 // WithAfterCreate registers a hook run after an org is created (e.g. to seed a default project).
 func (s *Service) WithAfterCreate(hook func(ctx context.Context, o *Org) error) *Service {
 	s.afterCreate = hook
@@ -83,6 +106,9 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (*Org, error) {
 		// SECURITY: orgs and their first rows are scoped by the new org's own id, never the caller's active org.
 		scoped := tenant.Into(ctx, tenant.Context{OrgID: o.ID, UserID: req.CreatedBy})
 		return o, s.uow.RunInTx(scoped, func(ctx context.Context) error {
+			if err := s.checkCreate(ctx, req.CreatedBy); err != nil {
+				return err
+			}
 			if err := s.store.Save(ctx, o); err != nil {
 				return err
 			}
@@ -107,6 +133,27 @@ func (s *Service) Create(ctx context.Context, req CreateRequest) (*Org, error) {
 		return nil, s.errOrReport(ctx, "org: create", err)
 	}
 	return o, nil
+}
+
+func (s *Service) checkCreate(ctx context.Context, userID uuid.UUID) error {
+	if s.limits == nil || userID == uuid.Nil {
+		return nil
+	}
+	if s.staff != nil {
+		staff, err := s.staff.IsStaff(ctx, userID)
+		if err != nil || staff {
+			return err
+		}
+	}
+	user := limits.Subject{Kind: limits.SubjectUser, ID: userID}
+	if err := s.limits.Lock(ctx, user); err != nil {
+		return err
+	}
+	n, err := s.store.CountCreatedBy(ctx, userID)
+	if err != nil {
+		return err
+	}
+	return s.limits.Check(ctx, limits.UserOrgsCreated, user, n)
 }
 
 // CreateSystem persists the system org, skipping the creation gate and after-create hook; an empty slug becomes "default" if free.
@@ -218,21 +265,54 @@ func (s *Service) IDs(ctx context.Context) ([]uuid.UUID, error) {
 // Update changes an org's display name and slug.
 func (s *Service) Update(ctx context.Context, id uuid.UUID, name, slug string) (*Org, error) {
 	ctx = tenant.WithOrg(ctx, id)
-	o, err := s.store.ByID(ctx, id)
+	var out *Org
+	err := s.uow.RunInTx(ctx, func(ctx context.Context) error {
+		o, err := s.store.ByID(ctx, id)
+		if err != nil {
+			return err
+		}
+		detail := map[string]string{}
+		fromName, fromSlug := o.Name, o.Slug
+		if err := o.Update(name, slug); err != nil {
+			return err
+		}
+		if o.Name != fromName {
+			detail["from_name"], detail["to_name"] = fromName, o.Name
+		}
+		if o.Slug != fromSlug {
+			detail["from_slug"], detail["to_slug"] = fromSlug, o.Slug
+		}
+		if err := s.store.Save(ctx, o); err != nil {
+			return err
+		}
+		out = o
+		if s.auditor == nil || len(detail) == 0 {
+			return nil
+		}
+		detail["name"] = o.Name
+		return s.auditor.Record(ctx, audit.Event{OrgID: o.ID, Action: "org.updated", TargetKind: "org", TargetID: o.PublicID, Detail: detail})
+	})
 	if err != nil {
 		return nil, s.errOrReport(ctx, "org: update", err)
 	}
-	if err := o.Update(name, slug); err != nil {
-		return nil, err
+	return out, nil
+}
+
+// ListActivity returns up to limit of orgID's audit entries after the cursor, newest first, and the next page's cursor.
+func (s *Service) ListActivity(ctx context.Context, orgID uuid.UUID, after audit.Cursor, limit int) ([]audit.Entry, audit.Cursor, error) {
+	if s.auditor == nil {
+		return nil, audit.Cursor{}, nil
 	}
-	if err := s.store.Save(ctx, o); err != nil {
-		return nil, s.errOrReport(ctx, "org: update", err)
+	ctx = tenant.WithOrg(ctx, orgID)
+	out, next, err := s.auditor.List(ctx, orgID, after, limit)
+	if err != nil {
+		return nil, audit.Cursor{}, s.errOrReport(ctx, "org: list activity", err)
 	}
-	return o, nil
+	return out, next, nil
 }
 
 func (s *Service) errOrReport(ctx context.Context, message string, err error) error {
-	if IsExpectedError(err) {
+	if IsExpectedError(err) || limits.IsReachedError(err) {
 		return err
 	}
 	return s.unexpected(ctx, message, err)

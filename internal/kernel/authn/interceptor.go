@@ -48,6 +48,9 @@ func Interceptor(o InterceptorOptions) connect.UnaryInterceptorFunc {
 				return nil, &UnauthorizedError{}
 			}
 			p, err := o.Chain.Authenticate(ctx, cred)
+			if IsSuspendedError(err) {
+				return nil, err
+			}
 			if err != nil {
 				ratelimit.NoteFailedCredential(ctx)
 				cause := err
@@ -65,11 +68,11 @@ func Interceptor(o InterceptorOptions) connect.UnaryInterceptorFunc {
 				return nil, &authz.ForbiddenError{}
 			}
 			for _, perm := range perms {
-				if !authz.Allowed(p, perm) {
-					return nil, &authz.ForbiddenError{Permission: perm}
+				if !authz.Admits(p, perm) {
+					return nil, authz.Denied(p, perm)
 				}
 			}
-			ctx = session.PrincipalInto(ctx, p)
+			ctx = authz.WithRequired(session.PrincipalInto(ctx, p), perms)
 			if cred.Kind == KindSession {
 				ctx = session.SIDInto(ctx, cred.Token)
 			}

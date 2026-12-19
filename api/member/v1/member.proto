@@ -29,9 +29,13 @@ message Member {
   string user_id = 1;
   string email = 2;
   string name = 3;
-  // owner, admin or member.
+  // owner, admin, member or custom.
   string role = 4;
   google.protobuf.Timestamp joined_at = 5;
+  // The custom role's public id; empty for a built-in role.
+  string role_id = 6;
+  // The custom role's name; empty for a built-in role.
+  string role_name = 7;
 }
 
 message ListMembersRequest {
@@ -46,6 +50,10 @@ message ListMembersResponse {
 }
 
 message SetMemberRoleRequest {
+  option (buf.validate.message).cel = {
+    id: "member.role_id.custom"
+    expression: "(this.role == 'custom') == (this.role_id != '') ? '' : 'role_id is set exactly when role is custom'"
+  };
   string org_id = 1 [
     (buf.validate.field).required = true,
     (buf.validate.field).string.(oagent.v1.public_id) = true
@@ -54,11 +62,15 @@ message SetMemberRoleRequest {
     (buf.validate.field).required = true,
     (buf.validate.field).string.(oagent.v1.public_id) = true
   ];
-  // owner, admin or member; only an owner grants or changes the owner role.
+  // owner, admin, member or custom; nobody grants a role holding a permission they lack.
   string role = 3 [
     (buf.validate.field).required = true,
-    (buf.validate.field).string = {in: ["owner", "admin", "member"]}
+    (buf.validate.field).string = {
+      in: ["owner", "admin", "member", "custom"]
+    }
   ];
+  // The custom role's public id, set exactly when role is custom.
+  string role_id = 4 [(buf.validate.field).string.(oagent.v1.public_id) = true];
 }
 
 message SetMemberRoleResponse {

@@ -24,6 +24,7 @@ import (
 
 	"altalune.id/oagent/apperror"
 	apperrorv1 "altalune.id/oagent/gen/go/apperror/v1"
+	"altalune.id/oagent/internal/admin"
 	"altalune.id/oagent/internal/agent"
 	"altalune.id/oagent/internal/apikey"
 	"altalune.id/oagent/internal/approval"
@@ -34,6 +35,7 @@ import (
 	"altalune.id/oagent/internal/kernel/authn"
 	"altalune.id/oagent/internal/kernel/authz"
 	"altalune.id/oagent/internal/kernel/events"
+	"altalune.id/oagent/internal/kernel/limits"
 	"altalune.id/oagent/internal/kernel/tenant"
 	"altalune.id/oagent/internal/knowledge"
 	"altalune.id/oagent/internal/mcpserver"
@@ -42,6 +44,7 @@ import (
 	"altalune.id/oagent/internal/org"
 	"altalune.id/oagent/internal/org/invite"
 	"altalune.id/oagent/internal/org/member"
+	"altalune.id/oagent/internal/org/role"
 	"altalune.id/oagent/internal/project"
 	"altalune.id/oagent/internal/run"
 	"altalune.id/oagent/internal/user"
@@ -82,7 +85,7 @@ func samples() []error {
 		errOf(org.NewOrg("new", "Acme", nobody)),
 		errOf(org.NewOrg("acme", "", nobody)),
 		&org.CreationDisabledError{},
-		&org.AlreadyOwnedError{},
+		apperror.New(apperror.CodeOrgAlreadyOwned, "You already own an organization"),
 
 		&project.NotFoundError{Slug: "web"},
 		&project.AlreadyExistsError{Slug: "web"},
@@ -132,7 +135,8 @@ func samples() []error {
 		&member.LastOwnerError{Reason: member.LastOwnerRemove},
 		&member.LastOwnerError{Reason: member.LastOwnerDemote},
 		&member.LastOwnerError{Reason: member.LastOwnerLeave},
-		&member.RoleNotAllowedError{Role: string(member.RoleOwner)},
+		&member.RoleNotAllowedError{Role: string(member.RoleOwner), Permission: "org:write"},
+		&member.RoleNotAllowedError{Role: string(member.RoleOwner), OwnerOnly: true},
 		&member.SelfChangeError{},
 
 		&invite.NotUsableError{Reason: invite.ReasonExpired},
@@ -270,6 +274,26 @@ func samples() []error {
 		&memory.StoreBackendOffError{Backend: "mem0"},
 		&modelprovider.InUseError{Reason: modelprovider.InUseEmbeddingModel, Model: "a"},
 		&modelprovider.InUseError{Reason: modelprovider.InUseTranscriptionModel, Model: "a"},
+		&limits.ReachedError{Key: limits.UserOrgsCreated, Max: 1},
+		&limits.ReachedError{Key: limits.UserOrgsJoined, Max: 5},
+		&limits.ReachedError{Key: limits.OrgMembers, Max: 5},
+		&limits.ReachedError{Key: limits.OrgProjects, Max: 4},
+		&limits.ReachedError{Key: limits.ProjectAgents, Max: 5},
+		&limits.ReachedError{Key: limits.OrgCustomRoles, Max: 10},
+		&role.NotFoundError{},
+		&role.AlreadyExistsError{Name: "Viewer"},
+		&role.InUseError{},
+		&role.InvalidPermissionError{Permission: "agent:*"},
+		&role.SystemOrgError{},
+		&limits.InvalidTargetError{Key: "org.nope", Reason: limits.TargetUnknownKey},
+		&limits.InvalidTargetError{Key: limits.OrgProjects, Plan: "pro", Reason: limits.TargetUnknownPlan},
+		&limits.InvalidTargetError{Key: limits.OrgProjects, Reason: limits.TargetSubject},
+		&authz.SupportReadOnlyError{},
+		&authn.SuspendedError{Contact: "help@example.com"},
+		&admin.SupportNotAllowedError{Reason: admin.SupportMember},
+		&admin.SupportExpiredError{},
+		&admin.CannotSuspendStaffError{},
+		&authz.ForbiddenError{Permission: authz.StaffOnly},
 		&knowledge.SourceNotFoundError{},
 		&knowledge.InvalidSourceError{Reason: knowledge.SourceURLRequired},
 		&knowledge.InvalidSourceError{Reason: knowledge.SourceURLTooLong},

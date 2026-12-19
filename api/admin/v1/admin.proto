@@ -1,0 +1,225 @@
+syntax = "proto3";
+
+package admin.v1;
+
+import "auth/v1/auth.proto";
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "oagent/v1/rules.proto";
+import "org/v1/org.proto";
+
+option go_package = "altalune.id/oagent/gen/go/admin/v1;adminv1";
+
+// AdminService is the platform portal for staff: support sessions, orgs, users, limits and platform activity. Every id is a public id.
+service AdminService {
+  rpc StartSupport(StartSupportRequest) returns (StartSupportResponse);
+  rpc RenewSupport(RenewSupportRequest) returns (RenewSupportResponse);
+  rpc ExitSupport(ExitSupportRequest) returns (ExitSupportResponse);
+  rpc ListOrgs(ListOrgsRequest) returns (ListOrgsResponse);
+  rpc GetOrg(GetOrgRequest) returns (GetOrgResponse);
+  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse);
+  rpc SuspendUser(SuspendUserRequest) returns (SuspendUserResponse);
+  rpc UnsuspendUser(UnsuspendUserRequest) returns (UnsuspendUserResponse);
+  rpc ListLimits(ListLimitsRequest) returns (ListLimitsResponse);
+  rpc SetLimit(SetLimitRequest) returns (SetLimitResponse);
+  rpc ClearLimit(ClearLimitRequest) returns (ClearLimitResponse);
+  rpc ListPlatformActivity(ListPlatformActivityRequest) returns (ListPlatformActivityResponse);
+}
+
+message AdminOrg {
+  string id = 1;
+  string slug = 2;
+  string name = 3;
+  string plan = 4;
+  bool is_system = 5;
+  int64 member_count = 6;
+  int64 project_count = 7;
+  // last_active_at is the latest sign-in of the org's members; unset when none has signed in.
+  google.protobuf.Timestamp last_active_at = 8;
+  google.protobuf.Timestamp created_at = 9;
+}
+
+message AdminProject {
+  string id = 1;
+  string slug = 2;
+  string name = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+message AdminUser {
+  string id = 1;
+  string email = 2;
+  string name = 3;
+  int64 org_count = 4;
+  bool staff = 5;
+  google.protobuf.Timestamp last_sign_in_at = 6;
+  google.protobuf.Timestamp suspended_at = 7;
+  google.protobuf.Timestamp created_at = 8;
+}
+
+message StartSupportRequest {
+  string org_id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.public_id) = true
+  ];
+  // Why staff enter the org; shown to its owners. At most 500 characters.
+  string reason = 2 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).cel = {id: "support.reason.max_len.500", expression: "this.size() <= 500 ? '' : 'must be at most 500 characters'"}
+  ];
+}
+
+message StartSupportResponse {
+  auth.v1.SupportSession support = 1;
+}
+
+message RenewSupportRequest {
+  string reason = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).cel = {id: "support.reason.max_len.500", expression: "this.size() <= 500 ? '' : 'must be at most 500 characters'"}
+  ];
+}
+
+message RenewSupportResponse {
+  auth.v1.SupportSession support = 1;
+}
+
+message ExitSupportRequest {}
+
+message ExitSupportResponse {}
+
+message ListOrgsRequest {}
+
+message ListOrgsResponse {
+  repeated AdminOrg orgs = 1;
+}
+
+message GetOrgRequest {
+  string org_id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.public_id) = true
+  ];
+}
+
+message GetOrgResponse {
+  AdminOrg org = 1;
+  repeated AdminProject projects = 2;
+  repeated string owner_emails = 3;
+}
+
+message ListUsersRequest {}
+
+message ListUsersResponse {
+  repeated AdminUser users = 1;
+}
+
+message SuspendUserRequest {
+  string user_id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.public_id) = true
+  ];
+  // Why the account is suspended; kept on the audit row. At most 500 characters.
+  string reason = 2 [(buf.validate.field).cel = {id: "admin.reason.max_len.500", expression: "this.size() <= 500 ? '' : 'must be at most 500 characters'"}];
+}
+
+message SuspendUserResponse {
+  AdminUser user = 1;
+}
+
+message UnsuspendUserRequest {
+  string user_id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.public_id) = true
+  ];
+}
+
+message UnsuspendUserResponse {
+  AdminUser user = 1;
+}
+
+// LimitTarget names what a limit edit applies to: a plan, or one org, user or project.
+message LimitTarget {
+  oneof target {
+    option (buf.validate.oneof).required = true;
+    string plan = 1 [(buf.validate.field).cel = {id: "limit.plan.max_len.64", expression: "this.size() <= 64 ? '' : 'must be at most 64 characters'"}];
+    string org_id = 2 [(buf.validate.field).string.(oagent.v1.public_id) = true];
+    string user_id = 3 [(buf.validate.field).string.(oagent.v1.public_id) = true];
+    string project_id = 4 [(buf.validate.field).string.(oagent.v1.public_id) = true];
+  }
+}
+
+// LimitRow is one key of a plan; -1 is unlimited.
+message LimitRow {
+  string key = 1;
+  // user, org or project.
+  string subject_kind = 2;
+  int64 default_value = 3;
+  // plan_value is the plan's stored value; unset when the default applies.
+  optional int64 plan_value = 4;
+  int64 effective = 5;
+}
+
+// LimitOverride is one subject's own value for a key; -1 is unlimited.
+message LimitOverride {
+  string subject_kind = 1;
+  string subject_id = 2;
+  string subject_name = 3;
+  string key = 4;
+  int64 value = 5;
+}
+
+message ListLimitsRequest {
+  string plan = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).cel = {id: "limit.plan.max_len.64", expression: "this.size() <= 64 ? '' : 'must be at most 64 characters'"}
+  ];
+}
+
+message ListLimitsResponse {
+  repeated LimitRow limits = 1;
+  repeated LimitOverride overrides = 2;
+  // Every plan name a limit can be set for.
+  repeated string plans = 3;
+}
+
+message SetLimitRequest {
+  LimitTarget target = 1 [(buf.validate.field).required = true];
+  string key = 2 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).cel = {id: "limit.key.max_len.64", expression: "this.size() <= 64 ? '' : 'must be at most 64 characters'"}
+  ];
+  // -1 is unlimited.
+  int64 value = 3 [(buf.validate.field).int64.gte = -1];
+}
+
+message SetLimitResponse {
+  LimitRow limit = 1;
+}
+
+message ClearLimitRequest {
+  LimitTarget target = 1 [(buf.validate.field).required = true];
+  string key = 2 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).cel = {id: "limit.key.max_len.64", expression: "this.size() <= 64 ? '' : 'must be at most 64 characters'"}
+  ];
+}
+
+message ClearLimitResponse {
+  LimitRow limit = 1;
+}
+
+message ListPlatformActivityRequest {
+  int32 page_size = 1 [
+    (buf.validate.field).int32.gte = 0,
+    (buf.validate.field).int32.lte = 100
+  ];
+  string page_token = 2 [
+    (buf.validate.field).cel = {id: "audit.page_token.max_len.200", expression: "this.size() <= 200 ? '' : 'must be at most 200 characters'"}
+  ];
+}
+
+message ListPlatformActivityResponse {
+  repeated org.v1.AuditEvent events = 1;
+  // next_page_token is empty on the last page.
+  string next_page_token = 2;
+}

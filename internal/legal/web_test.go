@@ -322,3 +322,7 @@ func TestWelcome_PostFailures(t *testing.T) {
 		})
 	}
 }
+
+func (n noRefresh) RefreshSession(ctx context.Context, _ string, p session.Principal) (session.Principal, error) {
+	return n.Refresh(ctx, p)
+}

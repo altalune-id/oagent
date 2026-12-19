@@ -11,20 +11,19 @@ type Capabilities struct {
 	PersonalKeys bool
 	// Passwords is console password sign-in, beside the OIDC provider; off in cloud.
 	Passwords bool
-	// OperatorOrgSupport lets staff (an operator who is a person) manage, as an admin, the members of an org they do not belong to.
-	OperatorOrgSupport bool
+	Staff     bool
 }
 
 // From derives Capabilities from the deployment posture.
 func From(c Config) Capabilities {
 	local := (c.Selfhosted || c.Cloud) && !c.BasicAuth
 	return Capabilities{
-		LocalLogin:         local,
-		BasicAuth:          c.Selfhosted && c.BasicAuth,
-		OrgCreation:        c.Cloud,
-		EnvGenesis:         local && c.EnvGenesis,
-		PersonalKeys:       !c.BasicAuth,
-		OperatorOrgSupport: c.Cloud,
-		Passwords:          local && c.Passwords,
+		LocalLogin:   local,
+		BasicAuth:    c.Selfhosted && c.BasicAuth,
+		OrgCreation:  c.Cloud,
+		EnvGenesis:   local && c.EnvGenesis,
+		PersonalKeys: !c.BasicAuth,
+		Staff:        c.Cloud,
+		Passwords:    local && c.Passwords,
 	}
 }

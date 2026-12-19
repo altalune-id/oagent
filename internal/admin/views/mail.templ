@@ -1,0 +1,12 @@
+package views
+
+import "altalune.id/oagent/internal/web/layout"
+
+// SupportHTML is the notice sent to each owner of org when staff enter it.
+templ SupportHTML(org string, staff string, reason string, at string) {
+	@layout.Mail(SupportSubject(org)) {
+		<p style="margin:0 0 12px;">{ staff } opened a read-only support session in { org } at { at }.</p>
+		<p style="margin:0 0 12px;">Reason: { reason }</p>
+		<p style="margin:0;color:#71717a;">Staff can view your organization's data for up to an hour and cannot change it. Every session is recorded in your organization's activity.</p>
+	}
+}

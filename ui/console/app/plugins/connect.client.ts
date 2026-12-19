@@ -2,6 +2,7 @@ import type { Interceptor } from '@connectrpc/connect';
 import { createClient } from '@connectrpc/connect';
 import { createConnectTransport } from '@connectrpc/connect-web';
 import { createRedirectOnce, isUnauthenticated } from '#base/lib/auth/unauthenticated';
+import { AdminService } from '#gen/admin/v1/admin_pb';
 import { AgentService } from '#gen/agent/v1/agent_pb';
 import { APIKeyService } from '#gen/apikey/v1/apikey_pb';
 import { ApprovalService } from '#gen/approval/v1/approval_pb';
@@ -16,6 +17,7 @@ import { MemoryService } from '#gen/memory/v1/memory_pb';
 import { ModelProviderService } from '#gen/modelprovider/v1/modelprovider_pb';
 import { OrgService } from '#gen/org/v1/org_pb';
 import { ProjectService } from '#gen/project/v1/project_pb';
+import { RoleService } from '#gen/role/v1/role_pb';
 import { ThreadService } from '#gen/thread/v1/thread_pb';
 import { WebhookService } from '#gen/webhook/v1/webhook_pb';
 import { WebToolService } from '#gen/webtool/v1/webtool_pb';
@@ -60,10 +62,12 @@ export default defineNuxtPlugin({
         apiKeyClient: createClient(APIKeyService, transport),
         webhookClient: createClient(WebhookService, transport),
         memberClient: createClient(MemberService, transport),
+        roleClient: createClient(RoleService, transport),
         inviteClient: createClient(InviteService, transport),
         knowledgeClient: createClient(KnowledgeService, transport),
         memoryClient: createClient(MemoryService, transport),
         webToolClient: createClient(WebToolService, transport),
+        adminClient: createClient(AdminService, transport),
         authClient: createClient(AuthService, whoamiTransport),
       },
     };

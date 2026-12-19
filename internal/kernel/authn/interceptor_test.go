@@ -6,8 +6,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/types/known/emptypb"
@@ -231,4 +233,29 @@ func TestInterceptor_SessionIDInContext(t *testing.T) {
 
 	require.NoError(t, call(t, srv, procRead, "Bearer oagent_x"))
 	assert.Empty(t, s.sid, "a key carries no session id")
+}
+
+func TestInterceptor_UsesDenied(t *testing.T) {
+	sup := session.Principal{Source: session.SourceOIDC, UserID: uuid.New(), Staff: true, Scopes: []string{"agent:read"},
+		Support: &session.Support{OrgID: uuid.New(), Mode: session.SupportRead, ExpiresAt: time.Now().Add(time.Hour)}}
+	s := &seen{}
+	srv := serve(t, InterceptorOptions{Chain: Chain{&fakeAuthn{p: sup}}, KeyPrefix: testPrefix,
+		Permissions: PermissionTable{procRead: {"agent:read"}, procBoth: {"agent:write"}}}, s)
+
+	require.NoError(t, call(t, srv, procRead, "Bearer oagent_x"))
+	err := call(t, srv, procBoth, "Bearer oagent_x")
+	assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
+	_, ok := errors.AsType[*authz.SupportReadOnlyError](s.err)
+	assert.True(t, ok, "got %v", s.err)
+}
+
+func TestInterceptor_PassesSuspended(t *testing.T) {
+	s := &seen{}
+	srv := serve(t, InterceptorOptions{Chain: Chain{&fakeAuthn{err: &SuspendedError{}}}, KeyPrefix: testPrefix,
+		Permissions: PermissionTable{procRead: {"agent:read"}}, Required: true}, s)
+	err := call(t, srv, procRead, "Bearer oagent_x")
+	assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err), "403, never 401")
+	_, ok := errors.AsType[*SuspendedError](s.err)
+	assert.True(t, ok, "got %v", s.err)
+	assert.False(t, s.called)
 }

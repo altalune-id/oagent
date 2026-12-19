@@ -73,6 +73,9 @@ func own(ctx context.Context, handle *sql.DB, opts *sql.TxOptions, fn func(uow *
 	if handle == nil {
 		return errors.New("db: pool handle is nil")
 	}
+	if ReadOnly(ctx) {
+		opts = readOnlyOptions(opts)
+	}
 	tx, err := handle.BeginTx(ctx, opts)
 	if err != nil {
 		return fmt.Errorf("db: begin tx: %w", err)
@@ -94,6 +97,28 @@ func own(ctx context.Context, handle *sql.DB, opts *sql.TxOptions, fn func(uow *
 		hook()
 	}
 	return nil
+}
+
+func readOnlyOptions(opts *sql.TxOptions) *sql.TxOptions {
+	if opts == nil {
+		return &sql.TxOptions{ReadOnly: true}
+	}
+	marked := *opts
+	marked.ReadOnly = true
+	return &marked
+}
+
+type readOnlyKey struct{}
+
+// WithReadOnly marks ctx so every transaction begun under it is READ ONLY; nothing derived from ctx clears the mark.
+func WithReadOnly(ctx context.Context) context.Context {
+	return context.WithValue(ctx, readOnlyKey{}, true)
+}
+
+// ReadOnly reports whether ctx was marked by WithReadOnly.
+func ReadOnly(ctx context.Context) bool {
+	ro, _ := ctx.Value(readOnlyKey{}).(bool)
+	return ro
 }
 
 // AfterCommit runs fn once the unit of work on ctx commits, never on a rollback or a failed commit, and at once when ctx carries none.

@@ -39,10 +39,15 @@ func (s *InviteService) CreateInvite(
 	if err != nil {
 		return nil, err
 	}
-	c, err := s.invites.Create(ctx, r, orgID, req.Msg.GetEmail(), member.Role(req.Msg.GetRole()))
+	roleID, err := s.roleID(ctx, orgID, req.Msg.GetRoleId())
 	if err != nil {
 		return nil, err
 	}
+	c, err := s.invites.CreateWithRole(ctx, r, orgID, req.Msg.GetEmail(), member.Role(req.Msg.GetRole()), roleID)
+	if err != nil {
+		return nil, err
+	}
+	c.Invite.RolePublicID = req.Msg.GetRoleId()
 	return connect.NewResponse(&invitev1.CreateInviteResponse{Invite: s.toProto(ctx, c.Invite), Link: c.Link}), nil
 }
 
@@ -192,6 +197,21 @@ func (s *InviteService) target(
 	return orgID, inv.ID, r, nil
 }
 
+// SECURITY: an unknown role and a role of another org answer the same invalid role.
+func (s *InviteService) roleID(ctx context.Context, orgID uuid.UUID, publicID string) (uuid.UUID, error) {
+	if publicID == "" {
+		return uuid.Nil, nil
+	}
+	id, roleOrg, ok, err := s.orgs.RoleID(ctx, publicID)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if !ok || roleOrg != orgID {
+		return uuid.Nil, &member.InvalidRoleError{Role: string(member.RoleCustom)}
+	}
+	return id, nil
+}
+
 func (s *InviteService) toProto(ctx context.Context, i *Invite) *invitev1.Invite {
 	if i.InviterName == "" {
 		i.InviterName = s.invites.inviterName(ctx, i.InvitedBy)
@@ -204,6 +224,7 @@ func (s *InviteService) toProto(ctx context.Context, i *Invite) *invitev1.Invite
 		InvitedByName: i.InviterName,
 		ExpiresAt:     timestamppb.New(i.ExpiresAt),
 		CreatedAt:     timestamppb.New(i.CreatedAt),
+		RoleId:        i.RolePublicID,
 	}
 }
 

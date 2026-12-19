@@ -11,13 +11,14 @@ import (
 
 // AgentStore is an agent.Store test double. ByID/List return Agent/Agents (or Err); Save/Delete record and return SaveFn/DeleteFn/Err.
 type AgentStore struct {
-	Err      error
-	Agent    *agent.Agent
-	Agents   []*agent.Agent
-	SaveFn   func(*agent.Agent) error
-	Saved    *agent.Agent
-	DeleteFn func(uuid.UUID) error
-	Deleted  uuid.UUID
+	InProject int64
+	Err       error
+	Agent     *agent.Agent
+	Agents    []*agent.Agent
+	SaveFn    func(*agent.Agent) error
+	Saved     *agent.Agent
+	DeleteFn  func(uuid.UUID) error
+	Deleted   uuid.UUID
 	// Published holds the inserted versions, newest first.
 	Published []*agent.Version
 	// Drafts holds the draft versions UpsertDraftVersion stored.
@@ -30,6 +31,11 @@ type AgentStore struct {
 	StoreInUse  bool
 	Memory      map[uuid.UUID][]agent.Named
 	WebSearch   []agent.Named
+}
+
+// CountInProject implements agent.Store.
+func (f *AgentStore) CountInProject(context.Context, uuid.UUID) (int64, error) {
+	return f.InProject, f.Err
 }
 
 // SaveDraft implements agent.Store like Save.

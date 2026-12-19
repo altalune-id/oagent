@@ -17,6 +17,7 @@ type postgresStore struct {
 	resolveByPublicStmt  string
 	resolveSystemOrgStmt string
 	listIDsStmt          string
+	countCreatedByStmt   string
 }
 
 // NewStore builds the Postgres store over pool.
@@ -32,5 +33,6 @@ func NewStore(pool db.Pool, schema, tablePrefix string) *postgresStore {
 		resolveByPublicStmt:  orgFuncSelect + fn + "resolve_org_by_public_id(#publicID) AS o",
 		resolveSystemOrgStmt: orgFuncSelect + fn + "resolve_system_org() AS o",
 		listIDsStmt:          `SELECT o.id AS "orgs.id" FROM ` + fn + "list_org_ids() AS o ORDER BY o.created_at ASC, o.id ASC",
+		countCreatedByStmt:   `SELECT ` + fn + `count_orgs_created_by(#user) AS "count"`,
 	}
 }

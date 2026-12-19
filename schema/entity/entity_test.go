@@ -36,6 +36,14 @@ func TestBindings(t *testing.T) {
 			[]string{"id", "public_id", "org_id", "project_id", "agent_id", "version", "config", "created_by", "created_at", "kind", "config_hash"},
 		},
 		{
+			"audit_events",
+			func(s, p string) binding { b := entity.NewAuditEvents(s, p); return binding{b, b.AllColumns} },
+			[]string{
+				"id", "public_id", "org_id", "project_id", "actor_kind", "actor_id", "actor_email", "action",
+				"target_kind", "target_id", "reason", "request_id", "detail", "occurred_at",
+			},
+		},
+		{
 			"api_key_projects",
 			func(s, p string) binding { b := entity.NewAPIKeyProjects(s, p); return binding{b, b.AllColumns} },
 			[]string{"org_id", "key_id", "project_id", "created_at"},
@@ -171,8 +179,13 @@ func TestBindings(t *testing.T) {
 			func(s, p string) binding { b := entity.NewInvites(s, p); return binding{b, b.AllColumns} },
 			[]string{
 				"id", "public_id", "org_id", "email", "role", "token_hash", "draft", "email_only", "invited_by",
-				"expires_at", "accepted_at", "accepted_by", "revoked_at", "created_at", "updated_at",
+				"expires_at", "accepted_at", "accepted_by", "revoked_at", "created_at", "updated_at", "role_id",
 			},
+		},
+		{
+			"roles",
+			func(s, p string) binding { b := entity.NewRoles(s, p); return binding{b, b.AllColumns} },
+			[]string{"id", "public_id", "org_id", "name", "description", "permissions", "created_at", "updated_at"},
 		},
 		{
 			"legal_documents",
@@ -185,9 +198,14 @@ func TestBindings(t *testing.T) {
 			[]string{"id", "payload", "sealed", "status", "attempt", "next_attempt_at", "last_error", "created_at", "settled_at"},
 		},
 		{
+			"limit_overrides",
+			func(s, p string) binding { b := entity.NewLimitOverrides(s, p); return binding{b, b.AllColumns} },
+			[]string{"subject_kind", "subject_id", "key", "value", "updated_at", "updated_by"},
+		},
+		{
 			"memberships",
 			func(s, p string) binding { b := entity.NewMemberships(s, p); return binding{b, b.AllColumns} },
-			[]string{"id", "public_id", "org_id", "user_id", "role", "created_at"},
+			[]string{"id", "public_id", "org_id", "user_id", "role", "created_at", "role_id"},
 		},
 		{
 			"mcp_servers",
@@ -208,7 +226,7 @@ func TestBindings(t *testing.T) {
 		{
 			"orgs",
 			func(s, p string) binding { b := entity.NewOrgs(s, p); return binding{b, b.AllColumns} },
-			[]string{"id", "public_id", "slug", "name", "created_by", "created_at", "updated_at", "is_system"},
+			[]string{"id", "public_id", "slug", "name", "created_by", "created_at", "updated_at", "is_system", "plan"},
 		},
 		{
 			"outbox_entries",
@@ -217,6 +235,11 @@ func TestBindings(t *testing.T) {
 				"id", "event_id", "org_id", "project_id", "target", "payload", "attempt",
 				"next_attempt_at", "status", "last_error", "created_at", "delivered_at", "public_id", "event_public_id",
 			},
+		},
+		{
+			"plan_limits",
+			func(s, p string) binding { b := entity.NewPlanLimits(s, p); return binding{b, b.AllColumns} },
+			[]string{"plan", "key", "value", "updated_at", "updated_by"},
 		},
 		{
 			"projects",
@@ -243,7 +266,7 @@ func TestBindings(t *testing.T) {
 			func(s, p string) binding { b := entity.NewUsers(s, p); return binding{b, b.AllColumns} },
 			[]string{
 				"id", "public_id", "email", "name", "avatar_url", "password_hash", "idp_issuer", "idp_subject",
-				"locale", "terms_accepted_at", "created_at", "updated_at",
+				"locale", "terms_accepted_at", "created_at", "updated_at", "last_sign_in_at", "suspended_at",
 			},
 		},
 		{
@@ -295,7 +318,8 @@ func TestBindings_EveryColumnFieldIsSet(t *testing.T) {
 		"thread_snapshots": entity.NewThreadSnapshots("s", ""), "end_users": entity.NewEndUsers("s", ""),
 		"end_user_identities": entity.NewEndUserIdentities("s", ""),
 		"channel_connections": entity.NewChannelConnections("s", ""), "ingest_deliveries": entity.NewIngestDeliveries("s", ""),
-		"approvals":            entity.NewApprovals("s", ""),
+		"approvals": entity.NewApprovals("s", ""), "audit_events": entity.NewAuditEvents("s", ""),
+		"roles": entity.NewRoles("s", ""), "memberships": entity.NewMemberships("s", ""), "invites": entity.NewInvites("s", ""),
 		"web_search_providers": entity.NewWebSearchProviders("s", ""), "http_secrets": entity.NewHTTPSecrets("s", ""),
 	} {
 		v := reflect.ValueOf(b).Elem()

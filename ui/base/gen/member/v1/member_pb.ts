@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file member/v1/member.proto.
  */
 export const file_member_v1_member: GenFile = /*@__PURE__*/
-  fileDesc("ChZtZW1iZXIvdjEvbWVtYmVyLnByb3RvEgltZW1iZXIudjEicwoGTWVtYmVyEg8KB3VzZXJfaWQYASABKAkSDQoFZW1haWwYAiABKAkSDAoEbmFtZRgDIAEoCRIMCgRyb2xlGAQgASgJEi0KCWpvaW5lZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiMgoSTGlzdE1lbWJlcnNSZXF1ZXN0EhwKBm9yZ19pZBgBIAEoCUIMukgJyAEBcgSI5DIBIjkKE0xpc3RNZW1iZXJzUmVzcG9uc2USIgoHbWVtYmVycxgBIAMoCzIRLm1lbWJlci52MS5NZW1iZXIigQEKFFNldE1lbWJlclJvbGVSZXF1ZXN0EhwKBm9yZ19pZBgBIAEoCUIMukgJyAEBcgSI5DIBEh0KB3VzZXJfaWQYAiABKAlCDLpICcgBAXIEiOQyARIsCgRyb2xlGAMgASgJQh66SBvIAQFyFlIFb3duZXJSBWFkbWluUgZtZW1iZXIiOgoVU2V0TWVtYmVyUm9sZVJlc3BvbnNlEiEKBm1lbWJlchgBIAEoCzIRLm1lbWJlci52MS5NZW1iZXIiUgoTUmVtb3ZlTWVtYmVyUmVxdWVzdBIcCgZvcmdfaWQYASABKAlCDLpICcgBAXIEiOQyARIdCgd1c2VyX2lkGAIgASgJQgy6SAnIAQFyBIjkMgEiFgoUUmVtb3ZlTWVtYmVyUmVzcG9uc2UiLwoPTGVhdmVPcmdSZXF1ZXN0EhwKBm9yZ19pZBgBIAEoCUIMukgJyAEBcgSI5DIBIhIKEExlYXZlT3JnUmVzcG9uc2UyrQMKDU1lbWJlclNlcnZpY2USsQEKC0xpc3RNZW1iZXJzEh0ubWVtYmVyLnYxLkxpc3RNZW1iZXJzUmVxdWVzdBoeLm1lbWJlci52MS5MaXN0TWVtYmVyc1Jlc3BvbnNlImPK8xhfCgttZW1iZXJfbGlzdBI1TGlzdCB0aGUgbWVtYmVycyBvZiBhbiBvcmdhbml6YXRpb24gd2l0aCB0aGVpciByb2xlcy4aBm9yZ19pZCoDYXBwOgxMaXN0IG1lbWJlcnMSUgoNU2V0TWVtYmVyUm9sZRIfLm1lbWJlci52MS5TZXRNZW1iZXJSb2xlUmVxdWVzdBogLm1lbWJlci52MS5TZXRNZW1iZXJSb2xlUmVzcG9uc2USTwoMUmVtb3ZlTWVtYmVyEh4ubWVtYmVyLnYxLlJlbW92ZU1lbWJlclJlcXVlc3QaHy5tZW1iZXIudjEuUmVtb3ZlTWVtYmVyUmVzcG9uc2USQwoITGVhdmVPcmcSGi5tZW1iZXIudjEuTGVhdmVPcmdSZXF1ZXN0GhsubWVtYmVyLnYxLkxlYXZlT3JnUmVzcG9uc2VCjwEKDWNvbS5tZW1iZXIudjFCC01lbWJlclByb3RvUAFaLGFsdGFsdW5lLmlkL29hZ2VudC9nZW4vZ28vbWVtYmVyL3YxO21lbWJlcnYxogIDTVhYqgIJTWVtYmVyLlYxygIJTWVtYmVyXFYx4gIVTWVtYmVyXFYxXEdQQk1ldGFkYXRh6gIKTWVtYmVyOjpWMWIGcHJvdG8z", [file_buf_validate_validate, file_google_protobuf_timestamp, file_mcp_v1_annotations, file_oagent_v1_rules]);
+  fileDesc("ChZtZW1iZXIvdjEvbWVtYmVyLnByb3RvEgltZW1iZXIudjEilwEKBk1lbWJlchIPCgd1c2VyX2lkGAEgASgJEg0KBWVtYWlsGAIgASgJEgwKBG5hbWUYAyABKAkSDAoEcm9sZRgEIAEoCRItCglqb2luZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB3JvbGVfaWQYBiABKAkSEQoJcm9sZV9uYW1lGAcgASgJIjIKEkxpc3RNZW1iZXJzUmVxdWVzdBIcCgZvcmdfaWQYASABKAlCDLpICcgBAXIEiOQyASI5ChNMaXN0TWVtYmVyc1Jlc3BvbnNlEiIKB21lbWJlcnMYASADKAsyES5tZW1iZXIudjEuTWVtYmVyIqkCChRTZXRNZW1iZXJSb2xlUmVxdWVzdBIcCgZvcmdfaWQYASABKAlCDLpICcgBAXIEiOQyARIdCgd1c2VyX2lkGAIgASgJQgy6SAnIAQFyBIjkMgESNAoEcm9sZRgDIAEoCUImukgjyAEBch5SBW93bmVyUgVhZG1pblIGbWVtYmVyUgZjdXN0b20SGgoHcm9sZV9pZBgEIAEoCUIJukgGcgSI5DIBOoEBukh+GnwKFW1lbWJlci5yb2xlX2lkLmN1c3RvbRpjKHRoaXMucm9sZSA9PSAnY3VzdG9tJykgPT0gKHRoaXMucm9sZV9pZCAhPSAnJykgPyAnJyA6ICdyb2xlX2lkIGlzIHNldCBleGFjdGx5IHdoZW4gcm9sZSBpcyBjdXN0b20nIjoKFVNldE1lbWJlclJvbGVSZXNwb25zZRIhCgZtZW1iZXIYASABKAsyES5tZW1iZXIudjEuTWVtYmVyIlIKE1JlbW92ZU1lbWJlclJlcXVlc3QSHAoGb3JnX2lkGAEgASgJQgy6SAnIAQFyBIjkMgESHQoHdXNlcl9pZBgCIAEoCUIMukgJyAEBcgSI5DIBIhYKFFJlbW92ZU1lbWJlclJlc3BvbnNlIi8KD0xlYXZlT3JnUmVxdWVzdBIcCgZvcmdfaWQYASABKAlCDLpICcgBAXIEiOQyASISChBMZWF2ZU9yZ1Jlc3BvbnNlMq0DCg1NZW1iZXJTZXJ2aWNlErEBCgtMaXN0TWVtYmVycxIdLm1lbWJlci52MS5MaXN0TWVtYmVyc1JlcXVlc3QaHi5tZW1iZXIudjEuTGlzdE1lbWJlcnNSZXNwb25zZSJjyvMYXwoLbWVtYmVyX2xpc3QSNUxpc3QgdGhlIG1lbWJlcnMgb2YgYW4gb3JnYW5pemF0aW9uIHdpdGggdGhlaXIgcm9sZXMuGgZvcmdfaWQqA2FwcDoMTGlzdCBtZW1iZXJzElIKDVNldE1lbWJlclJvbGUSHy5tZW1iZXIudjEuU2V0TWVtYmVyUm9sZVJlcXVlc3QaIC5tZW1iZXIudjEuU2V0TWVtYmVyUm9sZVJlc3BvbnNlEk8KDFJlbW92ZU1lbWJlchIeLm1lbWJlci52MS5SZW1vdmVNZW1iZXJSZXF1ZXN0Gh8ubWVtYmVyLnYxLlJlbW92ZU1lbWJlclJlc3BvbnNlEkMKCExlYXZlT3JnEhoubWVtYmVyLnYxLkxlYXZlT3JnUmVxdWVzdBobLm1lbWJlci52MS5MZWF2ZU9yZ1Jlc3BvbnNlQo8BCg1jb20ubWVtYmVyLnYxQgtNZW1iZXJQcm90b1ABWixhbHRhbHVuZS5pZC9vYWdlbnQvZ2VuL2dvL21lbWJlci92MTttZW1iZXJ2MaICA01YWKoCCU1lbWJlci5WMcoCCU1lbWJlclxWMeICFU1lbWJlclxWMVxHUEJNZXRhZGF0YeoCCk1lbWJlcjo6VjFiBnByb3RvMw", [file_buf_validate_validate, file_google_protobuf_timestamp, file_mcp_v1_annotations, file_oagent_v1_rules]);
 
 /**
  * @generated from message member.v1.Member
@@ -37,7 +37,7 @@ export type Member = Message<"member.v1.Member"> & {
   name: string;
 
   /**
-   * owner, admin or member.
+   * owner, admin, member or custom.
    *
    * @generated from field: string role = 4;
    */
@@ -47,6 +47,20 @@ export type Member = Message<"member.v1.Member"> & {
    * @generated from field: google.protobuf.Timestamp joined_at = 5;
    */
   joinedAt?: Timestamp;
+
+  /**
+   * The custom role's public id; empty for a built-in role.
+   *
+   * @generated from field: string role_id = 6;
+   */
+  roleId: string;
+
+  /**
+   * The custom role's name; empty for a built-in role.
+   *
+   * @generated from field: string role_name = 7;
+   */
+  roleName: string;
 };
 
 /**
@@ -105,11 +119,18 @@ export type SetMemberRoleRequest = Message<"member.v1.SetMemberRoleRequest"> & {
   userId: string;
 
   /**
-   * owner, admin or member; only an owner grants or changes the owner role.
+   * owner, admin, member or custom; nobody grants a role holding a permission they lack.
    *
    * @generated from field: string role = 3;
    */
   role: string;
+
+  /**
+   * The custom role's public id, set exactly when role is custom.
+   *
+   * @generated from field: string role_id = 4;
+   */
+  roleId: string;
 };
 
 /**

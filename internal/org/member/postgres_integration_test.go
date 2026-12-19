@@ -294,7 +294,7 @@ func TestPostgresMember_LockMember(t *testing.T) {
 	<-locked
 	go func() {
 		_ = db.RunInTx(f.in(o.ID), f.pool, func(ctx context.Context) error {
-			err := f.store.UpdateRole(ctx, o.ID, admin.ID, member.RoleMember)
+			err := f.store.UpdateRole(ctx, o.ID, admin.ID, member.RoleMember, uuid.Nil)
 			done <- time.Now()
 			return err
 		})
@@ -313,7 +313,7 @@ func TestPostgresMember_UpdateRoleAndDelete(t *testing.T) {
 	f.add(o.ID, kept.ID, member.RoleMember)
 	f.add(f.org().ID, u.ID, member.RoleMember)
 
-	require.NoError(t, f.store.UpdateRole(f.in(o.ID), o.ID, u.ID, member.RoleAdmin))
+	require.NoError(t, f.store.UpdateRole(f.in(o.ID), o.ID, u.ID, member.RoleAdmin, uuid.Nil))
 	got, err := f.store.Find(f.in(o.ID), o.ID, u.ID)
 	require.NoError(t, err)
 	assert.Equal(t, member.RoleAdmin, got.Role)
@@ -328,7 +328,7 @@ func TestPostgresMember_UpdateRoleAndDelete(t *testing.T) {
 	require.NoError(t, err)
 	assert.Len(t, list, 1, "their other org is untouched")
 
-	assert.True(t, member.IsNotFoundError(f.store.UpdateRole(f.in(o.ID), o.ID, u.ID, member.RoleAdmin)))
+	assert.True(t, member.IsNotFoundError(f.store.UpdateRole(f.in(o.ID), o.ID, u.ID, member.RoleAdmin, uuid.Nil)))
 	assert.True(t, member.IsNotFoundError(f.store.Delete(f.in(o.ID), o.ID, u.ID)))
 }
 

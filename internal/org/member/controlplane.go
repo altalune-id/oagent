@@ -61,7 +61,11 @@ func (s *MemberService) SetMemberRole(
 	if err != nil {
 		return nil, err
 	}
-	m, err := s.members.SetRole(ctx, r, orgID, userID, Role(req.Msg.GetRole()))
+	roleID, err := s.roleID(ctx, orgID, req.Msg.GetRoleId())
+	if err != nil {
+		return nil, err
+	}
+	m, err := s.members.SetGrant(ctx, r, orgID, userID, Role(req.Msg.GetRole()), roleID)
 	if err != nil {
 		return nil, err
 	}
@@ -142,13 +146,28 @@ func (s *MemberService) target(ctx context.Context, orgPublicID, userPublicID st
 	return orgID, userID, nil
 }
 
+// SECURITY: an unknown role and a role of another org answer the same invalid role.
+func (s *MemberService) roleID(ctx context.Context, orgID uuid.UUID, publicID string) (uuid.UUID, error) {
+	if publicID == "" {
+		return uuid.Nil, nil
+	}
+	id, roleOrg, ok, err := s.refs.RoleID(ctx, publicID)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if !ok || roleOrg != orgID {
+		return uuid.Nil, &InvalidRoleError{Role: string(RoleCustom)}
+	}
+	return id, nil
+}
+
 // RequesterFrom builds the Requester from the Principal on ctx.
 func RequesterFrom(ctx context.Context) (Requester, error) {
 	// SECURITY: keys never act; a person's role comes from the membership row inside the change, never from the session's scopes.
 	p := session.PrincipalFrom(ctx)
 	switch {
 	case p.IsPerson():
-		return Requester{UserID: p.UserID, Operator: p.Operator}, nil
+		return Requester{UserID: p.UserID}, nil
 	case p.Operator:
 		return Requester{Operator: true}, nil
 	}
@@ -162,5 +181,7 @@ func memberToProto(m *Member) *memberv1.Member {
 		Name:     m.Name,
 		Role:     string(m.Role),
 		JoinedAt: timestamppb.New(m.CreatedAt),
+		RoleId:   m.RolePublicID,
+		RoleName: m.RoleName,
 	}
 }

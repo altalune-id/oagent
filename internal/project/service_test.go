@@ -20,7 +20,7 @@ func testUnexpected() apperror.UnexpectedFunc {
 
 func TestService_Create(t *testing.T) {
 	store := &fakes.ProjectStore{}
-	svc := project.NewService(store, testUnexpected())
+	svc := project.NewService(store, fakes.Transactor{}, testUnexpected())
 
 	orgID := uuid.New()
 	p, err := svc.Create(context.Background(), project.CreateRequest{OrgID: orgID, Slug: "acme", Name: "Acme", CreatedBy: uuid.New()})
@@ -31,13 +31,13 @@ func TestService_Create(t *testing.T) {
 }
 
 func TestService_Create_MissingOrg(t *testing.T) {
-	_, err := project.NewService(&fakes.ProjectStore{}, testUnexpected()).Create(context.Background(), project.CreateRequest{Name: "Acme"})
+	_, err := project.NewService(&fakes.ProjectStore{}, fakes.Transactor{}, testUnexpected()).Create(context.Background(), project.CreateRequest{Name: "Acme"})
 	_, ok := apperror.AsAppError(err)
 	assert.True(t, ok)
 }
 
 func TestService_Create_GeneratedSlug(t *testing.T) {
-	svc := project.NewService(&fakes.ProjectStore{}, testUnexpected())
+	svc := project.NewService(&fakes.ProjectStore{}, fakes.Transactor{}, testUnexpected())
 
 	p, err := svc.Create(context.Background(), project.CreateRequest{OrgID: uuid.New(), Name: "Acme"})
 	require.NoError(t, err)
@@ -55,7 +55,7 @@ func TestService_Create_GeneratedSlugRetries(t *testing.T) {
 		return nil
 	}}
 
-	p, err := project.NewService(store, testUnexpected()).Create(context.Background(), project.CreateRequest{OrgID: uuid.New(), Name: "Acme"})
+	p, err := project.NewService(store, fakes.Transactor{}, testUnexpected()).Create(context.Background(), project.CreateRequest{OrgID: uuid.New(), Name: "Acme"})
 	require.NoError(t, err)
 	assert.Equal(t, 3, calls)
 	assert.NotEmpty(t, p.Slug)
@@ -64,13 +64,13 @@ func TestService_Create_GeneratedSlugRetries(t *testing.T) {
 func TestService_Create_GeneratedSlugExhausted(t *testing.T) {
 	store := &fakes.ProjectStore{SaveFn: func(*project.Project) error { return &project.AlreadyExistsError{} }}
 
-	_, err := project.NewService(store, testUnexpected()).Create(context.Background(), project.CreateRequest{OrgID: uuid.New(), Name: "Acme"})
+	_, err := project.NewService(store, fakes.Transactor{}, testUnexpected()).Create(context.Background(), project.CreateRequest{OrgID: uuid.New(), Name: "Acme"})
 	assert.True(t, project.IsAlreadyExistsError(err))
 }
 
 func TestService_Create_Validation(t *testing.T) {
 	store := &fakes.ProjectStore{}
-	svc := project.NewService(store, testUnexpected())
+	svc := project.NewService(store, fakes.Transactor{}, testUnexpected())
 
 	_, err := svc.Create(context.Background(), project.CreateRequest{OrgID: uuid.New(), Slug: "ab", Name: "Acme"})
 	assert.True(t, project.IsInvalidSlugError(err))
@@ -79,7 +79,7 @@ func TestService_Create_Validation(t *testing.T) {
 
 func TestService_Create_StoreError(t *testing.T) {
 	store := &fakes.ProjectStore{Err: &project.AlreadyExistsError{Slug: "acme"}}
-	svc := project.NewService(store, testUnexpected())
+	svc := project.NewService(store, fakes.Transactor{}, testUnexpected())
 
 	_, err := svc.Create(context.Background(), project.CreateRequest{OrgID: uuid.New(), Slug: "acme", Name: "Acme"})
 	assert.True(t, project.IsAlreadyExistsError(err))
@@ -89,7 +89,7 @@ func TestService_GetAndList(t *testing.T) {
 	p, err := project.NewProject(uuid.New(), "acme", "Acme", uuid.New())
 	require.NoError(t, err)
 	store := &fakes.ProjectStore{Project: p, Projects: []*project.Project{p}}
-	svc := project.NewService(store, testUnexpected())
+	svc := project.NewService(store, fakes.Transactor{}, testUnexpected())
 
 	got, err := svc.Get(context.Background(), p.ID)
 	require.NoError(t, err)
@@ -105,7 +105,7 @@ func TestService_GetAndList(t *testing.T) {
 }
 
 func TestService_Get_StoreError(t *testing.T) {
-	svc := project.NewService(&fakes.ProjectStore{Err: errors.New("boom")}, testUnexpected())
+	svc := project.NewService(&fakes.ProjectStore{Err: errors.New("boom")}, fakes.Transactor{}, testUnexpected())
 
 	_, err := svc.Get(context.Background(), uuid.New())
 	assert.Error(t, err)
@@ -116,7 +116,7 @@ func TestService_Get_StoreError(t *testing.T) {
 }
 
 func TestService_Unexpected(t *testing.T) {
-	svc := project.NewService(&fakes.ProjectStore{Err: errors.New("boom")}, testUnexpected())
+	svc := project.NewService(&fakes.ProjectStore{Err: errors.New("boom")}, fakes.Transactor{}, testUnexpected())
 
 	_, err := svc.Get(context.Background(), uuid.New())
 	_, ok := apperror.AsAppError(err)
@@ -128,7 +128,7 @@ func TestService_Update(t *testing.T) {
 	require.NoError(t, err)
 	store := &fakes.ProjectStore{Project: p}
 
-	got, err := project.NewService(store, testUnexpected()).Update(context.Background(), p.ID, "Acme Two", "acme-two")
+	got, err := project.NewService(store, fakes.Transactor{}, testUnexpected()).Update(context.Background(), p.ID, "Acme Two", "acme-two")
 	require.NoError(t, err)
 	assert.Equal(t, "Acme Two", got.Name)
 	assert.Equal(t, "acme-two", got.Slug)
@@ -139,7 +139,7 @@ func TestService_UpdateEnvironment(t *testing.T) {
 	p, err := project.NewProject(uuid.New(), "acme", "Acme", uuid.New())
 	require.NoError(t, err)
 	store := &fakes.ProjectStore{Project: p}
-	svc := project.NewService(store, testUnexpected())
+	svc := project.NewService(store, fakes.Transactor{}, testUnexpected())
 
 	got, err := svc.UpdateEnvironment(context.Background(), p.ID, project.EnvironmentLabs)
 	require.NoError(t, err)
@@ -152,7 +152,7 @@ func TestService_UpdateEnvironment(t *testing.T) {
 func TestService_Update_NotFound(t *testing.T) {
 	store := &fakes.ProjectStore{Err: &project.NotFoundError{ID: "x"}}
 
-	_, err := project.NewService(store, testUnexpected()).Update(context.Background(), uuid.New(), "Acme Two", "acme-two")
+	_, err := project.NewService(store, fakes.Transactor{}, testUnexpected()).Update(context.Background(), uuid.New(), "Acme Two", "acme-two")
 	assert.Error(t, err)
 }
 
@@ -160,7 +160,7 @@ func TestService_Update_InvalidName(t *testing.T) {
 	p, err := project.NewProject(uuid.New(), "acme", "Acme", uuid.New())
 	require.NoError(t, err)
 
-	_, err = project.NewService(&fakes.ProjectStore{Project: p}, testUnexpected()).Update(context.Background(), p.ID, "", "acme-two")
+	_, err = project.NewService(&fakes.ProjectStore{Project: p}, fakes.Transactor{}, testUnexpected()).Update(context.Background(), p.ID, "", "acme-two")
 	assert.True(t, project.IsInvalidNameError(err))
 }
 
@@ -168,6 +168,32 @@ func TestService_Update_InvalidSlug(t *testing.T) {
 	p, err := project.NewProject(uuid.New(), "acme", "Acme", uuid.New())
 	require.NoError(t, err)
 
-	_, err = project.NewService(&fakes.ProjectStore{Project: p}, testUnexpected()).Update(context.Background(), p.ID, "Acme", "Bad_Slug")
+	_, err = project.NewService(&fakes.ProjectStore{Project: p}, fakes.Transactor{}, testUnexpected()).Update(context.Background(), p.ID, "Acme", "Bad_Slug")
 	assert.True(t, project.IsInvalidSlugError(err))
+}
+
+func TestCreate_RunsInOneUnitOfWork(t *testing.T) {
+	t.Run("given slug", func(t *testing.T) {
+		store := &fakes.ProjectStore{}
+		uow := &fakes.CountingTransactor{}
+		_, err := project.NewService(store, uow, testUnexpected()).Create(context.Background(), project.CreateRequest{OrgID: uuid.New(), Slug: "acme", Name: "Acme"})
+		require.NoError(t, err)
+		assert.Equal(t, 1, uow.Calls)
+		assert.True(t, store.SavedInTx)
+	})
+	t.Run("one unit of work per generated slug attempt", func(t *testing.T) {
+		calls := 0
+		store := &fakes.ProjectStore{SaveFn: func(*project.Project) error {
+			calls++
+			if calls < 3 {
+				return &project.AlreadyExistsError{}
+			}
+			return nil
+		}}
+		uow := &fakes.CountingTransactor{}
+		_, err := project.NewService(store, uow, testUnexpected()).Create(context.Background(), project.CreateRequest{OrgID: uuid.New(), Name: "Acme"})
+		require.NoError(t, err)
+		assert.Equal(t, 3, uow.Calls)
+		assert.True(t, store.SavedInTx)
+	})
 }

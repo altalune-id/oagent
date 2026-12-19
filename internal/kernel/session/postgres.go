@@ -55,7 +55,7 @@ func (s *PostgresStore) Save(ctx context.Context, sid string, p Principal, expir
 	return nil
 }
 
-// Update replaces the sealed Principal of p's live session sid and keeps its expiry.
+// Update replaces the sealed Principal of p's live session sid and keeps its expiry; it joins the transaction on ctx when there is one.
 func (s *PostgresStore) Update(ctx context.Context, sid string, p Principal) error {
 	blob, err := sealPrincipal(s.sealer, sid, p.withoutAuthority())
 	if err != nil {
@@ -65,7 +65,7 @@ func (s *PostgresStore) Update(ctx context.Context, sid string, p Principal) err
 	stmt := t.UPDATE(t.Payload).
 		SET(postgres.Bytea(blob)).
 		WHERE(t.SID.EQ(postgres.String(sid)).AND(t.UserID.EQ(postgres.UUID(p.UserID))).AND(t.ExpiresAt.GT(postgres.NOW())))
-	res, err := stmt.ExecContext(ctx, s.db)
+	res, err := stmt.ExecContext(ctx, s.conn(ctx))
 	if err != nil {
 		return fmt.Errorf("session.postgres: Update: %w", err)
 	}
@@ -81,14 +81,33 @@ func (s *PostgresStore) Update(ctx context.Context, sid string, p Principal) err
 
 // Load returns the live session for sid; an expired, missing or unopenable row reads as signed out.
 func (s *PostgresStore) Load(ctx context.Context, sid string) (Principal, bool, error) {
+	return s.load(ctx, sid, s.db, false)
+}
+
+// LoadForUpdate is Load inside the transaction on ctx, locking the row until it ends.
+func (s *PostgresStore) LoadForUpdate(ctx context.Context, sid string) (Principal, bool, error) {
+	return s.load(ctx, sid, s.conn(ctx), true)
+}
+
+func (s *PostgresStore) conn(ctx context.Context) qrm.DB {
+	if tx, ok := db.CurrentTx(ctx); ok {
+		return tx
+	}
+	return s.db
+}
+
+func (s *PostgresStore) load(ctx context.Context, sid string, conn qrm.DB, lock bool) (Principal, bool, error) {
 	t := s.table
 	stmt := postgres.SELECT(t.Payload).FROM(t).
 		WHERE(t.SID.EQ(postgres.String(sid)).AND(t.ExpiresAt.GT(postgres.NOW()))).
 		LIMIT(1)
+	if lock {
+		stmt = stmt.FOR(postgres.UPDATE())
+	}
 	var row struct {
 		Payload []byte `alias:"sessions.payload"`
 	}
-	if err := stmt.QueryContext(ctx, s.db, &row); err != nil {
+	if err := stmt.QueryContext(ctx, conn, &row); err != nil {
 		if db.IsNoRows(err) {
 			return Principal{}, false, nil
 		}
@@ -113,11 +132,7 @@ func (s *PostgresStore) Delete(ctx context.Context, sid string) error {
 
 // DeleteByUser removes every session of userID; it joins the transaction on ctx when there is one.
 func (s *PostgresStore) DeleteByUser(ctx context.Context, userID uuid.UUID) error {
-	var conn qrm.DB = s.db
-	if tx, ok := db.CurrentTx(ctx); ok {
-		conn = tx
-	}
-	if _, err := s.table.DELETE().WHERE(s.table.UserID.EQ(postgres.UUID(userID))).ExecContext(ctx, conn); err != nil {
+	if _, err := s.table.DELETE().WHERE(s.table.UserID.EQ(postgres.UUID(userID))).ExecContext(ctx, s.conn(ctx)); err != nil {
 		return fmt.Errorf("session.postgres: DeleteByUser: %w", err)
 	}
 	return nil
@@ -125,12 +140,8 @@ func (s *PostgresStore) DeleteByUser(ctx context.Context, userID uuid.UUID) erro
 
 // DeleteByUserExcept removes every session of userID but keepSID; it joins the transaction on ctx when there is one.
 func (s *PostgresStore) DeleteByUserExcept(ctx context.Context, userID uuid.UUID, keepSID string) error {
-	var conn qrm.DB = s.db
-	if tx, ok := db.CurrentTx(ctx); ok {
-		conn = tx
-	}
 	where := s.table.UserID.EQ(postgres.UUID(userID)).AND(s.table.SID.NOT_EQ(postgres.String(keepSID)))
-	if _, err := s.table.DELETE().WHERE(where).ExecContext(ctx, conn); err != nil {
+	if _, err := s.table.DELETE().WHERE(where).ExecContext(ctx, s.conn(ctx)); err != nil {
 		return fmt.Errorf("session.postgres: DeleteByUserExcept: %w", err)
 	}
 	return nil

@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
+	adminv1 "altalune.id/oagent/gen/go/admin/v1"
 	agentv1 "altalune.id/oagent/gen/go/agent/v1"
 	apikeyv1 "altalune.id/oagent/gen/go/apikey/v1"
 	approvalv1 "altalune.id/oagent/gen/go/approval/v1"
@@ -23,6 +24,7 @@ import (
 	modelproviderv1 "altalune.id/oagent/gen/go/modelprovider/v1"
 	orgv1 "altalune.id/oagent/gen/go/org/v1"
 	projectv1 "altalune.id/oagent/gen/go/project/v1"
+	rolev1 "altalune.id/oagent/gen/go/role/v1"
 	threadv1 "altalune.id/oagent/gen/go/thread/v1"
 	webhookv1 "altalune.id/oagent/gen/go/webhook/v1"
 	webtoolv1 "altalune.id/oagent/gen/go/webtool/v1"
@@ -34,6 +36,7 @@ import (
 func allProcedures() []string {
 	var out []string
 	for _, f := range []protoreflect.FileDescriptor{
+		adminv1.File_admin_v1_admin_proto,
 		agentv1.File_agent_v1_agent_proto,
 		apikeyv1.File_apikey_v1_apikey_proto,
 		authv1.File_auth_v1_auth_proto,
@@ -45,6 +48,7 @@ func allProcedures() []string {
 		memoryv1.File_memory_v1_memory_proto,
 		mcpserverv1.File_mcpserver_v1_mcpserver_proto,
 		memberv1.File_member_v1_member_proto,
+		rolev1.File_role_v1_role_proto,
 		modelproviderv1.File_modelprovider_v1_modelprovider_proto,
 		orgv1.File_org_v1_org_proto,
 		projectv1.File_project_v1_project_proto,
@@ -65,13 +69,13 @@ func allProcedures() []string {
 
 func TestEveryRPCHasAPermission(t *testing.T) {
 	procs := allProcedures()
-	require.Len(t, procs, 104, "Org 4, Project 5, Agent 8, APIKey 3, Webhook 11, Auth 6, Member 4, Invite 7, ModelProvider 5, McpServer 6, Thread 6, Channel 7, EndUser 3, Approval 3, Knowledge 13, Memory 7, WebTool 6")
+	require.Len(t, procs, 121, "Org 5, Project 5, Agent 8, APIKey 3, Webhook 11, Auth 6, Member 4, Role 4, Invite 7, ModelProvider 5, McpServer 6, Thread 6, Channel 7, EndUser 3, Approval 3, Knowledge 13, Memory 7, WebTool 6, Admin 12")
 	table := Table()
 	for _, proc := range procs {
 		perms := table[proc]
 		assert.NotEmpty(t, perms, "%s has no permission", proc)
 		for _, perm := range perms {
-			if perm == authz.AnyAuthenticated || perm == authz.PersonOnly {
+			if perm == authz.AnyAuthenticated || perm == authz.PersonOnly || perm == authz.StaffOnly {
 				assert.Len(t, perms, 1, "%s: %s is only ever the single entry", proc, perm)
 				continue
 			}
@@ -87,6 +91,7 @@ func TestPermissionTable_Spec15(t *testing.T) {
 		"/org.v1.OrgService/CreateOrg":                               "org:write",
 		"/org.v1.OrgService/ListOrgs":                                "org:read",
 		"/org.v1.OrgService/UpdateOrg":                               "org:write",
+		"/org.v1.OrgService/ListOrgActivity":                         "member:write",
 		"/project.v1.ProjectService/UpdateProject":                   "project:write",
 		"/project.v1.ProjectService/UpdateProjectEnvironment":        "project:write",
 		"/project.v1.ProjectService/ListProjects":                    "project:read",
@@ -160,6 +165,10 @@ func TestPermissionTable_Spec15(t *testing.T) {
 		"/member.v1.MemberService/SetMemberRole":                     "member:write",
 		"/member.v1.MemberService/RemoveMember":                      "member:write",
 		"/member.v1.MemberService/LeaveOrg":                          authz.PersonOnly,
+		"/role.v1.RoleService/ListRoles":                             "member:read",
+		"/role.v1.RoleService/CreateRole":                            "role:write",
+		"/role.v1.RoleService/UpdateRole":                            "role:write",
+		"/role.v1.RoleService/DeleteRole":                            "role:write",
 		"/invite.v1.InviteService/ListInvites":                       "member:read",
 		"/invite.v1.InviteService/CreateInvite":                      "member:write",
 		"/invite.v1.InviteService/ResendInvite":                      "member:write",
@@ -203,5 +212,13 @@ func TestPermissionTable_MembersReadMemoryAdminsErase(t *testing.T) {
 	} {
 		assert.Equal(t, memberMay, scope.Covers(memberPerms, For(proc)), "a member sees stores but never creates or deletes one: %s", proc)
 		assert.True(t, scope.Covers(adminPerms, For(proc)), proc)
+	}
+}
+
+func TestPermissionTable_AdminIsStaffOnly(t *testing.T) {
+	methods := adminv1.File_admin_v1_admin_proto.Services().ByName("AdminService").Methods()
+	for i := range methods.Len() {
+		proc := "/admin.v1.AdminService/" + string(methods.Get(i).Name())
+		assert.Equal(t, []string{authz.StaffOnly}, For(proc), proc)
 	}
 }

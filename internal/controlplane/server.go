@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 
 	"altalune.id/oagent/apperror"
+	adminv1connect "altalune.id/oagent/gen/go/admin/v1/adminv1connect"
 	agentv1connect "altalune.id/oagent/gen/go/agent/v1/agentv1connect"
 	apikeyv1connect "altalune.id/oagent/gen/go/apikey/v1/apikeyv1connect"
 	approvalv1connect "altalune.id/oagent/gen/go/approval/v1/approvalv1connect"
@@ -24,9 +25,11 @@ import (
 	modelproviderv1connect "altalune.id/oagent/gen/go/modelprovider/v1/modelproviderv1connect"
 	orgv1connect "altalune.id/oagent/gen/go/org/v1/orgv1connect"
 	projectv1connect "altalune.id/oagent/gen/go/project/v1/projectv1connect"
+	rolev1connect "altalune.id/oagent/gen/go/role/v1/rolev1connect"
 	threadv1connect "altalune.id/oagent/gen/go/thread/v1/threadv1connect"
 	webhookv1connect "altalune.id/oagent/gen/go/webhook/v1/webhookv1connect"
 	"altalune.id/oagent/gen/go/webtool/v1/webtoolv1connect"
+	"altalune.id/oagent/internal/admin"
 	"altalune.id/oagent/internal/agent"
 	"altalune.id/oagent/internal/apikey"
 	"altalune.id/oagent/internal/approval"
@@ -41,6 +44,7 @@ import (
 	"altalune.id/oagent/internal/org"
 	"altalune.id/oagent/internal/org/invite"
 	"altalune.id/oagent/internal/org/member"
+	"altalune.id/oagent/internal/org/role"
 	"altalune.id/oagent/internal/project"
 	"altalune.id/oagent/internal/run"
 	"altalune.id/oagent/internal/user"
@@ -87,8 +91,10 @@ type Services struct {
 	ApprovalNames approval.Names
 	Users         *user.Service
 	Members       *member.Service
+	Roles         *role.Service
 	Invites       *invite.Service
 	Auth          *auth.Service
+	Admin         *admin.Service
 	Refs          Refs
 	// Passwords is true when console password sign-in is on.
 	Passwords bool
@@ -109,6 +115,7 @@ type Refs interface {
 	enduser.Refs
 	run.Refs
 	member.Refs
+	role.Refs
 	auth.PublicIDs
 }
 
@@ -127,6 +134,7 @@ type Server struct {
 	WebhookSvc *webhook.WebhookControlPlane
 	AuthSvc    *auth.AuthService
 	MemberSvc  *member.MemberService
+	RoleSvc    *role.RoleService
 	InviteSvc  *invite.InviteService
 
 	ModelProviderSvc *modelprovider.ModelProviderService
@@ -138,6 +146,7 @@ type Server struct {
 	MemorySvc        *memory.MemoryService
 	ApprovalSvc      *approval.ApprovalService
 	ThreadSvc        *run.ThreadService
+	AdminSvc         *admin.ControlPlane
 
 	OpenAPIEnabled   bool
 	OpenAPIBasicAuth *BasicAuth
@@ -208,8 +217,14 @@ func New(svcs Services, unexpected apperror.UnexpectedFunc, opts Options) *Serve
 	if svcs.Members != nil {
 		s.MemberSvc = member.NewControlPlane(svcs.Members, svcs.Refs)
 	}
+	if svcs.Roles != nil {
+		s.RoleSvc = role.NewControlPlane(svcs.Roles, svcs.Refs)
+	}
 	if svcs.Invites != nil {
 		s.InviteSvc = invite.NewControlPlane(svcs.Invites, svcs.Refs)
+	}
+	if svcs.Admin != nil {
+		s.AdminSvc = admin.NewControlPlane(svcs.Admin)
 	}
 	if svcs.Orgs != nil && svcs.Projects != nil && svcs.Users != nil {
 		s.AuthSvc = auth.NewControlPlane(svcs.Orgs, svcs.Projects, svcs.Users).WithProfiles(svcs.Auth).WithPasswords(svcs.Passwords)
@@ -270,6 +285,10 @@ func (s *Server) Handler(basePath string) http.Handler {
 		threadPath, threadHandler := threadv1connect.NewThreadServiceHandler(s.ThreadSvc, s.handlerOptions()...)
 		inner.Handle(threadPath, threadHandler)
 	}
+	if s.AdminSvc != nil {
+		adminPath, adminHandler := adminv1connect.NewAdminServiceHandler(s.AdminSvc, s.handlerOptions()...)
+		inner.Handle(adminPath, adminHandler)
+	}
 	if s.WebhookSvc != nil {
 		hookPath, hookHandler := webhookv1connect.NewWebhookServiceHandler(s.WebhookSvc, s.handlerOptions()...)
 		inner.Handle(hookPath, hookHandler)
@@ -277,6 +296,10 @@ func (s *Server) Handler(basePath string) http.Handler {
 	if s.MemberSvc != nil {
 		memberPath, memberHandler := memberv1connect.NewMemberServiceHandler(s.MemberSvc, s.handlerOptions()...)
 		inner.Handle(memberPath, memberHandler)
+	}
+	if s.RoleSvc != nil {
+		rolePath, roleHandler := rolev1connect.NewRoleServiceHandler(s.RoleSvc, s.handlerOptions()...)
+		inner.Handle(rolePath, roleHandler)
 	}
 	if s.InviteSvc != nil {
 		invitePath, inviteHandler := invitev1connect.NewInviteServiceHandler(s.InviteSvc, s.handlerOptions()...)
@@ -316,7 +339,7 @@ func (s *Server) handlerOptions() []connect.HandlerOption {
 	if s.deadline > 0 {
 		ics = append(ics, requestDeadline(s.deadline, s.deadlineExempt))
 	}
-	ics = append(ics, Wrap(s.unexpected), authn.Interceptor(s.authn), tenantFromPrincipal(), s.validator.interceptor())
+	ics = append(ics, Wrap(s.unexpected), authn.Interceptor(s.authn), tenantFromPrincipal(s.authn.Permissions), s.validator.interceptor())
 	return []connect.HandlerOption{
 		connect.WithRecover(s.recoverPanic),
 		connect.WithInterceptors(ics...),

@@ -2,10 +2,12 @@ import type { ShownError } from '#base/lib/apperror/message';
 import type { Invite as InvitePB } from '#gen/invite/v1/invite_pb';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { useErrorMessage } from '#base/composables/useErrorMessage';
+import { roleKey } from '~/components/member/roles';
 
 export interface Invite {
   id: string;
   email: string;
+  // role is the picker key: a built-in name, or custom:<role public id>.
   role: string;
   status: string;
   invitedByName: string;
@@ -17,7 +19,7 @@ export function toInvite(i: InvitePB): Invite {
   return {
     id: i.id,
     email: i.email,
-    role: i.role,
+    role: roleKey(i.role, i.roleId),
     status: i.status,
     invitedByName: i.invitedByName,
     expiresAt: i.expiresAt ? timestampDate(i.expiresAt) : undefined,

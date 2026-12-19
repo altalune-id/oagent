@@ -17,7 +17,7 @@ var (
 var userReadable = map[string]bool{"orgs": true, "memberships": true}
 
 //nolint:gochecknoglobals // the org-owned tables whose rows are never updated or deleted, only removed with their parent.
-var appendOnly = map[string]bool{"agent_versions": true}
+var appendOnly = map[string]bool{"agent_versions": true, "audit_events": true}
 
 // SECURITY: an inlined current_setting(...)::uuid throws 22P02 once a pooled connection has served a tenant, because a transaction-local set_config resets to empty string rather than NULL.
 func TestMigrations_PoliciesUseTheGuardedScopeHelpers(t *testing.T) {
@@ -69,8 +69,8 @@ func TestMigrations_EveryOrgOwnedTableForcesItsPolicy(t *testing.T) {
 			t.Errorf("%s: missing a FOR ALL policy %s_tenant with USING and a WITH CHECK on current_org_id()", table, table)
 		}
 	}
-	if tables != 31 {
-		t.Fatalf("found %d org-owned tables, want 31; add the new table to the tenant list in schema/README.md and to this guard", tables)
+	if tables != 33 {
+		t.Fatalf("found %d org-owned tables, want 33; add the new table to the tenant list in schema/README.md and to this guard", tables)
 	}
 }
 

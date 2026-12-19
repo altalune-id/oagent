@@ -21,6 +21,7 @@ import (
 	"google.golang.org/protobuf/reflect/protoregistry"
 	"google.golang.org/protobuf/types/dynamicpb"
 
+	adminv1connect "altalune.id/oagent/gen/go/admin/v1/adminv1connect"
 	authv1connect "altalune.id/oagent/gen/go/auth/v1/authv1connect"
 	channelv1connect "altalune.id/oagent/gen/go/channel/v1/channelv1connect"
 	orgv1connect "altalune.id/oagent/gen/go/org/v1/orgv1connect"
@@ -32,6 +33,7 @@ import (
 	"altalune.id/oagent/internal/approval"
 	"altalune.id/oagent/internal/channel"
 	"altalune.id/oagent/internal/enduser"
+	"altalune.id/oagent/internal/kernel/authz"
 	"altalune.id/oagent/internal/kernel/events"
 	"altalune.id/oagent/internal/kernel/tenant"
 	"altalune.id/oagent/internal/mcpserver"
@@ -39,6 +41,7 @@ import (
 	"altalune.id/oagent/internal/modelprovider"
 	"altalune.id/oagent/internal/org"
 	"altalune.id/oagent/internal/org/member"
+	"altalune.id/oagent/internal/org/role"
 	"altalune.id/oagent/internal/permission"
 	"altalune.id/oagent/internal/project"
 	"altalune.id/oagent/internal/run"
@@ -58,6 +61,14 @@ var noTenantInput = map[string]string{
 	orgv1connect.OrgServiceListOrgsProcedure:                   "lists only the orgs a person belongs to, or any other caller reaches; takes no id",
 	orgv1connect.OrgServiceCreateOrgProcedure:                  "makes a new org; names no existing one",
 	channelv1connect.ChannelServiceGetChannelSettingsProcedure: "server-wide defaults for a new connection; reads no tenant row",
+	adminv1connect.AdminServiceRenewSupportProcedure:           "staff only; renews the caller's own support session",
+	adminv1connect.AdminServiceExitSupportProcedure:            "staff only; ends the caller's own support session",
+	adminv1connect.AdminServiceListOrgsProcedure:               "staff only; lists every org on purpose, the platform portal",
+	adminv1connect.AdminServiceListUsersProcedure:              "staff only; lists every user on purpose, the platform portal",
+	adminv1connect.AdminServiceListLimitsProcedure:             "staff only; names a plan, not a tenant",
+	adminv1connect.AdminServiceSetLimitProcedure:               "staff only; the target is a nested message, checked by the admin tests",
+	adminv1connect.AdminServiceClearLimitProcedure:             "staff only; the target is a nested message, checked by the admin tests",
+	adminv1connect.AdminServiceListPlatformActivityProcedure:   "staff only; reads the system org's events",
 }
 
 // SECURITY: limitedKeyAllowed lists the procedures a key limited to other projects of the org may still call.
@@ -77,7 +88,7 @@ type reachOrg struct {
 
 type reachIDs struct {
 	org, project, otherProject, agent, webhook, delivery, member, invite, keyHint, provider, server, thread, run, connection, endUser string
-	approval, source, document, memory, memoryStore, secret                                                                           string
+	approval, source, document, memory, memoryStore, secret, role                                                                     string
 }
 
 func (ids reachIDs) serviceID(service protoreflect.FullName) string {
@@ -106,21 +117,32 @@ func (ids reachIDs) serviceID(service protoreflect.FullName) string {
 		return ids.memory
 	case "webtool.v1.WebToolService":
 		return ids.secret
+	case "role.v1.RoleService":
+		return ids.role
 	}
 	return ""
 }
 
 func seedReach(t *testing.T, f *apiFixture) reachOrg {
 	t.Helper()
+	a := saveReachOrg(t, f, "org-a", "Org A")
+	s := seedTenantRows(t, f, saveReachOrg(t, f, "org-b", "Org B"), "b")
+	s.orgA = a.ID
+	return s
+}
+
+func saveReachOrg(t *testing.T, f *apiFixture, slug, name string) *org.Org {
+	t.Helper()
+	o, err := org.NewOrg(slug, name, uuid.Nil)
+	require.NoError(t, err)
+	require.NoError(t, f.svcs.OrgStore.Save(tenant.WithOrg(t.Context(), o.ID), o))
+	return o
+}
+
+func seedTenantRows(t *testing.T, f *apiFixture, b *org.Org, tag string) reachOrg {
+	t.Helper()
 	ctx := t.Context()
-	var s reachOrg
-	a, err := org.NewOrg("org-a", "Org A", uuid.Nil)
-	require.NoError(t, err)
-	require.NoError(t, f.svcs.OrgStore.Save(tenant.WithOrg(ctx, a.ID), a))
-	b, err := org.NewOrg("org-b", "Org B", uuid.Nil)
-	require.NoError(t, err)
-	require.NoError(t, f.svcs.OrgStore.Save(tenant.WithOrg(ctx, b.ID), b))
-	s.orgA, s.orgB = a.ID, b.ID
+	s := reachOrg{orgB: b.ID}
 
 	prj, err := f.svcs.Projects.Create(ctx, project.CreateRequest{OrgID: b.ID, Slug: "main", Name: "Main"})
 	require.NoError(t, err)
@@ -179,17 +201,20 @@ func seedReach(t *testing.T, f *apiFixture) reachOrg {
 	require.NoError(t, f.db.QueryRowContext(ctx, `SELECT public_id, id::text FROM outbox_entries WHERE target = $1`, hook.ID.String()).
 		Scan(&delivery, &deliveryID))
 	key := f.mintKey(t, apikey.CreateRequest{OrgID: b.ID, Kind: apikey.KindOrg, Scopes: []string{scope.AgentRead}, AllProjects: true})
-	u, err := f.svcs.Users.Create(ctx, user.CreateRequest{Email: "b-member@example.com", Name: "B Member", Password: "quiet-forest-lamp-9"})
+	u, err := f.svcs.Users.Create(ctx, user.CreateRequest{Email: tag + "-member@example.com", Name: "B Member", Password: "quiet-forest-lamp-9"})
 	require.NoError(t, err)
 	_, err = f.svcs.Members.Add(ctx, b.ID, u.ID, member.RoleAdmin)
 	require.NoError(t, err)
-	c, err := f.svcs.Invites.Create(ctx, member.Requester{Operator: true}, b.ID, "b-invitee@example.com", member.RoleMember)
+	c, err := f.svcs.Invites.Create(ctx, member.Requester{Operator: true}, b.ID, tag+"-invitee@example.com", member.RoleMember)
+	require.NoError(t, err)
+	viewer, err := f.svcs.Roles.Create(ctx, member.Requester{Operator: true}, b.ID, role.Input{Name: "Viewer", Permissions: []string{scope.AgentRead}})
 	require.NoError(t, err)
 	s.pub = reachIDs{
 		org: b.PublicID, project: prj.PublicID, otherProject: other.PublicID, agent: ag.PublicID, webhook: hook.PublicID, delivery: delivery,
 		member: u.PublicID, invite: c.Invite.PublicID, keyHint: hintOf(key), provider: provider.PublicID, server: server.PublicID,
 		thread: th.PublicID, run: r.PublicID, connection: conn.PublicID, endUser: who.PublicID, approval: apr.PublicID,
 		source: sourcePub, document: documentPub, memory: facts[0].ID, memoryStore: store.PublicID, secret: secret.PublicID,
+		role: viewer.PublicID,
 	}
 	var keyID string
 	require.NoError(t, f.db.QueryRowContext(ctx, `SELECT id::text FROM api_keys WHERE org_id = $1 AND secret_hint = $2`, b.ID, hintOf(key)).Scan(&keyID))
@@ -198,7 +223,7 @@ func seedReach(t *testing.T, f *apiFixture) reachOrg {
 		delivery: deliveryID, member: u.ID.String(), invite: c.Invite.ID.String(), keyHint: keyID,
 		provider: provider.ID.String(), server: server.ID.String(), thread: th.ID.String(), run: r.ID.String(), connection: conn.ID.String(), endUser: who.ID.String(),
 		approval: apr.ID.String(), source: source.String(), document: document.String(), memory: uuid.NewString(), memoryStore: store.ID.String(),
-		secret: secret.ID.String(),
+		secret: secret.ID.String(), role: viewer.ID.String(),
 	}
 	return s
 }
@@ -225,7 +250,8 @@ func (s reachOrg) snapshot(t *testing.T, f *apiFixture) string {
 		(SELECT count(*) || md5(string_agg(name || backend || updated_at, ',' ORDER BY id)) FROM memory_stores WHERE org_id = $1),
 		(SELECT count(*) FROM memory_facts WHERE org_id = $1),
 		(SELECT count(*) || md5(string_agg(kind || api_key_sealed::text || price_per_call_micros || updated_at, ',' ORDER BY project_id)) FROM web_search_providers WHERE org_id = $1),
-		(SELECT count(*) || md5(string_agg(host || header || value_sealed::text || updated_at, ',' ORDER BY id)) FROM http_secrets WHERE org_id = $1))`, s.orgB).Scan(&got))
+		(SELECT count(*) || md5(string_agg(host || header || value_sealed::text || updated_at, ',' ORDER BY id)) FROM http_secrets WHERE org_id = $1),
+		(SELECT count(*) || md5(string_agg(name || description || permissions::text || updated_at, ',' ORDER BY id)) FROM roles WHERE org_id = $1))`, s.orgB).Scan(&got))
 	return got
 }
 
@@ -414,10 +440,10 @@ func TestReach_UUIDsAndGarbageAreRefused(t *testing.T) {
 	s := seedReach(t, f)
 	cookie, _, _ := f.personCookieIn(t, s.orgB, "b-owner@example.com", member.RoleOwner)
 	garbage := reachIDs{"nope", "nope", "nope", "nope", "nope", "nope", "nope", "nope", "nope", "nope", "nope", "nope", "nope", "nope", "nope", "nope",
-		"nope", "nope", "nope", "nope", "nope"}
+		"nope", "nope", "nope", "nope", "nope", "nope"}
 	const unknownID = "unknwnunknwnunknwnabc"
 	unknown := reachIDs{unknownID, unknownID, unknownID, unknownID, unknownID, unknownID, unknownID, unknownID, "zzzz", unknownID, unknownID, unknownID,
-		unknownID, unknownID, unknownID, unknownID, unknownID, unknownID, unknownID, unknownID, unknownID}
+		unknownID, unknownID, unknownID, unknownID, unknownID, unknownID, unknownID, unknownID, unknownID, unknownID}
 	before := s.snapshot(t, f)
 	for name, tc := range map[string]struct {
 		ids  reachIDs
@@ -429,6 +455,9 @@ func TestReach_UUIDsAndGarbageAreRefused(t *testing.T) {
 	} {
 		for _, proc := range reachOrder() {
 			if _, skip := noTenantInput[proc]; skip {
+				continue
+			}
+			if slices.Contains(permission.For(proc), authz.StaffOnly) {
 				continue
 			}
 			method, msg, aimed := tc.ids.request(t, proc)

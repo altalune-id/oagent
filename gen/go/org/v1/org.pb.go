@@ -478,6 +478,246 @@ func (x *UpdateOrgResponse) GetOrg() *Org {
 	return nil
 }
 
+// AuditEvent is one recorded change: who acted, what they did and to what.
+type AuditEvent struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Id         string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	OccurredAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
+	// user, staff, api_key or system.
+	ActorKind string `protobuf:"bytes,3,opt,name=actor_kind,json=actorKind,proto3" json:"actor_kind,omitempty"`
+	// actor_id is the person's id, or the key's secret hint; empty for system.
+	ActorId       string            `protobuf:"bytes,4,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	ActorEmail    string            `protobuf:"bytes,5,opt,name=actor_email,json=actorEmail,proto3" json:"actor_email,omitempty"`
+	Action        string            `protobuf:"bytes,6,opt,name=action,proto3" json:"action,omitempty"`
+	TargetKind    string            `protobuf:"bytes,7,opt,name=target_kind,json=targetKind,proto3" json:"target_kind,omitempty"`
+	TargetId      string            `protobuf:"bytes,8,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
+	ProjectId     string            `protobuf:"bytes,9,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	Reason        string            `protobuf:"bytes,10,opt,name=reason,proto3" json:"reason,omitempty"`
+	Detail        map[string]string `protobuf:"bytes,11,rep,name=detail,proto3" json:"detail,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AuditEvent) Reset() {
+	*x = AuditEvent{}
+	mi := &file_org_v1_org_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AuditEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AuditEvent) ProtoMessage() {}
+
+func (x *AuditEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_org_v1_org_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AuditEvent.ProtoReflect.Descriptor instead.
+func (*AuditEvent) Descriptor() ([]byte, []int) {
+	return file_org_v1_org_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *AuditEvent) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *AuditEvent) GetOccurredAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.OccurredAt
+	}
+	return nil
+}
+
+func (x *AuditEvent) GetActorKind() string {
+	if x != nil {
+		return x.ActorKind
+	}
+	return ""
+}
+
+func (x *AuditEvent) GetActorId() string {
+	if x != nil {
+		return x.ActorId
+	}
+	return ""
+}
+
+func (x *AuditEvent) GetActorEmail() string {
+	if x != nil {
+		return x.ActorEmail
+	}
+	return ""
+}
+
+func (x *AuditEvent) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *AuditEvent) GetTargetKind() string {
+	if x != nil {
+		return x.TargetKind
+	}
+	return ""
+}
+
+func (x *AuditEvent) GetTargetId() string {
+	if x != nil {
+		return x.TargetId
+	}
+	return ""
+}
+
+func (x *AuditEvent) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *AuditEvent) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *AuditEvent) GetDetail() map[string]string {
+	if x != nil {
+		return x.Detail
+	}
+	return nil
+}
+
+type ListOrgActivityRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	OrgId         string                 `protobuf:"bytes,1,opt,name=org_id,json=orgId,proto3" json:"org_id,omitempty"`
+	PageSize      int32                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken     string                 `protobuf:"bytes,3,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListOrgActivityRequest) Reset() {
+	*x = ListOrgActivityRequest{}
+	mi := &file_org_v1_org_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListOrgActivityRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListOrgActivityRequest) ProtoMessage() {}
+
+func (x *ListOrgActivityRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_org_v1_org_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListOrgActivityRequest.ProtoReflect.Descriptor instead.
+func (*ListOrgActivityRequest) Descriptor() ([]byte, []int) {
+	return file_org_v1_org_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ListOrgActivityRequest) GetOrgId() string {
+	if x != nil {
+		return x.OrgId
+	}
+	return ""
+}
+
+func (x *ListOrgActivityRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListOrgActivityRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+type ListOrgActivityResponse struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Events []*AuditEvent          `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
+	// next_page_token is empty on the last page.
+	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListOrgActivityResponse) Reset() {
+	*x = ListOrgActivityResponse{}
+	mi := &file_org_v1_org_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListOrgActivityResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListOrgActivityResponse) ProtoMessage() {}
+
+func (x *ListOrgActivityResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_org_v1_org_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListOrgActivityResponse.ProtoReflect.Descriptor instead.
+func (*ListOrgActivityResponse) Descriptor() ([]byte, []int) {
+	return file_org_v1_org_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ListOrgActivityResponse) GetEvents() []*AuditEvent {
+	if x != nil {
+		return x.Events
+	}
+	return nil
+}
+
+func (x *ListOrgActivityResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
 var File_org_v1_org_proto protoreflect.FileDescriptor
 
 const file_org_v1_org_proto_rawDesc = "" +
@@ -509,7 +749,38 @@ const file_org_v1_org_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\x90\xe42\x01R\x04name\x12 \n" +
 	"\x04slug\x18\x03 \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\xa0\xe42\x01R\x04slug\"2\n" +
 	"\x11UpdateOrgResponse\x12\x1d\n" +
-	"\x03org\x18\x01 \x01(\v2\v.org.v1.OrgR\x03org2\xdd\x03\n" +
+	"\x03org\x18\x01 \x01(\v2\v.org.v1.OrgR\x03org\"\xb4\x03\n" +
+	"\n" +
+	"AuditEvent\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12;\n" +
+	"\voccurred_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"occurredAt\x12\x1d\n" +
+	"\n" +
+	"actor_kind\x18\x03 \x01(\tR\tactorKind\x12\x19\n" +
+	"\bactor_id\x18\x04 \x01(\tR\aactorId\x12\x1f\n" +
+	"\vactor_email\x18\x05 \x01(\tR\n" +
+	"actorEmail\x12\x16\n" +
+	"\x06action\x18\x06 \x01(\tR\x06action\x12\x1f\n" +
+	"\vtarget_kind\x18\a \x01(\tR\n" +
+	"targetKind\x12\x1b\n" +
+	"\ttarget_id\x18\b \x01(\tR\btargetId\x12\x1d\n" +
+	"\n" +
+	"project_id\x18\t \x01(\tR\tprojectId\x12\x16\n" +
+	"\x06reason\x18\n" +
+	" \x01(\tR\x06reason\x126\n" +
+	"\x06detail\x18\v \x03(\v2\x1e.org.v1.AuditEvent.DetailEntryR\x06detail\x1a9\n" +
+	"\vDetailEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xe6\x01\n" +
+	"\x16ListOrgActivityRequest\x12#\n" +
+	"\x06org_id\x18\x01 \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\x88\xe42\x01R\x05orgId\x12&\n" +
+	"\tpage_size\x18\x02 \x01(\x05B\t\xbaH\x06\x1a\x04\x18d(\x00R\bpageSize\x12\x7f\n" +
+	"\n" +
+	"page_token\x18\x03 \x01(\tB`\xbaH]\xba\x01Z\n" +
+	"\x1caudit.page_token.max_len.200\x1a:this.size() <= 200 ? '' : 'must be at most 200 characters'R\tpageToken\"m\n" +
+	"\x17ListOrgActivityResponse\x12*\n" +
+	"\x06events\x18\x01 \x03(\v2\x12.org.v1.AuditEventR\x06events\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken2\xb1\x04\n" +
 	"\n" +
 	"OrgService\x12\x9b\x01\n" +
 	"\tCreateOrg\x12\x18.org.v1.CreateOrgRequest\x1a\x19.org.v1.CreateOrgResponse\"Y\xca\xf3\x18U\n" +
@@ -519,7 +790,8 @@ const file_org_v1_org_proto_rawDesc = "" +
 	"\aorg_get\x12\x1aGet an organization by id.\x1a\x02id*\x03app\x12\x81\x01\n" +
 	"\bListOrgs\x12\x17.org.v1.ListOrgsRequest\x1a\x18.org.v1.ListOrgsResponse\"B\xca\xf3\x18>\n" +
 	"\borg_list\x12-List organizations, ordered by creation time.*\x03app\x12@\n" +
-	"\tUpdateOrg\x12\x18.org.v1.UpdateOrgRequest\x1a\x19.org.v1.UpdateOrgResponseBw\n" +
+	"\tUpdateOrg\x12\x18.org.v1.UpdateOrgRequest\x1a\x19.org.v1.UpdateOrgResponse\x12R\n" +
+	"\x0fListOrgActivity\x12\x1e.org.v1.ListOrgActivityRequest\x1a\x1f.org.v1.ListOrgActivityResponseBw\n" +
 	"\n" +
 	"com.org.v1B\bOrgProtoP\x01Z&altalune.id/oagent/gen/go/org/v1;orgv1\xa2\x02\x03OXX\xaa\x02\x06Org.V1\xca\x02\x06Org\\V1\xe2\x02\x12Org\\V1\\GPBMetadata\xea\x02\aOrg::V1b\x06proto3"
 
@@ -535,39 +807,48 @@ func file_org_v1_org_proto_rawDescGZIP() []byte {
 	return file_org_v1_org_proto_rawDescData
 }
 
-var file_org_v1_org_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_org_v1_org_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_org_v1_org_proto_goTypes = []any{
-	(*Org)(nil),                   // 0: org.v1.Org
-	(*CreateOrgRequest)(nil),      // 1: org.v1.CreateOrgRequest
-	(*CreateOrgResponse)(nil),     // 2: org.v1.CreateOrgResponse
-	(*GetOrgRequest)(nil),         // 3: org.v1.GetOrgRequest
-	(*GetOrgResponse)(nil),        // 4: org.v1.GetOrgResponse
-	(*ListOrgsRequest)(nil),       // 5: org.v1.ListOrgsRequest
-	(*ListOrgsResponse)(nil),      // 6: org.v1.ListOrgsResponse
-	(*UpdateOrgRequest)(nil),      // 7: org.v1.UpdateOrgRequest
-	(*UpdateOrgResponse)(nil),     // 8: org.v1.UpdateOrgResponse
-	(*timestamppb.Timestamp)(nil), // 9: google.protobuf.Timestamp
+	(*Org)(nil),                     // 0: org.v1.Org
+	(*CreateOrgRequest)(nil),        // 1: org.v1.CreateOrgRequest
+	(*CreateOrgResponse)(nil),       // 2: org.v1.CreateOrgResponse
+	(*GetOrgRequest)(nil),           // 3: org.v1.GetOrgRequest
+	(*GetOrgResponse)(nil),          // 4: org.v1.GetOrgResponse
+	(*ListOrgsRequest)(nil),         // 5: org.v1.ListOrgsRequest
+	(*ListOrgsResponse)(nil),        // 6: org.v1.ListOrgsResponse
+	(*UpdateOrgRequest)(nil),        // 7: org.v1.UpdateOrgRequest
+	(*UpdateOrgResponse)(nil),       // 8: org.v1.UpdateOrgResponse
+	(*AuditEvent)(nil),              // 9: org.v1.AuditEvent
+	(*ListOrgActivityRequest)(nil),  // 10: org.v1.ListOrgActivityRequest
+	(*ListOrgActivityResponse)(nil), // 11: org.v1.ListOrgActivityResponse
+	nil,                             // 12: org.v1.AuditEvent.DetailEntry
+	(*timestamppb.Timestamp)(nil),   // 13: google.protobuf.Timestamp
 }
 var file_org_v1_org_proto_depIdxs = []int32{
-	9,  // 0: org.v1.Org.created_at:type_name -> google.protobuf.Timestamp
-	9,  // 1: org.v1.Org.updated_at:type_name -> google.protobuf.Timestamp
+	13, // 0: org.v1.Org.created_at:type_name -> google.protobuf.Timestamp
+	13, // 1: org.v1.Org.updated_at:type_name -> google.protobuf.Timestamp
 	0,  // 2: org.v1.CreateOrgResponse.org:type_name -> org.v1.Org
 	0,  // 3: org.v1.GetOrgResponse.org:type_name -> org.v1.Org
 	0,  // 4: org.v1.ListOrgsResponse.orgs:type_name -> org.v1.Org
 	0,  // 5: org.v1.UpdateOrgResponse.org:type_name -> org.v1.Org
-	1,  // 6: org.v1.OrgService.CreateOrg:input_type -> org.v1.CreateOrgRequest
-	3,  // 7: org.v1.OrgService.GetOrg:input_type -> org.v1.GetOrgRequest
-	5,  // 8: org.v1.OrgService.ListOrgs:input_type -> org.v1.ListOrgsRequest
-	7,  // 9: org.v1.OrgService.UpdateOrg:input_type -> org.v1.UpdateOrgRequest
-	2,  // 10: org.v1.OrgService.CreateOrg:output_type -> org.v1.CreateOrgResponse
-	4,  // 11: org.v1.OrgService.GetOrg:output_type -> org.v1.GetOrgResponse
-	6,  // 12: org.v1.OrgService.ListOrgs:output_type -> org.v1.ListOrgsResponse
-	8,  // 13: org.v1.OrgService.UpdateOrg:output_type -> org.v1.UpdateOrgResponse
-	10, // [10:14] is the sub-list for method output_type
-	6,  // [6:10] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	13, // 6: org.v1.AuditEvent.occurred_at:type_name -> google.protobuf.Timestamp
+	12, // 7: org.v1.AuditEvent.detail:type_name -> org.v1.AuditEvent.DetailEntry
+	9,  // 8: org.v1.ListOrgActivityResponse.events:type_name -> org.v1.AuditEvent
+	1,  // 9: org.v1.OrgService.CreateOrg:input_type -> org.v1.CreateOrgRequest
+	3,  // 10: org.v1.OrgService.GetOrg:input_type -> org.v1.GetOrgRequest
+	5,  // 11: org.v1.OrgService.ListOrgs:input_type -> org.v1.ListOrgsRequest
+	7,  // 12: org.v1.OrgService.UpdateOrg:input_type -> org.v1.UpdateOrgRequest
+	10, // 13: org.v1.OrgService.ListOrgActivity:input_type -> org.v1.ListOrgActivityRequest
+	2,  // 14: org.v1.OrgService.CreateOrg:output_type -> org.v1.CreateOrgResponse
+	4,  // 15: org.v1.OrgService.GetOrg:output_type -> org.v1.GetOrgResponse
+	6,  // 16: org.v1.OrgService.ListOrgs:output_type -> org.v1.ListOrgsResponse
+	8,  // 17: org.v1.OrgService.UpdateOrg:output_type -> org.v1.UpdateOrgResponse
+	11, // 18: org.v1.OrgService.ListOrgActivity:output_type -> org.v1.ListOrgActivityResponse
+	14, // [14:19] is the sub-list for method output_type
+	9,  // [9:14] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_org_v1_org_proto_init() }
@@ -581,7 +862,7 @@ func file_org_v1_org_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_org_v1_org_proto_rawDesc), len(file_org_v1_org_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

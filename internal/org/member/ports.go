@@ -5,6 +5,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"altalune.id/oagent/internal/kernel/audit"
+	"altalune.id/oagent/internal/kernel/limits"
 	"altalune.id/oagent/mailer"
 )
 
@@ -32,6 +34,7 @@ type Orgs interface {
 type Directory interface {
 	UserIDByEmail(ctx context.Context, email string) (uuid.UUID, error)
 	UserPublicID(ctx context.Context, id uuid.UUID) (string, error)
+	UserRef(ctx context.Context, id uuid.UUID) (publicID, email string, err error)
 	OrgIDByPublicID(ctx context.Context, publicID string) (uuid.UUID, error)
 }
 
@@ -56,4 +59,34 @@ type Refs interface {
 	OrgID(ctx context.Context, publicID string) (id uuid.UUID, ok bool, err error)
 	UserID(ctx context.Context, publicID string) (id uuid.UUID, ok bool, err error)
 	UserPublicID(ctx context.Context, id uuid.UUID) (string, error)
+	RoleID(ctx context.Context, publicID string) (id, orgID uuid.UUID, ok bool, err error)
+}
+
+// Limits locks the subjects a join counts against and checks a count against its limit; both join the transaction on ctx.
+type Limits interface {
+	Lock(ctx context.Context, subs ...limits.Subject) error
+	Check(ctx context.Context, key limits.Key, sub limits.Subject, used int64) error
+}
+
+// SystemOrg names the deployment's system org; boot adapts the org service to it.
+type SystemOrg interface {
+	SystemOrgID(ctx context.Context) (uuid.UUID, error)
+}
+
+// Auditor records a membership change; it joins the transaction on ctx.
+type Auditor interface {
+	Record(ctx context.Context, e audit.Event) error
+}
+
+// CustomRole is what a membership reads of a custom role.
+type CustomRole struct {
+	PublicID    string
+	Name        string
+	Permissions []string
+}
+
+// Roles reads a custom role of an org; HoldRole also locks it FOR SHARE until the transaction on ctx ends.
+type Roles interface {
+	Role(ctx context.Context, orgID, roleID uuid.UUID) (CustomRole, error)
+	HoldRole(ctx context.Context, orgID, roleID uuid.UUID) (CustomRole, error)
 }

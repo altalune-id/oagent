@@ -21,6 +21,7 @@ type Invites struct {
 	RevokedAt  postgres.ColumnTimestampz
 	CreatedAt  postgres.ColumnTimestampz
 	UpdatedAt  postgres.ColumnTimestampz
+	RoleID     postgres.ColumnString
 
 	AllColumns postgres.ColumnList
 }
@@ -46,9 +47,10 @@ func NewInvites(schema, tablePrefix string) *Invites {
 		revokedAt  = postgres.TimestampzColumn("revoked_at")
 		createdAt  = postgres.TimestampzColumn("created_at")
 		updatedAt  = postgres.TimestampzColumn("updated_at")
+		roleID     = postgres.StringColumn("role_id")
 		all        = postgres.ColumnList{
 			id, publicID, orgID, email, role, tokenHash, draft, emailOnly, invitedBy,
-			expiresAt, acceptedAt, acceptedBy, revokedAt, createdAt, updatedAt,
+			expiresAt, acceptedAt, acceptedBy, revokedAt, createdAt, updatedAt, roleID,
 		}
 	)
 	return &Invites{
@@ -68,6 +70,7 @@ func NewInvites(schema, tablePrefix string) *Invites {
 		RevokedAt:  revokedAt,
 		CreatedAt:  createdAt,
 		UpdatedAt:  updatedAt,
+		RoleID:     roleID,
 		AllColumns: all,
 	}
 }

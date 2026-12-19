@@ -3,6 +3,7 @@ syntax = "proto3";
 package auth.v1;
 
 import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
 import "mcp/v1/annotations.proto";
 import "oagent/v1/rules.proto";
 import "org/v1/org.proto";
@@ -73,6 +74,21 @@ message WhoamiResponse {
   bool org_creation = 14;
   // Whether this person can change a password: password sign-in is on here and they have one.
   bool passwords = 15;
+  // Whether this person is staff on this request (cloud only).
+  bool staff = 16;
+  // The open support session, when staff are visiting an org.
+  SupportSession support = 17;
+}
+
+// SupportSession is a staff member's time-boxed visit to one org.
+message SupportSession {
+  string org_id = 1;
+  string org_slug = 2;
+  string org_name = 3;
+  string reason = 4;
+  // read is the only mode.
+  string mode = 5;
+  google.protobuf.Timestamp expires_at = 6;
 }
 
 message UpdateProfileRequest {

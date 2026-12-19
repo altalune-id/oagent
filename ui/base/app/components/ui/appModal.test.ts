@@ -27,7 +27,7 @@ describe('appModal', () => {
   });
 
   it('keeps the footer in view while the body scrolls only when asked', () => {
-    expect(render({ open: true, stickyFooter: true }).get('.modal-action').classes()).toEqual(expect.arrayContaining(['sticky', 'bottom-0', 'bg-base-100']));
+    expect(render({ open: true, stickyFooter: true }).get('.modal-action').classes()).toEqual(expect.arrayContaining(['sticky', '-bottom-6', '-mb-6', 'pb-6', 'border-t', 'border-base-300', 'bg-base-100']));
     expect(render({ open: true }).get('.modal-action').classes()).not.toContain('sticky');
   });
 
