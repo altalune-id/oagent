@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.1](https://github.com/altalune-id/oagent/compare/v0.1.0...v0.1.1) (2026-12-19)
+
+
+### Features
+
+* limits, audit log, support visits, admin console and custom roles ([7402a29](https://github.com/altalune-id/oagent/commit/7402a29fe6347a7b0a95870b19be348f374f0c42))
+
+
+### Bug Fixes
+
+* **marketing:** link the footer terms and privacy to the oagent app ([#160](https://github.com/altalune-id/oagent/issues/160)) ([1caaca3](https://github.com/altalune-id/oagent/commit/1caaca3911fd67b23a8e0e7d3c0c465906dc46f7))
+
 ## 0.1.0 (2026-12-15)
 
 
