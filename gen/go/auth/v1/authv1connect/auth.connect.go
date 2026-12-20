@@ -50,6 +50,12 @@ const (
 	// AuthServiceCreateOwnOrgProcedure is the fully-qualified name of the AuthService's CreateOwnOrg
 	// RPC.
 	AuthServiceCreateOwnOrgProcedure = "/auth.v1.AuthService/CreateOwnOrg"
+	// AuthServiceListMyInvitesProcedure is the fully-qualified name of the AuthService's ListMyInvites
+	// RPC.
+	AuthServiceListMyInvitesProcedure = "/auth.v1.AuthService/ListMyInvites"
+	// AuthServiceAcceptMyInviteProcedure is the fully-qualified name of the AuthService's
+	// AcceptMyInvite RPC.
+	AuthServiceAcceptMyInviteProcedure = "/auth.v1.AuthService/AcceptMyInvite"
 )
 
 // AuthServiceClient is a client for the auth.v1.AuthService service.
@@ -66,6 +72,10 @@ type AuthServiceClient interface {
 	SetActiveOrg(context.Context, *connect.Request[v1.SetActiveOrgRequest]) (*connect.Response[v1.SetActiveOrgResponse], error)
 	// CreateOwnOrg creates an organization the signed-in person owns, with its default project; cloud signup's one org per person.
 	CreateOwnOrg(context.Context, *connect.Request[v1.CreateOwnOrgRequest]) (*connect.Response[v1.CreateOwnOrgResponse], error)
+	// ListMyInvites lists the live invites addressed to the signed-in person's email in every organization, oldest first.
+	ListMyInvites(context.Context, *connect.Request[v1.ListMyInvitesRequest]) (*connect.Response[v1.ListMyInvitesResponse], error)
+	// AcceptMyInvite accepts one of the signed-in person's invites and joins its organization.
+	AcceptMyInvite(context.Context, *connect.Request[v1.AcceptMyInviteRequest]) (*connect.Response[v1.AcceptMyInviteResponse], error)
 }
 
 // NewAuthServiceClient constructs a client for the auth.v1.AuthService service. By default, it uses
@@ -115,6 +125,18 @@ func NewAuthServiceClient(httpClient connect.HTTPClient, baseURL string, opts ..
 			connect.WithSchema(authServiceMethods.ByName("CreateOwnOrg")),
 			connect.WithClientOptions(opts...),
 		),
+		listMyInvites: connect.NewClient[v1.ListMyInvitesRequest, v1.ListMyInvitesResponse](
+			httpClient,
+			baseURL+AuthServiceListMyInvitesProcedure,
+			connect.WithSchema(authServiceMethods.ByName("ListMyInvites")),
+			connect.WithClientOptions(opts...),
+		),
+		acceptMyInvite: connect.NewClient[v1.AcceptMyInviteRequest, v1.AcceptMyInviteResponse](
+			httpClient,
+			baseURL+AuthServiceAcceptMyInviteProcedure,
+			connect.WithSchema(authServiceMethods.ByName("AcceptMyInvite")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -126,6 +148,8 @@ type authServiceClient struct {
 	signOutEverywhere *connect.Client[v1.SignOutEverywhereRequest, v1.SignOutEverywhereResponse]
 	setActiveOrg      *connect.Client[v1.SetActiveOrgRequest, v1.SetActiveOrgResponse]
 	createOwnOrg      *connect.Client[v1.CreateOwnOrgRequest, v1.CreateOwnOrgResponse]
+	listMyInvites     *connect.Client[v1.ListMyInvitesRequest, v1.ListMyInvitesResponse]
+	acceptMyInvite    *connect.Client[v1.AcceptMyInviteRequest, v1.AcceptMyInviteResponse]
 }
 
 // Whoami calls auth.v1.AuthService.Whoami.
@@ -158,6 +182,16 @@ func (c *authServiceClient) CreateOwnOrg(ctx context.Context, req *connect.Reque
 	return c.createOwnOrg.CallUnary(ctx, req)
 }
 
+// ListMyInvites calls auth.v1.AuthService.ListMyInvites.
+func (c *authServiceClient) ListMyInvites(ctx context.Context, req *connect.Request[v1.ListMyInvitesRequest]) (*connect.Response[v1.ListMyInvitesResponse], error) {
+	return c.listMyInvites.CallUnary(ctx, req)
+}
+
+// AcceptMyInvite calls auth.v1.AuthService.AcceptMyInvite.
+func (c *authServiceClient) AcceptMyInvite(ctx context.Context, req *connect.Request[v1.AcceptMyInviteRequest]) (*connect.Response[v1.AcceptMyInviteResponse], error) {
+	return c.acceptMyInvite.CallUnary(ctx, req)
+}
+
 // AuthServiceHandler is an implementation of the auth.v1.AuthService service.
 type AuthServiceHandler interface {
 	// Whoami describes the credential the request was made with.
@@ -172,6 +206,10 @@ type AuthServiceHandler interface {
 	SetActiveOrg(context.Context, *connect.Request[v1.SetActiveOrgRequest]) (*connect.Response[v1.SetActiveOrgResponse], error)
 	// CreateOwnOrg creates an organization the signed-in person owns, with its default project; cloud signup's one org per person.
 	CreateOwnOrg(context.Context, *connect.Request[v1.CreateOwnOrgRequest]) (*connect.Response[v1.CreateOwnOrgResponse], error)
+	// ListMyInvites lists the live invites addressed to the signed-in person's email in every organization, oldest first.
+	ListMyInvites(context.Context, *connect.Request[v1.ListMyInvitesRequest]) (*connect.Response[v1.ListMyInvitesResponse], error)
+	// AcceptMyInvite accepts one of the signed-in person's invites and joins its organization.
+	AcceptMyInvite(context.Context, *connect.Request[v1.AcceptMyInviteRequest]) (*connect.Response[v1.AcceptMyInviteResponse], error)
 }
 
 // NewAuthServiceHandler builds an HTTP handler from the service implementation. It returns the path
@@ -217,6 +255,18 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 		connect.WithSchema(authServiceMethods.ByName("CreateOwnOrg")),
 		connect.WithHandlerOptions(opts...),
 	)
+	authServiceListMyInvitesHandler := connect.NewUnaryHandler(
+		AuthServiceListMyInvitesProcedure,
+		svc.ListMyInvites,
+		connect.WithSchema(authServiceMethods.ByName("ListMyInvites")),
+		connect.WithHandlerOptions(opts...),
+	)
+	authServiceAcceptMyInviteHandler := connect.NewUnaryHandler(
+		AuthServiceAcceptMyInviteProcedure,
+		svc.AcceptMyInvite,
+		connect.WithSchema(authServiceMethods.ByName("AcceptMyInvite")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/auth.v1.AuthService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case AuthServiceWhoamiProcedure:
@@ -231,6 +281,10 @@ func NewAuthServiceHandler(svc AuthServiceHandler, opts ...connect.HandlerOption
 			authServiceSetActiveOrgHandler.ServeHTTP(w, r)
 		case AuthServiceCreateOwnOrgProcedure:
 			authServiceCreateOwnOrgHandler.ServeHTTP(w, r)
+		case AuthServiceListMyInvitesProcedure:
+			authServiceListMyInvitesHandler.ServeHTTP(w, r)
+		case AuthServiceAcceptMyInviteProcedure:
+			authServiceAcceptMyInviteHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -262,4 +316,12 @@ func (UnimplementedAuthServiceHandler) SetActiveOrg(context.Context, *connect.Re
 
 func (UnimplementedAuthServiceHandler) CreateOwnOrg(context.Context, *connect.Request[v1.CreateOwnOrgRequest]) (*connect.Response[v1.CreateOwnOrgResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("auth.v1.AuthService.CreateOwnOrg is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) ListMyInvites(context.Context, *connect.Request[v1.ListMyInvitesRequest]) (*connect.Response[v1.ListMyInvitesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("auth.v1.AuthService.ListMyInvites is not implemented"))
+}
+
+func (UnimplementedAuthServiceHandler) AcceptMyInvite(context.Context, *connect.Request[v1.AcceptMyInviteRequest]) (*connect.Response[v1.AcceptMyInviteResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("auth.v1.AuthService.AcceptMyInvite is not implemented"))
 }

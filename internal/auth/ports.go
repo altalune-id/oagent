@@ -105,6 +105,7 @@ type Deps struct {
 	BaseURL    string
 	Identities Identities
 	Invites    OIDCInvites
+	MyInvites  MyInvites
 	OrgCreator OrgCreator
 	// Issuer is the normalized oidc.issuer every account link is stored under.
 	Issuer string
@@ -130,6 +131,25 @@ type OIDCInvites interface {
 	OwnerSeat(ctx context.Context, orgID uuid.UUID, email string) (*Seat, error)
 	// Claim uses seat up for userID and adds them to its org; false when it is no longer usable or not for their email.
 	Claim(ctx context.Context, seat *Seat, userID uuid.UUID) (bool, error)
+}
+
+// PendingInvite is a live invite addressed to a person, as they see it; every id is public.
+type PendingInvite struct {
+	ID          string
+	OrgID       string
+	OrgName     string
+	Role        string
+	RoleName    string
+	InviterName string
+	ExpiresAt   time.Time
+}
+
+// MyInvites lists and accepts the live invites addressed to a person; boot adapts invite.Service to it.
+type MyInvites interface {
+	// ForEmail returns the live invites addressed to email in every org, oldest first.
+	ForEmail(ctx context.Context, email string) ([]PendingInvite, error)
+	// Accept accepts the invite with publicID for userID and returns the id of the org it joins.
+	Accept(ctx context.Context, publicID string, userID uuid.UUID) (uuid.UUID, error)
 }
 
 // OrgCreator creates an org; with CreatedBy set, its creator owns it (org.Service and boot's after-create hook).
