@@ -72,6 +72,19 @@ type Created struct {
 	Link   string
 }
 
+// Pending is a live invite addressed to an email, as its invitee sees it; every id is public.
+type Pending struct {
+	PublicID    string
+	OrgPublicID string
+	OrgName     string
+	Role        member.Role
+	// RoleName is the custom role's name, empty for a built-in role.
+	RoleName    string
+	InviterName string
+	ExpiresAt   time.Time
+	CreatedAt   time.Time
+}
+
 func newInvite(orgID uuid.UUID, email string, role member.Role, invitedBy uuid.UUID, now time.Time) (*Invite, error) {
 	publicID, err := nanoid.New(publicIDLen)
 	if err != nil {
