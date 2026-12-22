@@ -38,6 +38,16 @@ describe('useLanding', () => {
     expect(await useLanding().resolve()).toBe('/onboarding');
   });
 
+  it('sends an orgless person with invites to onboarding when org creation is off', async () => {
+    setClient('$authClient', { whoami: vi.fn().mockResolvedValue({ source: 'local', userId: 'u1', orgCreation: false, pendingInviteCount: 2 }) });
+    expect(await useLanding().resolve()).toBe('/onboarding');
+  });
+
+  it('sends an orgless person without invites or org creation to the org list', async () => {
+    setClient('$authClient', { whoami: vi.fn().mockResolvedValue({ source: 'local', userId: 'u1', orgCreation: false, pendingInviteCount: 0 }) });
+    expect(await useLanding().resolve()).toBe('/orgs');
+  });
+
   it('lands on the first project of the first org', async () => {
     withOrgs(acme, beta);
     expect(await useLanding().resolve()).toBe('/o/acme/projects/web');

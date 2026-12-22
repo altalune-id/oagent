@@ -19,7 +19,8 @@ export function useLanding() {
       ?? orgs.bySlug(auth.me?.activeOrgSlug ?? '')
       ?? orgs.items[0];
     if (!org) {
-      return auth.me?.orgCreation === true ? '/onboarding' : '/orgs';
+      const invited = (auth.me?.pendingInviteCount ?? 0) > 0;
+      return auth.me?.orgCreation === true || invited ? '/onboarding' : '/orgs';
     }
     await activeOrg.enter(org.slug);
     if (!orgs.bySlug(org.slug)) {
