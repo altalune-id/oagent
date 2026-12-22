@@ -12,8 +12,10 @@ import (
 	"github.com/google/uuid"
 
 	"altalune.id/oagent/apperror"
+	"altalune.id/oagent/internal/kernel/authz"
 	"altalune.id/oagent/internal/kernel/db"
 	"altalune.id/oagent/internal/kernel/events"
+	"altalune.id/oagent/internal/kernel/session"
 	"altalune.id/oagent/internal/kernel/tenant"
 	"altalune.id/oagent/internal/oauthgrant"
 	"altalune.id/oagent/scheduler"
@@ -174,6 +176,14 @@ func (s *Service) tokenConn(ctx context.Context, id uuid.UUID) (*Connection, str
 	if c.CredentialKind != CredentialToken || !s.TokenConnect() {
 		return nil, "", &InvalidError{Field: "credential"}
 	}
+	v, err := s.GrantView(ctx, c)
+	if err != nil {
+		return nil, "", s.errOrReport(ctx, "channel: token", err)
+	}
+	// SECURITY: only the member who connected may spend the connection's grant.
+	if me := session.PrincipalFrom(ctx).UserID; v == nil || me == uuid.Nil || v.ConnectedBy != me {
+		return nil, "", &authz.ForbiddenError{}
+	}
 	token, err := s.deviceKey(ctx, c)
 	if err != nil {
 		return nil, "", s.errOrReport(ctx, "channel: token", err)
@@ -253,6 +263,9 @@ func (s *Service) Bind(ctx context.Context, id uuid.UUID, in BindInput) (*Connec
 		return nil
 	}, nil)
 	if err != nil {
+		if ep.ID == c.WebhookEndpointID {
+			return nil, err
+		}
 		if derr := s.registrar.DeleteWebhook(ctx, next.BaseURL, next.OpenWAProject, ep.ID, token); derr != nil {
 			s.log.WarnContext(ctx, "channel: webhook not removed after a failed bind", "connection", c.PublicID, "err", derr.Error())
 		}
@@ -302,17 +315,17 @@ func (s *Service) List(ctx context.Context, projectID uuid.UUID) ([]*Connection,
 func (s *Service) Update(ctx context.Context, id uuid.UUID, in Input, deviceKey *string) (*Connection, error) {
 	var toKey bool
 	edit := func(ctx context.Context, c *Connection) error {
-		oldBase, oldDevice, wasToken := c.BaseURL, c.DeviceID, c.CredentialKind == CredentialToken
+		old, wasToken := *c, c.CredentialKind == CredentialToken
 		if err := c.Apply(in, time.Now(), AllowPrivateHosts(s.allowPrivate)); err != nil {
 			return err
 		}
 		if wasToken {
 			var err error
-			toKey, err = s.updateToken(ctx, c, oldBase, oldDevice, deviceKey)
+			toKey, err = s.updateToken(c, old, deviceKey)
 			return err
 		}
 		// SECURITY: the stored key never goes to a new address; whoever moves the connection supplies the key for it.
-		if deviceKey == nil && (c.BaseURL != oldBase || c.DeviceID != oldDevice) {
+		if deviceKey == nil && (c.BaseURL != old.BaseURL || c.DeviceID != old.DeviceID) {
 			return &SecretRequiredError{}
 		}
 		if deviceKey == nil {
@@ -338,7 +351,7 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, in Input, deviceKey 
 	return s.change(ctx, id, edit, after)
 }
 
-func (s *Service) updateToken(ctx context.Context, c *Connection, oldBase, oldDevice string, deviceKey *string) (toKey bool, err error) {
+func (s *Service) updateToken(c *Connection, old Connection, deviceKey *string) (toKey bool, err error) {
 	if deviceKey != nil {
 		if c.Status == StatusSetup {
 			return false, &InvalidError{Field: "credential"}
@@ -354,15 +367,17 @@ func (s *Service) updateToken(ctx context.Context, c *Connection, oldBase, oldDe
 		c.CredentialKind, c.DeviceKeySealed, c.WebhookEndpointID = CredentialKey, sealed, ""
 		return true, nil
 	}
-	if c.BaseURL == oldBase && c.DeviceID == oldDevice {
-		return false, nil
+	// SECURITY: pins and the base URL come only from Bind and Create, so the grant never serves another address.
+	switch {
+	case c.BaseURL != old.BaseURL:
+		return false, &InvalidError{Field: "base_url"}
+	case c.OpenWAOrg != old.OpenWAOrg:
+		return false, &InvalidError{Field: "openwa_org"}
+	case c.OpenWAProject != old.OpenWAProject:
+		return false, &InvalidError{Field: "openwa_project"}
+	case c.DeviceID != old.DeviceID:
+		return false, &InvalidError{Field: "device_id"}
 	}
-	if s.grants != nil {
-		if err := s.grants.Revoke(ctx, target(c), oauthgrant.ReasonURLChanged); err != nil {
-			return false, err
-		}
-	}
-	c.WebhookEndpointID = ""
 	return false, nil
 }
 

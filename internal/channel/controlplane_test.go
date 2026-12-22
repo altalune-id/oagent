@@ -389,6 +389,7 @@ type tokenCP struct {
 	grants    *fakes.ChannelGrants
 	registrar *fakes.ChannelRegistrar
 	tokenSvc  *channel.Service
+	user      uuid.UUID
 }
 
 func newTokenCP(t *testing.T, opts channel.ControlPlaneOptions) *tokenCP {
@@ -397,7 +398,8 @@ func newTokenCP(t *testing.T, opts channel.ControlPlaneOptions) *tokenCP {
 	w.refs.Org(w.org)
 	w.projectPub = w.refs.Project(w.project, w.org)
 	w.agtPub = w.refs.Resource(w.agent, w.org)
-	g := &fakes.ChannelGrants{Token: "at-secret-token", View: &oauthgrant.View{Status: oauthgrant.StatusOK, Email: "ada@gopenwa.example", ConnectedBy: uuid.New()}}
+	user := uuid.New()
+	g := &fakes.ChannelGrants{Token: "at-secret-token", View: &oauthgrant.View{Status: oauthgrant.StatusOK, Email: "ada@gopenwa.example", ConnectedBy: user}}
 	r := &fakes.ChannelRegistrar{
 		OrgList:     []channel.ProviderOrg{{ID: wOrg, Slug: "acme", Name: "Acme", Manager: true}},
 		ProjectList: []channel.ProviderProject{{ID: wProject, Slug: "main", Name: "Main"}},
@@ -407,11 +409,20 @@ func newTokenCP(t *testing.T, opts channel.ControlPlaneOptions) *tokenCP {
 	w.svc = channel.NewService(w.store, fakes.Transactor{}, w.refs, apperror.NewReporter(nil, false).Unexpected).
 		WithSealer(testSealer(t)).WithGrants(g).WithRegistrar(r)
 	w.cp = channel.NewControlPlane(w.svc, w.refs, fakePeople{publicID: "usr_ada"}, opts)
-	_, handler := channelv1connect.NewChannelServiceHandler(w.cp, connect.WithInterceptors(fakes.OperatorInterceptor()))
+	_, handler := channelv1connect.NewChannelServiceHandler(w.cp, connect.WithInterceptors(memberAs(w.org, &user)))
 	ts := httptest.NewServer(handler)
 	t.Cleanup(ts.Close)
 	w.client = channelv1connect.NewChannelServiceClient(http.DefaultClient, ts.URL)
-	return &tokenCP{cpWorld: w, grants: g, registrar: r, tokenSvc: w.svc}
+	return &tokenCP{cpWorld: w, grants: g, registrar: r, tokenSvc: w.svc, user: user}
+}
+
+func memberAs(org uuid.UUID, user *uuid.UUID) connect.UnaryInterceptorFunc {
+	return func(next connect.UnaryFunc) connect.UnaryFunc {
+		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+			ctx = session.PrincipalInto(ctx, session.Principal{Source: session.SourceLocal, UserID: *user, ActiveOrgID: org, AllProjects: true, Scopes: []string{"*"}})
+			return next(ctx, req)
+		}
+	}
 }
 
 func (w *tokenCP) createToken(t *testing.T) *channelv1.Connection {
@@ -568,4 +579,19 @@ func TestControlPlane_TokenRPCsRefuseForeignProject(t *testing.T) {
 	assert.Empty(t, registrar.Tokens)
 	assert.Empty(t, registrar.Registered)
 	assert.Len(t, store.Connections, 1)
+}
+
+func TestChannelReach_PickersAndBindRefuseAnotherMember(t *testing.T) {
+	w := newTokenCP(t, cpOptions())
+	c := w.createToken(t)
+	w.user = uuid.New()
+	w.grants.View.ConnectedBy = uuid.New()
+
+	_, err := w.client.ListOpenwaOrgs(t.Context(), connect.NewRequest(&channelv1.ListOpenwaOrgsRequest{Id: c.GetId()}))
+	assert.ErrorContains(t, err, "authz: forbidden")
+	_, err = w.client.BindConnection(t.Context(), connect.NewRequest(&channelv1.BindConnectionRequest{
+		Id: c.GetId(), OpenwaOrg: wOrg, OpenwaProject: wProject, DeviceId: wDevice,
+	}))
+	assert.ErrorContains(t, err, "authz: forbidden")
+	assert.Empty(t, w.registrar.Registered)
 }

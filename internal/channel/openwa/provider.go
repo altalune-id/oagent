@@ -47,7 +47,7 @@ var (
 // New returns the GOpenWA provider; allowPrivateHosts lets it reach GOpenWA on a private network.
 func New(allowPrivateHosts bool) *Provider {
 	client := func(timeout time.Duration, limit int64) *http.Client {
-		return httpclient.New(httpclient.WithAllowPrivateHosts(allowPrivateHosts), httpclient.WithoutProxy(),
+		return httpclient.New(httpclient.WithAllowPrivateHosts(allowPrivateHosts), httpclient.WithoutProxy(), httpclient.WithoutRedirects(),
 			httpclient.WithTimeout(timeout), httpclient.WithResponseBodyLimit(limit))
 	}
 	return &Provider{send: client(sendTimeout, maxResponseBytes), media: client(mediaTimeout, 0), read: client(readTimeout, maxResponseBytes)}

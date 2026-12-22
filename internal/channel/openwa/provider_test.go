@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -367,4 +368,32 @@ func TestProvider_401IsKeyRefused(t *testing.T) {
 	for name, err := range map[string]error{"send": sendErr, "read": readErr, "media": mediaErr} {
 		assert.True(t, channel.IsKeyRefusedError(err), "%s: %v", name, err)
 	}
+}
+
+func TestTokenTransport_RefusesARedirect(t *testing.T) {
+	var hits atomic.Int32
+	var auth atomic.Value
+	elsewhere := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		auth.Store(r.Header.Get("Authorization"))
+	}))
+	t.Cleanup(elsewhere.Close)
+	redirector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, elsewhere.URL+r.URL.Path, http.StatusTemporaryRedirect)
+	}))
+	t.Cleanup(redirector.Close)
+	p := openwa.New(true)
+	c := conn(redirector.URL)
+	c.CredentialKind = channel.CredentialToken
+
+	_, orgsErr := p.Orgs(t.Context(), c, "at-secret")
+	_, sendErr := p.Send(t.Context(), c, channel.Secrets{DeviceKey: "at-secret"}, channel.Reply{To: "a", Text: "x", IdempotencyKey: "k"})
+	readErr := p.MarkRead(t.Context(), c, channel.Secrets{DeviceKey: "at-secret"}, imageID)
+	_, _, mediaErr := p.FetchMedia(t.Context(), c, channel.Secrets{DeviceKey: "at-secret"}, channel.MediaRef{MessageID: imageID, Mime: "image/jpeg", Size: 1}, 10)
+
+	for name, err := range map[string]error{"orgs": orgsErr, "send": sendErr, "read": readErr, "media": mediaErr} {
+		assert.True(t, channel.IsProviderUnavailableError(err), "%s: %v", name, err)
+	}
+	assert.Zero(t, hits.Load(), "the redirect target is never called")
+	assert.Nil(t, auth.Load(), "no Authorization header reaches the redirect target")
 }

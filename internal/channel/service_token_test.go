@@ -11,7 +11,9 @@ import (
 
 	"altalune.id/oagent/apperror"
 	"altalune.id/oagent/internal/channel"
+	"altalune.id/oagent/internal/kernel/authz"
 	"altalune.id/oagent/internal/kernel/events"
+	"altalune.id/oagent/internal/kernel/session"
 	"altalune.id/oagent/internal/kernel/tenant"
 	"altalune.id/oagent/internal/oauthgrant"
 	"altalune.id/oagent/internal/testutil/fakes"
@@ -29,17 +31,19 @@ type tokenWorld struct {
 	org       uuid.UUID
 	project   uuid.UUID
 	agent     uuid.UUID
+	user      uuid.UUID
 }
 
 func newTokenWorld(t *testing.T) *tokenWorld {
 	t.Helper()
 	refs := fakes.NewPublicIDs()
-	w := &tokenWorld{org: uuid.New(), project: uuid.New(), agent: uuid.New(), pub: &fakes.Publisher{}, log: &fakes.CallLog{}}
+	w := &tokenWorld{org: uuid.New(), project: uuid.New(), agent: uuid.New(), user: uuid.New(), pub: &fakes.Publisher{}, log: &fakes.CallLog{}}
 	refs.Org(w.org)
 	refs.Project(w.project, w.org)
 	refs.Resource(w.agent, w.org)
 	w.store = &fakes.ChannelStore{Log: w.log}
 	w.grants = &fakes.ChannelGrants{Token: "at-1", Log: w.log}
+	w.grants.View = &oauthgrant.View{ConnectedBy: w.user}
 	w.registrar = &fakes.ChannelRegistrar{Log: w.log}
 	reporter := apperror.NewReporter(nil, false).Unexpected
 	unexpected := func(ctx context.Context, msg string, err error, args ...any) *apperror.AppError {
@@ -49,6 +53,7 @@ func newTokenWorld(t *testing.T) *tokenWorld {
 	w.svc = channel.NewService(w.store, fakes.Transactor{}, refs, unexpected).WithSealer(testSealer(t)).WithPublisher(w.pub).
 		WithGrants(w.grants).WithRegistrar(w.registrar).WithAllowPrivateHosts(true)
 	w.ctx = tenant.Into(t.Context(), tenant.Context{OrgID: w.org, ProjectID: w.project})
+	w.ctx = w.as(w.user)
 	return w
 }
 
@@ -364,38 +369,6 @@ func TestPicker_RefusesAKeyConnection(t *testing.T) {
 	assert.Zero(t, w.grants.TokenCalls)
 }
 
-func TestUpdate_DeviceChangeRevokesBeforeWrite(t *testing.T) {
-	w := newTokenWorld(t)
-	c := w.bound(t)
-	var deviceAtRevoke string
-	w.grants.OnRevoke = func() { deviceAtRevoke = w.store.Connections[c.ID].DeviceID }
-	in := w.updateInput(c)
-	in.DeviceID = wDevice2
-
-	got, err := w.svc.Update(w.ctx, c.ID, in, nil)
-	require.NoError(t, err)
-
-	assert.Equal(t, wDevice, deviceAtRevoke, "the store still holds the old device when the grant is revoked")
-	assert.Equal(t, []oauthgrant.Reason{oauthgrant.ReasonURLChanged}, w.grants.Reasons)
-	assert.Equal(t, []string{"store.ByID", "grants.Revoke", "store.Update"}, w.log.Calls())
-	assert.Equal(t, wDevice2, got.DeviceID)
-	assert.Empty(t, got.WebhookEndpointID)
-}
-
-func TestUpdate_URLChangeClearsEndpoint(t *testing.T) {
-	w := newTokenWorld(t)
-	c := w.bound(t)
-	in := w.updateInput(c)
-	in.BaseURL = "https://wa2.example"
-
-	got, err := w.svc.Update(w.ctx, c.ID, in, nil)
-	require.NoError(t, err)
-
-	assert.Empty(t, w.store.Connections[c.ID].WebhookEndpointID)
-	assert.Equal(t, c.SigningPrimarySealed, got.SigningPrimarySealed, "the secrets stay until the next Bind")
-	assert.Equal(t, []oauthgrant.Reason{oauthgrant.ReasonURLChanged}, w.grants.Reasons)
-}
-
 func TestUpdate_TokenRowWithoutURLOrDeviceChangeKeepsTheGrant(t *testing.T) {
 	w := newTokenWorld(t)
 	c := w.bound(t)
@@ -481,4 +454,87 @@ func TestDelete_KeyConnectionTouchesNoGrant(t *testing.T) {
 	c := w.createKey(t)
 	require.NoError(t, w.svc.Delete(w.ctx, c.ID))
 	assert.Empty(t, w.grants.Deleted)
+}
+
+func (w *tokenWorld) as(user uuid.UUID) context.Context {
+	return session.PrincipalInto(w.ctx, session.Principal{Source: session.SourceLocal, UserID: user, ActiveOrgID: w.org, Scopes: []string{"*"}})
+}
+
+func (w *tokenWorld) asOther() context.Context {
+	return w.as(uuid.New())
+}
+
+func TestPickers_RefuseAnotherMembersGrant(t *testing.T) {
+	w := newTokenWorld(t)
+	w.script()
+	c := w.createToken(t)
+	other := w.asOther()
+
+	_, err := w.svc.Orgs(other, c.ID)
+	assert.True(t, authz.IsForbiddenError(err), "orgs: %v", err)
+	_, err = w.svc.Projects(other, c.ID, wOrg)
+	assert.True(t, authz.IsForbiddenError(err), "projects: %v", err)
+	_, err = w.svc.Devices(other, c.ID, wProject)
+	assert.True(t, authz.IsForbiddenError(err), "devices: %v", err)
+	assert.Zero(t, w.grants.TokenCalls, "no token is opened for another member")
+
+	_, err = w.svc.Orgs(w.ctx, c.ID)
+	require.NoError(t, err, "the connector is allowed")
+}
+
+func TestBind_RefusesAnotherMembersGrant(t *testing.T) {
+	w := newTokenWorld(t)
+	w.script()
+	c := w.createToken(t)
+
+	_, err := w.svc.Bind(w.asOther(), c.ID, w.bindInput(wDevice))
+
+	assert.True(t, authz.IsForbiddenError(err), "%v", err)
+	assert.Empty(t, w.registrar.Registered)
+	assert.Zero(t, w.grants.TokenCalls)
+
+	_, err = w.svc.Bind(w.ctx, c.ID, w.bindInput(wDevice))
+	require.NoError(t, err, "the connector is allowed")
+}
+
+func TestPickers_RefuseAMissingGrant(t *testing.T) {
+	w := newTokenWorld(t)
+	c := w.createToken(t)
+	w.grants.View = nil
+
+	_, err := w.svc.Orgs(w.ctx, c.ID)
+	assert.True(t, authz.IsForbiddenError(err), "%v", err)
+}
+
+func TestUpdateToken_RefusesPinEdits(t *testing.T) {
+	for field, mod := range map[string]func(in *channel.Input){
+		"openwa_org":     func(in *channel.Input) { in.OpenWAOrg = "7b2a4c1e-0000-4000-8000-0000000000ff" },
+		"openwa_project": func(in *channel.Input) { in.OpenWAProject = "7b2a4c1e-0000-4000-8000-0000000000ff" },
+		"device_id":      func(in *channel.Input) { in.DeviceID = wDevice2 },
+		"base_url":       func(in *channel.Input) { in.BaseURL = "https://wa2.example" },
+	} {
+		t.Run(field, func(t *testing.T) {
+			w := newTokenWorld(t)
+			c := w.bound(t)
+			in := w.updateInput(c)
+			mod(&in)
+
+			_, err := w.svc.Update(w.ctx, c.ID, in, nil)
+
+			assert.Equal(t, field, invalidField(t, err))
+			assert.Empty(t, w.grants.Reasons)
+			assert.Equal(t, c.DeviceID, w.store.Connections[c.ID].DeviceID)
+		})
+	}
+}
+
+func TestBind_FailedChangeKeepsAReusedEndpoint(t *testing.T) {
+	w := newTokenWorld(t)
+	c := w.bound(t)
+	w.store.UpdateErr = errors.New("db down")
+
+	_, err := w.svc.Bind(w.ctx, c.ID, w.bindInput(wDevice))
+
+	require.Error(t, err)
+	assert.Empty(t, w.registrar.Removed, "the row still points at the endpoint")
 }
