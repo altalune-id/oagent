@@ -3,7 +3,7 @@ import { create } from '@bufbuild/protobuf';
 import { flushPromises } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { channelDefaults, connectionPB, fakeChannelClient } from '~~/test/fixtures/channels';
+import { channelDefaults, connectionPB, fakeChannelClient, projectIds as openwaProjectIds, orgIds } from '~~/test/fixtures/channels';
 import { fakeRuntimeClients } from '~~/test/fixtures/runtime';
 import { useToast } from '#base/components/ui/toast';
 import { WhoamiResponseSchema } from '#gen/auth/v1/auth_pb';
@@ -72,14 +72,14 @@ describe('whatsapp page, sign in to GOpenWA', () => {
     expect(dialog.text()).toContain('openwa.pick_title');
     expect(client.listOpenwaOrgs).toHaveBeenCalledOnce();
     const selects = dialog.findAll('select');
-    await selects[0]!.setValue('altalune');
+    await selects[0]!.setValue(orgIds[0]);
     await flushPromises();
-    await dialog.findAll('select')[1]!.setValue('rumah');
+    await dialog.findAll('select')[1]!.setValue(openwaProjectIds[0]);
     await flushPromises();
     await dialog.findAll('select')[2]!.setValue('dev_8fK2pQ7mXr9Lt4Wv');
     await dialog.findAll('button').find(b => b.text() === 'openwa.bind')!.trigger('click');
     await flushPromises();
-    expect(client.bindConnection).toHaveBeenCalledWith({ id: expect.any(String), openwaOrg: 'altalune', openwaProject: 'rumah', deviceId: 'dev_8fK2pQ7mXr9Lt4Wv' });
+    expect(client.bindConnection).toHaveBeenCalledWith({ id: expect.any(String), openwaOrg: orgIds[0], openwaProject: openwaProjectIds[0], deviceId: 'dev_8fK2pQ7mXr9Lt4Wv' });
     expect(open(w)).toBeUndefined();
   });
 
@@ -147,9 +147,9 @@ describe('whatsapp page, sign in to GOpenWA', () => {
     const { w, client } = await page([needsDevice()], writer, { connect: 'ok' });
     client.bindConnection.mockRejectedValueOnce(connectError('CHN008'));
     const dialog = open(w)!;
-    await dialog.findAll('select')[0]!.setValue('altalune');
+    await dialog.findAll('select')[0]!.setValue(orgIds[0]);
     await flushPromises();
-    await dialog.findAll('select')[1]!.setValue('rumah');
+    await dialog.findAll('select')[1]!.setValue(openwaProjectIds[0]);
     await flushPromises();
     await dialog.findAll('select')[2]!.setValue('dev_8fK2pQ7mXr9Lt4Wv');
     await dialog.findAll('button').find(b => b.text() === 'openwa.bind')!.trigger('click');

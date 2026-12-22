@@ -30,26 +30,26 @@ export function useOpenwaPicker(connectionId: () => string) {
     }
   }
 
-  async function pickOrg(slug: string) {
-    org.value = slug;
+  async function pickOrg(id: string) {
+    org.value = id;
     project.value = '';
     device.value = '';
     projects.value = [];
     devices.value = [];
-    if (slug) {
+    if (id) {
       await guarded('error.load_channels', async () => {
-        projects.value = await channels.listProjects(connectionId(), slug);
+        projects.value = await channels.listProjects(connectionId(), id);
       });
     }
   }
 
-  async function pickProject(slug: string) {
-    project.value = slug;
+  async function pickProject(id: string) {
+    project.value = id;
     device.value = '';
     devices.value = [];
-    if (slug) {
+    if (id) {
       await guarded('error.load_channels', async () => {
-        devices.value = await channels.listDevices(connectionId(), slug);
+        devices.value = await channels.listDevices(connectionId(), id);
       });
     }
   }
@@ -58,12 +58,12 @@ export function useOpenwaPicker(connectionId: () => string) {
     const pinned = Object.values(channels.byAgent).flat().find(c => c.id === connectionId());
     await guarded('error.load_channels', async () => {
       orgs.value = await channels.listOrgs(connectionId());
-      if (!pinned || !orgs.value.some(o => o.slug === pinned.openwaOrg)) {
+      if (!pinned || !orgs.value.some(o => o.id === pinned.openwaOrg)) {
         return;
       }
       org.value = pinned.openwaOrg;
       projects.value = await channels.listProjects(connectionId(), org.value);
-      if (!projects.value.some(p => p.slug === pinned.openwaProject)) {
+      if (!projects.value.some(p => p.id === pinned.openwaProject)) {
         return;
       }
       project.value = pinned.openwaProject;

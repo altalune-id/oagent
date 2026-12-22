@@ -31,8 +31,8 @@ const { orgs, projects, devices, loading = false, binding = false, error = null,
 }>();
 
 const emit = defineEmits<{
-  org: [slug: string],
-  project: [slug: string],
+  org: [id: string],
+  project: [id: string],
   bind: [choice: { org: string, project: string, device: string }],
 }>();
 
@@ -43,20 +43,20 @@ watch(() => initialOrg, v => (org.value = v));
 watch(() => initialProject, v => (project.value = v));
 watch(() => initialDevice, v => (device.value = v));
 
-const notManager = computed(() => orgs.find(o => o.slug === org.value)?.manager === false);
+const notManager = computed(() => orgs.find(o => o.id === org.value)?.manager === false);
 const noDevices = computed(() => !!project.value && !loading && devices.length === 0);
 
-function chooseOrg(slug: string) {
-  org.value = slug;
+function chooseOrg(id: string) {
+  org.value = id;
   project.value = '';
   device.value = '';
-  emit('org', slug);
+  emit('org', id);
 }
 
-function chooseProject(slug: string) {
-  project.value = slug;
+function chooseProject(id: string) {
+  project.value = id;
   device.value = '';
-  emit('project', slug);
+  emit('project', id);
 }
 </script>
 
@@ -68,8 +68,8 @@ function chooseProject(slug: string) {
           <option value="" disabled>
             —
           </option>
-          <option v-for="o in orgs" :key="o.id" :value="o.slug">
-            {{ o.name }}
+          <option v-for="o in orgs" :key="o.id" :value="o.id">
+            {{ o.name }} ({{ o.slug }})
           </option>
         </select>
       </template>
@@ -84,8 +84,8 @@ function chooseProject(slug: string) {
           <option value="" disabled>
             —
           </option>
-          <option v-for="p in projects" :key="p.id" :value="p.slug">
-            {{ p.name }}
+          <option v-for="p in projects" :key="p.id" :value="p.id">
+            {{ p.name }} ({{ p.slug }})
           </option>
         </select>
       </template>

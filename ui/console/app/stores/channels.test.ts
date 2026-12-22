@@ -1,7 +1,7 @@
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { channelDefaults, connectionPB, fakeChannelClient } from '~~/test/fixtures/channels';
+import { channelDefaults, connectionPB, fakeChannelClient, orgIds, projectIds } from '~~/test/fixtures/channels';
 import { ConnectionStatus, CredentialKind } from '#gen/channel/v1/channel_pb';
 import { patchRequest, toConnection, useChannelsStore } from './channels';
 
@@ -57,14 +57,14 @@ describe('channels store', () => {
     expect(store.connection(agentId)).toMatchObject({ id: c.id, credentialKind: 'token', needsDevice: true });
     expect((await store.listOrgs(c.id)).map(o => [o.slug, o.manager])).toEqual([['altalune', true], ['tetangga', false]]);
     expect(client.listOpenwaOrgs).toHaveBeenCalledWith({ id: c.id });
-    expect((await store.listProjects(c.id, 'altalune')).map(p => p.slug)).toEqual(['rumah', 'kantor']);
-    expect(client.listOpenwaProjects).toHaveBeenCalledWith({ id: c.id, org: 'altalune' });
-    expect((await store.listDevices(c.id, 'rumah')).map(d => d.id)).toEqual(['dev_8fK2pQ7mXr9Lt4Wv', 'dev_Zq3Lm8Wn2Xv7Kp4R']);
-    expect(client.listOpenwaDevices).toHaveBeenCalledWith({ id: c.id, project: 'rumah' });
-    await store.bind(c.id, { org: 'altalune', project: 'rumah', device: 'dev_8fK2pQ7mXr9Lt4Wv' });
-    expect(client.bindConnection).toHaveBeenCalledWith({ id: c.id, openwaOrg: 'altalune', openwaProject: 'rumah', deviceId: 'dev_8fK2pQ7mXr9Lt4Wv' });
+    expect((await store.listProjects(c.id, orgIds[0])).map(p => p.slug)).toEqual(['rumah', 'kantor']);
+    expect(client.listOpenwaProjects).toHaveBeenCalledWith({ id: c.id, org: orgIds[0] });
+    expect((await store.listDevices(c.id, projectIds[0])).map(d => d.id)).toEqual(['dev_8fK2pQ7mXr9Lt4Wv', 'dev_Zq3Lm8Wn2Xv7Kp4R']);
+    expect(client.listOpenwaDevices).toHaveBeenCalledWith({ id: c.id, project: projectIds[0] });
+    await store.bind(c.id, { org: orgIds[0], project: projectIds[0], device: 'dev_8fK2pQ7mXr9Lt4Wv' });
+    expect(client.bindConnection).toHaveBeenCalledWith({ id: c.id, openwaOrg: orgIds[0], openwaProject: projectIds[0], deviceId: 'dev_8fK2pQ7mXr9Lt4Wv' });
     expect(store.list(agentId)).toHaveLength(1);
-    expect(store.connection(agentId)).toMatchObject({ needsDevice: false, deviceId: 'dev_8fK2pQ7mXr9Lt4Wv', openwaOrg: 'altalune' });
+    expect(store.connection(agentId)).toMatchObject({ needsDevice: false, deviceId: 'dev_8fK2pQ7mXr9Lt4Wv', openwaOrg: orgIds[0] });
   });
 
   it('loads an agent\'s connections and the operator defaults', async () => {
