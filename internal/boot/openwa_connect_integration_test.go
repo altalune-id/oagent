@@ -5,7 +5,6 @@ package boot
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -277,7 +276,15 @@ func TestOpenwaConnect_EndToEnd(t *testing.T) {
 	assert.Contains(t, orgs, `"manager":true`)
 
 	out := a.bind(t, sid, waDevice)
-	assert.Contains(t, out, `"needsDevice":false`, "the row left setup")
+	var bound struct {
+		Connection struct {
+			NeedsDevice bool   `json:"needsDevice"`
+			DeviceID    string `json:"deviceId"`
+		} `json:"connection"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(out), &bound))
+	assert.False(t, bound.Connection.NeedsDevice, "the row left setup")
+	assert.Equal(t, waDevice, bound.Connection.DeviceID)
 	create := a.wa.last("webhook.v1.WebhookService/CreateWebhook")
 	assert.Equal(t, waDevice, create.Body["deviceId"])
 	assert.Equal(t, []any{"message.matched"}, create.Body["eventTypes"])
@@ -327,7 +334,7 @@ func TestOpenwaConnect_MemberRemovalDeletesWebhookThenRevokes(t *testing.T) {
 	assert.Equal(t, 1, a.idp.Revocations())
 }
 
-func TestOpenwaConnect_UnpinnedDeviceSendsNothing(t *testing.T) {
+func TestOpenwaConnect_ChangingTheDeviceIsRefusedBeforeAnyRequest(t *testing.T) {
 	a := newOpenwaApp(t)
 	sid := a.signInRoot(t)
 	in := a.in(t)
@@ -336,18 +343,16 @@ func TestOpenwaConnect_UnpinnedDeviceSendsNothing(t *testing.T) {
 
 	c, err := a.svcs.Channels.Get(in, a.conn.ID)
 	require.NoError(t, err)
-	_, err = a.svcs.Channels.Update(in, c.ID, channel.Input{BaseURL: c.BaseURL, OpenWAOrg: c.OpenWAOrg, OpenWAProject: c.OpenWAProject, DeviceID: waDevice2}, nil)
-	require.NoError(t, err)
 	before := len(a.wa.procs())
 
-	_, _, err = a.svcs.Channels.Open(in, c.ID)
+	_, err = a.svcs.Channels.Update(in, c.ID, channel.Input{BaseURL: c.BaseURL, OpenWAOrg: c.OpenWAOrg, OpenWAProject: c.OpenWAProject, DeviceID: waDevice2}, nil)
 
-	e, ok := errors.AsType[*channel.ReconnectNeededError](err)
-	require.True(t, ok, "%v", err)
-	assert.Equal(t, "url_changed", e.Reason)
-	assert.Len(t, a.wa.procs(), before, "nothing reaches GOpenWA after the change")
-
+	require.True(t, channel.IsInvalidError(err), "%v", err)
+	assert.Len(t, a.wa.procs(), before, "nothing reaches GOpenWA")
+	got, err := a.svcs.Channels.Get(in, c.ID)
+	require.NoError(t, err)
+	assert.Equal(t, waDevice, got.DeviceID, "the pinned device stays")
 	a.drainOutbox(t)
-	assert.Equal(t, 1, a.wa.count("webhook.v1.WebhookService/DeleteWebhook"), "only the release reaches GOpenWA")
+	assert.Zero(t, a.wa.count("webhook.v1.WebhookService/DeleteWebhook"))
 	assert.Zero(t, a.wa.count("message.v1.MessageService/Send"))
 }
