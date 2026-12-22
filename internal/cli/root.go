@@ -360,7 +360,7 @@ func authClientFn(bootClient ClientBootFn) auth.ClientFn {
 		if err != nil {
 			return nil, false, err
 		}
-		return client.Auth, r.fromProfile(), nil
+		return client.Auth, r.fromProfile, nil
 	}
 }
 

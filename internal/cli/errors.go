@@ -79,11 +79,16 @@ func IsProfileHostMismatchError(err error) bool {
 }
 
 // SessionExpiredError reports a profile whose session has expired; it is not sent.
-type SessionExpiredError struct{ Profile string }
+type SessionExpiredError struct {
+	Profile string
+	Err     error
+}
 
 func (e *SessionExpiredError) Error() string {
 	return fmt.Sprintf("session for profile %s expired; run `oagent auth login --profile %s`", e.Profile, e.Profile)
 }
+
+func (e *SessionExpiredError) Unwrap() error { return e.Err }
 
 // ToAppError maps the expiry to Unauthenticated.
 func (e *SessionExpiredError) ToAppError() *apperror.AppError {

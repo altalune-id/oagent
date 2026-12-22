@@ -29,6 +29,17 @@ type CLISession struct {
 	Session   string // SECURITY: the signed oagent_sid value; never printed
 	ExpiresAt time.Time
 	Principal CLIPrincipal
+	Token     *CLIToken
+}
+
+// CLIToken is a profile's OAuth tokens for the server's /api. SECURITY: Access and Refresh are never printed.
+type CLIToken struct {
+	Issuer   string
+	ClientID string
+	Resource string
+	Access   string
+	Refresh  string
+	Scopes   []string
 }
 
 // CLIPrincipal is who a CLI session acts as: set by login, refreshed by whoami.
@@ -150,6 +161,11 @@ func postLogin(ctx context.Context, base, email, password string) (CLISession, e
 			ActiveOrgID: pr.ActiveOrgID, Permissions: pr.Permissions, Operator: pr.Operator,
 		},
 	}, nil
+}
+
+// OAuthHTTPClient is the client the CLI talks to the server's metadata and the OIDC provider with.
+func OAuthHTTPClient() *http.Client {
+	return httpclient.New(httpclient.WithAllowPrivateHosts(true), httpclient.WithTimeout(apiclient.DefaultTimeout))
 }
 
 func noRedirectClient() *http.Client {
