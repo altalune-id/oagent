@@ -29,6 +29,8 @@ type Refs interface {
 	KnowledgeSourcePublicID(ctx context.Context, id uuid.UUID) (publicID string, ok bool, err error)
 	MemoryStoreID(ctx context.Context, publicID string) (id, projectID uuid.UUID, ok bool, err error)
 	MemoryStorePublicID(ctx context.Context, id uuid.UUID) (publicID string, ok bool, err error)
+	// AgentURL is the agent's page in the console, where a person publishes its draft.
+	AgentURL(ctx context.Context, orgID, projectID uuid.UUID, agentSlug string) (string, error)
 }
 
 // ModelRef is one model a provider lists; Priced is true when it has prices.

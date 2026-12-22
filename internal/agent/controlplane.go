@@ -164,7 +164,15 @@ func (s *AgentService) UpdateAgentDraft(
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&agentv1.UpdateAgentDraftResponse{Agent: out}), nil
+	link, err := s.refs.AgentURL(ctx, a.OrgID, a.ProjectID, a.Slug)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&agentv1.UpdateAgentDraftResponse{
+		Agent:      out,
+		ConsoleUrl: link,
+		CanPublish: session.PrincipalFrom(ctx).Source != session.SourceToken,
+	}), nil
 }
 
 // PublishAgent publishes an agent's draft as its next version, as the calling person.

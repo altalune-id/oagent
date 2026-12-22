@@ -1593,8 +1593,12 @@ func (x *UpdateAgentDraftRequest) GetConfig() *AgentConfig {
 }
 
 type UpdateAgentDraftResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Agent         *Agent                 `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Agent *Agent                 `protobuf:"bytes,1,opt,name=agent,proto3" json:"agent,omitempty"`
+	// The agent's page in the console, where a person publishes the draft.
+	ConsoleUrl string `protobuf:"bytes,2,opt,name=console_url,json=consoleUrl,proto3" json:"console_url,omitempty"`
+	// False when the caller can't publish the draft itself (an OAuth token): publish it from console_url instead.
+	CanPublish    bool `protobuf:"varint,3,opt,name=can_publish,json=canPublish,proto3" json:"can_publish,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1634,6 +1638,20 @@ func (x *UpdateAgentDraftResponse) GetAgent() *Agent {
 		return x.Agent
 	}
 	return nil
+}
+
+func (x *UpdateAgentDraftResponse) GetConsoleUrl() string {
+	if x != nil {
+		return x.ConsoleUrl
+	}
+	return ""
+}
+
+func (x *UpdateAgentDraftResponse) GetCanPublish() bool {
+	if x != nil {
+		return x.CanPublish
+	}
+	return false
 }
 
 type PublishAgentRequest struct {
@@ -1991,9 +2009,13 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\x13DeleteAgentResponse\"n\n" +
 	"\x17UpdateAgentDraftRequest\x12\x1c\n" +
 	"\x02id\x18\x01 \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\x88\xe42\x01R\x02id\x125\n" +
-	"\x06config\x18\x02 \x01(\v2\x15.agent.v1.AgentConfigB\x06\xbaH\x03\xc8\x01\x01R\x06config\"A\n" +
+	"\x06config\x18\x02 \x01(\v2\x15.agent.v1.AgentConfigB\x06\xbaH\x03\xc8\x01\x01R\x06config\"\x83\x01\n" +
 	"\x18UpdateAgentDraftResponse\x12%\n" +
-	"\x05agent\x18\x01 \x01(\v2\x0f.agent.v1.AgentR\x05agent\"3\n" +
+	"\x05agent\x18\x01 \x01(\v2\x0f.agent.v1.AgentR\x05agent\x12\x1f\n" +
+	"\vconsole_url\x18\x02 \x01(\tR\n" +
+	"consoleUrl\x12\x1f\n" +
+	"\vcan_publish\x18\x03 \x01(\bR\n" +
+	"canPublish\"3\n" +
 	"\x13PublishAgentRequest\x12\x1c\n" +
 	"\x02id\x18\x01 \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\x88\xe42\x01R\x02id\"\x89\x01\n" +
 	"\x14PublishAgentResponse\x12%\n" +

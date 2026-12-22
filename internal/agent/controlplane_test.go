@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -364,4 +365,36 @@ func TestAgentService_MemoryStoreUsesPublicIDs(t *testing.T) {
 	_, err = draft("")
 	require.NoError(t, err)
 	assert.Equal(t, uuid.Nil, store.Saved.Draft.MemoryStoreID, "no store turns memory off")
+}
+
+func TestUpdateAgentDraft_TellsATokenToPublishInTheConsole(t *testing.T) {
+	cases := []struct {
+		name       string
+		source     session.Source
+		canPublish bool
+	}{
+		{"token", session.SourceToken, false},
+		{"local session", session.SourceLocal, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			refs := fakes.NewPublicIDs()
+			a, _, _ := registeredAgent(t, refs, "acme")
+			refs.Resource(a.ID, a.OrgID)
+			g, _, providerPub := grantsFor(a, refs, "m-1")
+			svc := agent.NewService(&fakes.AgentStore{Agent: a}, fakes.Transactor{}, nil).WithProviders(g).WithMCPServers(g).WithLocker(g)
+			cp := agent.NewControlPlane(svc, refs)
+			ctx := session.PrincipalInto(context.Background(), session.Principal{
+				Source: tc.source, UserID: uuid.New(), ActiveOrgID: a.OrgID, Scopes: []string{"*"},
+				Orgs: map[uuid.UUID][]string{a.OrgID: {"*"}},
+			})
+
+			out, err := cp.UpdateAgentDraft(ctx, connect.NewRequest(&agentv1.UpdateAgentDraftRequest{
+				Id: a.PublicID, Config: &agentv1.AgentConfig{ProviderId: providerPub, Model: "m-1"},
+			}))
+			require.NoError(t, err)
+			assert.Equal(t, tc.canPublish, out.Msg.GetCanPublish())
+			assert.True(t, strings.HasSuffix(out.Msg.GetConsoleUrl(), "/agents/"+a.Slug), out.Msg.GetConsoleUrl())
+		})
+	}
 }
