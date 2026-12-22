@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/altalune-id/oauthrs"
@@ -87,4 +88,42 @@ func pendingOf(t *testing.T, e *env) *Pending {
 		return p
 	}
 	return nil
+}
+
+func TestProviderFetch_RefusesARedirect(t *testing.T) {
+	var hits atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hits.Add(1) }))
+	t.Cleanup(target.Close)
+	redirector := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, target.URL, http.StatusFound)
+	}))
+	t.Cleanup(redirector.Close)
+	e := newEnv(t, oauthrs.ProtectedResource{})
+	e.svc.cfg.ResourceClient = http.DefaultClient
+
+	err := e.svc.checkResource(e.ctx(), redirector.URL+"/mcp")
+
+	assert.Equal(t, RefusedFailed, refusedReason(t, err))
+	assert.Zero(t, hits.Load())
+}
+
+func TestProviderFetch_NilClientDoesNotPanic(t *testing.T) {
+	e := newEnv(t, oauthrs.ProtectedResource{})
+	e.svc.cfg.ResourceClient = nil
+
+	assert.NotPanics(t, func() { assert.NoError(t, e.svc.checkResource(e.ctx(), e.resource)) })
+}
+
+func TestCheckResource_RefusesPlainHTTPOffLoopback(t *testing.T) {
+	e := newEnv(t, oauthrs.ProtectedResource{})
+	err := e.svc.checkResource(e.ctx(), "http://mcp.example.com/mcp")
+	assert.Equal(t, RefusedFailed, refusedReason(t, err))
+
+	err = e.svc.checkResource(e.ctx(), "http://localhost:8080/mcp")
+	assert.Equal(t, RefusedFailed, refusedReason(t, err))
+
+	assert.NoError(t, e.svc.checkResource(e.ctx(), e.resource), "http on a loopback address is accepted")
+	assert.True(t, resourceSchemeAllowed("https://mcp.example.com/mcp"))
+	assert.True(t, resourceSchemeAllowed("http://127.0.0.1:8080/mcp"))
+	assert.True(t, resourceSchemeAllowed("http://[::1]:8080/mcp"))
 }

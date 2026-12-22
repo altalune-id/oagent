@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -114,7 +116,33 @@ func (s *Service) providerFor(resource string, scopes []string) provider {
 	return p
 }
 
+func resourceSchemeAllowed(resource string) bool {
+	u, err := url.Parse(resource)
+	if err != nil {
+		return false
+	}
+	if u.Scheme == "https" {
+		return true
+	}
+	ip := net.ParseIP(u.Hostname())
+	return u.Scheme == "http" && ip != nil && ip.IsLoopback()
+}
+
+func (s *Service) resourceClient() *http.Client {
+	c := &http.Client{}
+	if s.cfg.ResourceClient != nil {
+		cp := *s.cfg.ResourceClient
+		c = &cp
+	}
+	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return c
+}
+
 func (s *Service) checkResource(ctx context.Context, resource string) error {
+	// SECURITY: RFC 9728 documents are fetched over https only, except on a loopback address.
+	if !resourceSchemeAllowed(resource) {
+		return refuse(RefusedFailed, fmt.Errorf("resource %q is not https", resource))
+	}
 	u, err := oauthrs.MetadataURL(resource)
 	if err != nil {
 		return refuse(RefusedFailed, err)
@@ -124,7 +152,7 @@ func (s *Service) checkResource(ctx context.Context, resource string) error {
 		return refuse(RefusedFailed, err)
 	}
 	req.Header.Set("Accept", "application/json")
-	resp, err := s.cfg.ResourceClient.Do(req)
+	resp, err := s.resourceClient().Do(req)
 	if err != nil {
 		return refuse(RefusedFailed, err)
 	}
