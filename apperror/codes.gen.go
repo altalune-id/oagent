@@ -99,6 +99,8 @@ const (
 	CodeMcpServerSecretRequired     Code = "MCS006"
 	CodeMcpServerSecretsUnavailable Code = "MCS007"
 	CodeMcpServerAuthRefused        Code = "MCS008"
+	CodeMcpServerReconnectNeeded    Code = "MCS010"
+	CodeMcpServerTokenUnavailable   Code = "MCS011"
 
 	CodeEndUserNotFound        Code = "EUS001"
 	CodeEndUserInvalidIdentity Code = "EUS002"
@@ -267,6 +269,8 @@ var kinds = map[Code]Kind{
 	CodeMcpServerSecretRequired:     KindInvalid,
 	CodeMcpServerSecretsUnavailable: KindFailedPrecondition,
 	CodeMcpServerAuthRefused:        KindFailedPrecondition,
+	CodeMcpServerReconnectNeeded:    KindFailedPrecondition,
+	CodeMcpServerTokenUnavailable:   KindFailedPrecondition,
 
 	CodeEndUserNotFound:        KindNotFound,
 	CodeEndUserInvalidIdentity: KindInvalid,

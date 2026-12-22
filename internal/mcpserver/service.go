@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -10,6 +11,7 @@ import (
 	"altalune.id/oagent/apperror"
 	"altalune.id/oagent/internal/kernel/db"
 	"altalune.id/oagent/internal/kernel/tenant"
+	"altalune.id/oagent/internal/oauthgrant"
 	"altalune.id/oagent/sealer"
 )
 
@@ -21,6 +23,7 @@ type Service struct {
 	sealer           sealer.Sealer
 	usage            Usage
 	projects         tenant.ProjectResolver
+	grants           Grants
 	prober           prober
 	allowInsecureURL bool
 }
@@ -45,6 +48,12 @@ func (s *Service) WithUsage(u Usage) *Service {
 // WithProjects makes Create refuse a project outside the org on ctx; nil skips the check.
 func (s *Service) WithProjects(r tenant.ProjectResolver) *Service {
 	s.projects = r
+	return s
+}
+
+// WithGrants lets OAuth servers ask g for their access tokens; without it they fail with a reconnect.
+func (s *Service) WithGrants(g Grants) *Service {
+	s.grants = g
 	return s
 }
 
@@ -113,7 +122,10 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, in Input, authValue 
 		if err != nil {
 			return err
 		}
-		if srv.AuthKind != AuthNone {
+		if srv.AuthKind == AuthOAuth && value != nil {
+			return &SecretRequiredError{Reason: SecretOAuthConnect}
+		}
+		if srv.AuthKind == AuthBearer || srv.AuthKind == AuthHeader {
 			if value == nil && (urlChanged || srv.AuthKind != oldKind) {
 				return &SecretRequiredError{Reason: SecretValueRequired}
 			}
@@ -122,6 +134,9 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, in Input, authValue 
 					return err
 				}
 			}
+		}
+		if err := s.endGrant(ctx, srv, oldKind, urlChanged); err != nil {
+			return err
 		}
 		return s.store.Save(ctx, srv)
 	})
@@ -134,7 +149,8 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, in Input, authValue 
 // Delete removes a server no published agent version uses.
 func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	err := s.uow.RunInTx(ctx, func(ctx context.Context) error {
-		if _, err := s.store.LockForUpdate(ctx, id); err != nil {
+		srv, err := s.store.LockForUpdate(ctx, id)
+		if err != nil {
 			return err
 		}
 		if s.usage != nil {
@@ -146,10 +162,60 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 				return &InUseError{}
 			}
 		}
+		if srv.AuthKind == AuthOAuth && s.grants != nil {
+			if err := s.grants.Delete(ctx, oauthgrant.Target{Kind: oauthgrant.TargetMCPServer, ID: srv.ID}); err != nil {
+				return err
+			}
+		}
 		return s.store.Delete(ctx, id)
 	})
 	if err != nil {
 		return s.errOrReport(ctx, "mcpserver: delete", err)
+	}
+	return nil
+}
+
+// ConnectCatalog creates or repoints the project's server for catalog listing in.CatalogID, in the unit of work on ctx.
+func (s *Service) ConnectCatalog(ctx context.Context, projectID uuid.UUID, in CatalogInput) (*Server, error) {
+	tc, err := tenant.From(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var srv *Server
+	err = s.uow.RunInTx(ctx, func(ctx context.Context) error {
+		cur, err := s.store.LockByCatalog(ctx, projectID, in.CatalogID)
+		if err != nil {
+			return err
+		}
+		if cur == nil {
+			if srv, err = NewCatalog(tc.OrgID, projectID, in, time.Now(), s.validateOpts()...); err != nil {
+				return err
+			}
+			return s.store.Save(ctx, srv)
+		}
+		repoint := Input{Name: cur.Name, URL: in.URL, AuthKind: AuthOAuth, TimeoutMS: cur.TimeoutMS, Trusted: cur.Trusted}
+		if _, err := cur.Update(repoint, time.Now(), s.validateOpts()...); err != nil {
+			return err
+		}
+		srv = cur
+		return s.store.Save(ctx, srv)
+	})
+	if err != nil {
+		return nil, s.errOrReport(ctx, "mcpserver: connect catalog", err)
+	}
+	return srv, nil
+}
+
+func (s *Service) endGrant(ctx context.Context, srv *Server, oldKind AuthKind, urlChanged bool) error {
+	if oldKind != AuthOAuth || s.grants == nil {
+		return nil
+	}
+	target := oauthgrant.Target{Kind: oauthgrant.TargetMCPServer, ID: srv.ID}
+	switch {
+	case srv.AuthKind != AuthOAuth:
+		return s.grants.Delete(ctx, target)
+	case urlChanged:
+		return s.grants.Revoke(ctx, target, oauthgrant.ReasonURLChanged)
 	}
 	return nil
 }
@@ -177,9 +243,22 @@ func (s *Service) Open(ctx context.Context, id uuid.UUID) (*Server, string, erro
 }
 
 // SECURITY: the only place a server's credential is opened; every call that carries it asks here, each time.
-func (s *Service) credential(_ context.Context, srv *Server) (string, error) {
-	if srv.AuthKind == AuthNone {
+func (s *Service) credential(ctx context.Context, srv *Server) (string, error) {
+	switch srv.AuthKind {
+	case AuthNone:
 		return "", nil
+	case AuthOAuth:
+		if s.grants == nil {
+			return "", &ReconnectNeededError{Reason: string(oauthgrant.ReasonIssuerChanged)}
+		}
+		token, err := s.grants.AccessToken(ctx, oauthgrant.Target{Kind: oauthgrant.TargetMCPServer, ID: srv.ID}, srv.URL)
+		if err != nil {
+			if e, ok := errors.AsType[*oauthgrant.ReconnectNeededError](err); ok {
+				return "", &ReconnectNeededError{Reason: string(e.Reason), Cause: err}
+			}
+			return "", &TokenUnavailableError{Cause: err}
+		}
+		return token, nil
 	}
 	return openAuth(s.sealer, srv.OrgID, srv.ID, srv.AuthSealed)
 }

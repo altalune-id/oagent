@@ -25,4 +25,6 @@ type Writer interface {
 	Delete(ctx context.Context, id uuid.UUID) error
 	LockForUpdate(ctx context.Context, id uuid.UUID) (*Server, error)
 	LockShared(ctx context.Context, ids []uuid.UUID) error
+	// LockByCatalog loads the project's server of a catalog listing FOR UPDATE; absent is nil, nil.
+	LockByCatalog(ctx context.Context, projectID uuid.UUID, catalogID string) (*Server, error)
 }

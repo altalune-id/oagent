@@ -221,6 +221,8 @@ func kindFromProto(k mcpserverv1.McpServerAuthKind) AuthKind {
 		return AuthBearer
 	case mcpserverv1.McpServerAuthKind_MCP_SERVER_AUTH_KIND_HEADER:
 		return AuthHeader
+	case mcpserverv1.McpServerAuthKind_MCP_SERVER_AUTH_KIND_OAUTH:
+		return AuthOAuth
 	default:
 		return ""
 	}
@@ -234,6 +236,8 @@ func kindToProto(k AuthKind) mcpserverv1.McpServerAuthKind {
 		return mcpserverv1.McpServerAuthKind_MCP_SERVER_AUTH_KIND_BEARER
 	case AuthHeader:
 		return mcpserverv1.McpServerAuthKind_MCP_SERVER_AUTH_KIND_HEADER
+	case AuthOAuth:
+		return mcpserverv1.McpServerAuthKind_MCP_SERVER_AUTH_KIND_OAUTH
 	default:
 		return mcpserverv1.McpServerAuthKind_MCP_SERVER_AUTH_KIND_UNSPECIFIED
 	}
@@ -266,5 +270,6 @@ func serverToProto(srv *Server, orgPublicID, projectPublicID string) *mcpserverv
 		Trusted:    srv.Trusted,
 		CreatedAt:  timestamppb.New(srv.CreatedAt),
 		UpdatedAt:  timestamppb.New(srv.UpdatedAt),
+		CatalogId:  srv.CatalogID,
 	}
 }

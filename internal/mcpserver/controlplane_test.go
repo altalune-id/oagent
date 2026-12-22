@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
@@ -194,4 +195,28 @@ func TestMcpServerMCPTools_NeverTakeASecret(t *testing.T) {
 	assert.ElementsMatch(t, []string{"mcp_server_get", "mcp_server_list", "mcp_server_delete", "mcp_server_tools"}, names)
 	assert.NotContains(t, names, "mcp_server_create")
 	assert.NotContains(t, names, "mcp_server_update")
+}
+
+func TestServerToProto_OAuth(t *testing.T) {
+	f := newCPFixture(t)
+	srv, err := mcpserver.NewCatalog(f.orgID, f.projectID, mcpserver.CatalogInput{CatalogID: "yasaku", Name: "yasaku", URL: "https://yasaku.example.com/mcp"}, time.Now())
+	require.NoError(t, err)
+	f.store.Servers = map[uuid.UUID]*mcpserver.Server{srv.ID: srv}
+
+	got, err := f.client.GetMcpServer(context.Background(), connect.NewRequest(&mcpserverv1.GetMcpServerRequest{Id: srv.PublicID}))
+	require.NoError(t, err)
+	m := got.Msg.GetMcpServer()
+	assert.Equal(t, mcpserverv1.McpServerAuthKind_MCP_SERVER_AUTH_KIND_OAUTH, m.GetAuthKind())
+	assert.Equal(t, "yasaku", m.GetCatalogId())
+	assert.False(t, m.GetAuthSet())
+
+	upd := &mcpserverv1.UpdateMcpServerRequest{Id: srv.PublicID, Url: srv.URL, AuthKind: mcpserverv1.McpServerAuthKind_MCP_SERVER_AUTH_KIND_OAUTH, TimeoutMs: 8000}
+	updated, err := f.client.UpdateMcpServer(context.Background(), connect.NewRequest(upd))
+	require.NoError(t, err)
+	assert.Equal(t, mcpserverv1.McpServerAuthKind_MCP_SERVER_AUTH_KIND_OAUTH, updated.Msg.GetMcpServer().GetAuthKind(), "an edit keeps the OAuth kind")
+
+	req := createReq(f.orgPub, f.projectPub)
+	req.Name, req.AuthKind = "hand", mcpserverv1.McpServerAuthKind_MCP_SERVER_AUTH_KIND_OAUTH
+	_, err = f.client.CreateMcpServer(context.Background(), connect.NewRequest(req))
+	require.Error(t, err, "OAuth servers are connected from Integrations")
 }

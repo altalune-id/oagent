@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -19,6 +20,7 @@ import (
 	"altalune.id/oagent/internal/knowledge"
 	"altalune.id/oagent/internal/mcpserver"
 	"altalune.id/oagent/internal/modelprovider"
+	"altalune.id/oagent/internal/oauthgrant"
 	"altalune.id/oagent/internal/run"
 	"altalune.id/oagent/internal/testutil/fakes"
 	"altalune.id/oagent/internal/webtool"
@@ -188,6 +190,31 @@ func TestRunServers_OpenTheCredential(t *testing.T) {
 	}, got)
 	_, err = runServers{servers: svc}.Open(ctx, uuid.New())
 	assert.Error(t, err)
+}
+
+type fakeGrants struct{ token string }
+
+func (g fakeGrants) AccessToken(context.Context, oauthgrant.Target, string) (string, error) {
+	return g.token, nil
+}
+
+func (fakeGrants) Revoke(context.Context, oauthgrant.Target, oauthgrant.Reason) error { return nil }
+
+func (fakeGrants) Delete(context.Context, oauthgrant.Target) error { return nil }
+
+func TestRunServers_OAuthServerSendsABearer(t *testing.T) {
+	orgID := uuid.New()
+	ctx := tenant.Into(context.Background(), tenant.Context{OrgID: orgID})
+	srv, err := mcpserver.NewCatalog(orgID, uuid.New(), mcpserver.CatalogInput{CatalogID: "yasaku", Name: "yasaku", URL: "https://yasaku.example.com/mcp"}, time.Now())
+	require.NoError(t, err)
+	store := &fakes.MCPServerStore{Servers: map[uuid.UUID]*mcpserver.Server{srv.ID: srv}}
+	svc := mcpserver.NewService(store, fakes.Transactor{}, apperror.NewReporter(nil, false).Unexpected).WithGrants(fakeGrants{token: "access-tok"})
+
+	got, err := runServers{servers: svc}.Open(ctx, srv.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "bearer", got.AuthKind)
+	assert.Equal(t, "access-tok", got.AuthValue)
+	assert.Equal(t, "https://yasaku.example.com/mcp", got.URL)
 }
 
 func TestBuildRuntime(t *testing.T) {

@@ -140,3 +140,5 @@ ROL002 RoleAlreadyExists
 ROL003 RoleInUse
 ROL004 RoleInvalidPermission
 ROL005 RoleSystemOrg
+MCS010 McpServerReconnectNeeded
+MCS011 McpServerTokenUnavailable

@@ -23,7 +23,21 @@ const (
 	AuthNone   AuthKind = "none"
 	AuthBearer AuthKind = "bearer"
 	AuthHeader AuthKind = "header"
+	AuthOAuth  AuthKind = "oauth"
 )
+
+// Wire is how the credential goes out on the wire: an OAuth access token is a bearer token.
+func (k AuthKind) Wire() AuthKind {
+	if k == AuthOAuth {
+		return AuthBearer
+	}
+	return k
+}
+
+// CatalogInput is a catalog listing's server: the listing id, the server name and its MCP endpoint.
+type CatalogInput struct {
+	CatalogID, Name, URL string
+}
 
 // Input is the editable part of a server; Update ignores Name, the tool prefix, which never changes.
 type Input struct {
@@ -42,8 +56,10 @@ type Server struct {
 	URL                  string
 	AuthKind             AuthKind
 	// AuthHeader is the header name when AuthKind is AuthHeader, empty for the other kinds.
-	AuthHeader           string
-	AuthSealed           []byte
+	AuthHeader string
+	AuthSealed []byte
+	// CatalogID is the catalog listing the server was connected from, empty unless AuthKind is AuthOAuth.
+	CatalogID            string
 	TimeoutMS            int32
 	Trusted              bool
 	CreatedAt, UpdatedAt time.Time
@@ -74,6 +90,9 @@ func resolveValidateOpts(opts []ValidateOption) validateOpts {
 
 // New enforces creation invariants and returns a server without a sealed credential.
 func New(orgID, projectID uuid.UUID, in Input, now time.Time, opts ...ValidateOption) (*Server, error) {
+	if in.AuthKind == AuthOAuth {
+		return nil, &SecretRequiredError{Reason: SecretOAuthConnect}
+	}
 	u, header, err := validate(in, resolveValidateOpts(opts))
 	if err != nil {
 		return nil, err
@@ -103,8 +122,37 @@ func New(orgID, projectID uuid.UUID, in Input, now time.Time, opts ...ValidateOp
 	}, nil
 }
 
+// NewCatalog builds the OAuth server of a catalog listing; the grant is attached by the connect flow, never here.
+func NewCatalog(orgID, projectID uuid.UUID, in CatalogInput, now time.Time, opts ...ValidateOption) (*Server, error) {
+	u, _, err := validate(Input{Name: in.Name, URL: in.URL, AuthKind: AuthOAuth}, resolveValidateOpts(opts))
+	if err != nil {
+		return nil, err
+	}
+	publicID, err := nanoid.New(21)
+	if err != nil {
+		return nil, err
+	}
+	now = now.UTC()
+	return &Server{
+		ID:        uuid.Must(uuid.NewV7()),
+		PublicID:  publicID,
+		OrgID:     orgID,
+		ProjectID: projectID,
+		Name:      strings.TrimSpace(in.Name),
+		URL:       u,
+		AuthKind:  AuthOAuth,
+		CatalogID: in.CatalogID,
+		TimeoutMS: RecommendedTimeoutMS,
+		CreatedAt: now,
+		UpdatedAt: now,
+	}, nil
+}
+
 // Update re-validates the editable fields but the name, keeps the sealed credential, and reports whether the URL changed.
 func (s *Server) Update(in Input, now time.Time, opts ...ValidateOption) (urlChanged bool, err error) {
+	if in.AuthKind == AuthOAuth && s.AuthKind != AuthOAuth {
+		return false, &SecretRequiredError{Reason: SecretOAuthConnect}
+	}
 	u, header, err := validate(in, resolveValidateOpts(opts))
 	if err != nil {
 		return false, err
@@ -117,8 +165,11 @@ func (s *Server) Update(in Input, now time.Time, opts ...ValidateOption) (urlCha
 	s.URL = u
 	s.AuthKind = in.AuthKind
 	s.AuthHeader = header
-	if in.AuthKind == AuthNone {
+	if in.AuthKind == AuthNone || in.AuthKind == AuthOAuth {
 		s.AuthSealed = nil
+	}
+	if in.AuthKind != AuthOAuth {
+		s.CatalogID = ""
 	}
 	s.TimeoutMS = timeout
 	s.Trusted = in.Trusted

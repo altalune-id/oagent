@@ -40,6 +40,11 @@ func TestCredential_IsTheOnlyPlaceAnAuthValueIsOpened(t *testing.T) {
 	assert.Equal(t, map[string]int{"credential": 1}, callersOf(t, "openAuth"))
 }
 
+// SECURITY: a second place that asks the grant for a token would skip whatever the one resolution point does.
+func TestCredential_IsTheOnlyPlaceAGrantTokenIsRequested(t *testing.T) {
+	assert.Equal(t, map[string]int{"credential": 1}, callersOf(t, "AccessToken"))
+}
+
 func callersOf(t *testing.T, name string) map[string]int {
 	t.Helper()
 	files, err := filepath.Glob("*.go")
@@ -58,8 +63,15 @@ func callersOf(t *testing.T, name string) map[string]int {
 			}
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
 				if call, ok := n.(*ast.CallExpr); ok {
-					if id, ok := call.Fun.(*ast.Ident); ok && id.Name == name {
-						out[fn.Name.Name]++
+					switch f := call.Fun.(type) {
+					case *ast.Ident:
+						if f.Name == name {
+							out[fn.Name.Name]++
+						}
+					case *ast.SelectorExpr:
+						if f.Sel.Name == name {
+							out[fn.Name.Name]++
+						}
 					}
 				}
 				return true

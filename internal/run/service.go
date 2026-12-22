@@ -581,6 +581,9 @@ func (s *Service) serverGone(ctx context.Context, v *AgentVersion) (bool, error)
 			if errors.Is(err, ErrResourceGone) {
 				return true, nil
 			}
+			if code := domainCode(err); code == apperror.CodeMcpServerReconnectNeeded || code == apperror.CodeMcpServerTokenUnavailable {
+				continue
+			}
 			return false, err
 		}
 	}

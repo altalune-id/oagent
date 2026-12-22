@@ -34,6 +34,7 @@ const (
 	McpServerAuthKind_MCP_SERVER_AUTH_KIND_NONE        McpServerAuthKind = 1
 	McpServerAuthKind_MCP_SERVER_AUTH_KIND_BEARER      McpServerAuthKind = 2
 	McpServerAuthKind_MCP_SERVER_AUTH_KIND_HEADER      McpServerAuthKind = 3
+	McpServerAuthKind_MCP_SERVER_AUTH_KIND_OAUTH       McpServerAuthKind = 4
 )
 
 // Enum value maps for McpServerAuthKind.
@@ -43,12 +44,14 @@ var (
 		1: "MCP_SERVER_AUTH_KIND_NONE",
 		2: "MCP_SERVER_AUTH_KIND_BEARER",
 		3: "MCP_SERVER_AUTH_KIND_HEADER",
+		4: "MCP_SERVER_AUTH_KIND_OAUTH",
 	}
 	McpServerAuthKind_value = map[string]int32{
 		"MCP_SERVER_AUTH_KIND_UNSPECIFIED": 0,
 		"MCP_SERVER_AUTH_KIND_NONE":        1,
 		"MCP_SERVER_AUTH_KIND_BEARER":      2,
 		"MCP_SERVER_AUTH_KIND_HEADER":      3,
+		"MCP_SERVER_AUTH_KIND_OAUTH":       4,
 	}
 )
 
@@ -93,9 +96,11 @@ type McpServer struct {
 	AuthSet    bool   `protobuf:"varint,8,opt,name=auth_set,json=authSet,proto3" json:"auth_set,omitempty"`
 	TimeoutMs  int32  `protobuf:"varint,9,opt,name=timeout_ms,json=timeoutMs,proto3" json:"timeout_ms,omitempty"`
 	// trusted lets the server's read-only hints skip approval.
-	Trusted       bool                   `protobuf:"varint,10,opt,name=trusted,proto3" json:"trusted,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	Trusted   bool                   `protobuf:"varint,10,opt,name=trusted,proto3" json:"trusted,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// catalog_id is the Integrations listing the server was connected from, empty for a server added by hand.
+	CatalogId     string `protobuf:"bytes,13,opt,name=catalog_id,json=catalogId,proto3" json:"catalog_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -212,6 +217,13 @@ func (x *McpServer) GetUpdatedAt() *timestamppb.Timestamp {
 		return x.UpdatedAt
 	}
 	return nil
+}
+
+func (x *McpServer) GetCatalogId() string {
+	if x != nil {
+		return x.CatalogId
+	}
+	return ""
 }
 
 // McpServerTool is one tool a server offers; require_approval is the suggested default, the inverse of read_only.
@@ -1012,7 +1024,7 @@ var File_mcpserver_v1_mcpserver_proto protoreflect.FileDescriptor
 
 const file_mcpserver_v1_mcpserver_proto_rawDesc = "" +
 	"\n" +
-	"\x1cmcpserver/v1/mcpserver.proto\x12\fmcpserver.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x18mcp/v1/annotations.proto\x1a\x15oagent/v1/rules.proto\"\xa0\x03\n" +
+	"\x1cmcpserver/v1/mcpserver.proto\x12\fmcpserver.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/protobuf/struct.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x18mcp/v1/annotations.proto\x1a\x15oagent/v1/rules.proto\"\xbf\x03\n" +
 	"\tMcpServer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06org_id\x18\x02 \x01(\tR\x05orgId\x12\x1d\n" +
@@ -1031,7 +1043,9 @@ const file_mcpserver_v1_mcpserver_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xe7\x01\n" +
+	"updated_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1d\n" +
+	"\n" +
+	"catalog_id\x18\r \x01(\tR\tcatalogId\"\xe7\x01\n" +
 	"\rMcpServerTool\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x1b\n" +
@@ -1101,12 +1115,13 @@ const file_mcpserver_v1_mcpserver_proto_rawDesc = "" +
 	"\x19ListMcpServerToolsRequest\x12\x1c\n" +
 	"\x02id\x18\x01 \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\x88\xe42\x01R\x02id\"O\n" +
 	"\x1aListMcpServerToolsResponse\x121\n" +
-	"\x05tools\x18\x01 \x03(\v2\x1b.mcpserver.v1.McpServerToolR\x05tools*\x9a\x01\n" +
+	"\x05tools\x18\x01 \x03(\v2\x1b.mcpserver.v1.McpServerToolR\x05tools*\xba\x01\n" +
 	"\x11McpServerAuthKind\x12$\n" +
 	" MCP_SERVER_AUTH_KIND_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19MCP_SERVER_AUTH_KIND_NONE\x10\x01\x12\x1f\n" +
 	"\x1bMCP_SERVER_AUTH_KIND_BEARER\x10\x02\x12\x1f\n" +
-	"\x1bMCP_SERVER_AUTH_KIND_HEADER\x10\x032\xde\v\n" +
+	"\x1bMCP_SERVER_AUTH_KIND_HEADER\x10\x03\x12\x1e\n" +
+	"\x1aMCP_SERVER_AUTH_KIND_OAUTH\x10\x042\xde\v\n" +
 	"\x10McpServerService\x12^\n" +
 	"\x0fCreateMcpServer\x12$.mcpserver.v1.CreateMcpServerRequest\x1a%.mcpserver.v1.CreateMcpServerResponse\x12\xe8\x02\n" +
 	"\fGetMcpServer\x12!.mcpserver.v1.GetMcpServerRequest\x1a\".mcpserver.v1.GetMcpServerResponse\"\x90\x02\xca\xf3\x18\x8b\x02\n" +
