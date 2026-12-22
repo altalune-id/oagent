@@ -19,15 +19,22 @@ import (
 	"altalune.id/oagent/apperror"
 	authv1 "altalune.id/oagent/gen/go/auth/v1"
 	authv1connect "altalune.id/oagent/gen/go/auth/v1/authv1connect"
+	"altalune.id/oagent/internal/apiclient"
 	"altalune.id/oagent/internal/auth"
 	"altalune.id/oagent/internal/kernel/session"
 	"altalune.id/oagent/internal/render"
 )
 
+type principalCall struct {
+	url       string
+	principal auth.CLIPrincipal
+}
+
 type memProfiles struct {
-	s     *auth.CLISession
-	url   string
-	saved int
+	s          *auth.CLISession
+	url        string
+	saved      int
+	principals []principalCall
 }
 
 func (m *memProfiles) Target(*cobra.Command) (string, string, error) {
@@ -48,6 +55,14 @@ func (m *memProfiles) Current(*cobra.Command) (string, *auth.CLISession, error) 
 func (m *memProfiles) Save(_ *cobra.Command, s auth.CLISession) error {
 	m.s = &s
 	m.saved++
+	return nil
+}
+
+func (m *memProfiles) SetPrincipal(_ *cobra.Command, url string, p auth.CLIPrincipal) error {
+	m.principals = append(m.principals, principalCall{url: url, principal: p})
+	if m.s != nil {
+		m.s.Principal = p
+	}
 	return nil
 }
 
@@ -77,6 +92,8 @@ type authHarness struct {
 	sessionErr  error
 	sessionURL  string
 	sessionSID  string
+	cred        apiclient.Credential
+	open        auth.BrowserFn
 }
 
 func newAuthHarness(profiles *memProfiles) *authHarness {
@@ -93,10 +110,11 @@ func (h *authHarness) run(t *testing.T, stdin string, args ...string) (stdout, s
 		func(*cobra.Command) (authv1connect.AuthServiceClient, bool, error) {
 			return h.client, h.fromProfile, h.clientErr
 		},
-		func(_ *cobra.Command, url, sid string) (authv1connect.AuthServiceClient, error) {
-			h.sessionURL, h.sessionSID = url, sid
+		func(_ *cobra.Command, url string, cred apiclient.Credential) (authv1connect.AuthServiceClient, error) {
+			h.sessionURL, h.sessionSID, h.cred = url, cred.Session, cred
 			return h.client, h.sessionErr
 		},
+		h.open,
 	)
 	out, errOut := new(bytes.Buffer), new(bytes.Buffer)
 	cmd.SetIn(strings.NewReader(stdin))
@@ -120,14 +138,25 @@ func TestWhoami_RefreshesOnlyTheProfileItUsed(t *testing.T) {
 	profiles := &memProfiles{s: &auth.CLISession{URL: "http://oagent.test", Session: "sid"}}
 
 	runAuth(t, profiles, false, "whoami")
-	assert.Zero(t, profiles.saved, "a token credential leaves the profile alone")
+	assert.Empty(t, profiles.principals, "a token credential leaves the profile alone")
 
 	out := runAuth(t, profiles, true, "whoami")
-	assert.Equal(t, 1, profiles.saved)
+	assert.Len(t, profiles.principals, 1)
 	assert.Equal(t, "acme", profiles.s.Principal.ActiveOrgSlug)
 	assert.Equal(t, "sid", profiles.s.Session)
 	assert.Contains(t, out, "ada@example.com")
 	assert.NotContains(t, out, "sid")
+}
+
+func TestWhoami_KeepsARotatedToken(t *testing.T) {
+	profiles := &memProfiles{s: &auth.CLISession{URL: "http://oagent.test", Token: &auth.CLIToken{Access: "a", Refresh: "r"}}}
+
+	runAuth(t, profiles, true, "whoami")
+
+	assert.Zero(t, profiles.saved, "whoami never writes a profile back")
+	require.Len(t, profiles.principals, 1)
+	assert.Equal(t, "http://oagent.test", profiles.principals[0].url)
+	assert.Equal(t, auth.CLIPrincipal{Source: "local", Email: "ada@example.com", ActiveOrgSlug: "acme"}, profiles.principals[0].principal)
 }
 
 func TestWhoami_FromProfileWithoutSessionSavesNothing(t *testing.T) {
@@ -161,6 +190,10 @@ func newLoginServer(t *testing.T, handle func(w http.ResponseWriter, r *http.Req
 		w.WriteHeader(http.StatusOK)
 	})
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/.well-known/") {
+			http.NotFound(w, r)
+			return
+		}
 		s.path = r.Method + " " + r.URL.Path
 		s.contentType = r.Header.Get("Content-Type")
 		s.accept = r.Header.Get("Accept")
@@ -206,16 +239,16 @@ func TestLogin_SavesSessionAndWhoamiPrincipal(t *testing.T) {
 	assert.Equal(t, "application/json", srv.accept)
 	assert.Equal(t, map[string]string{"email": "ada@example.com", "password": "correct horse battery"}, srv.form)
 
-	assert.Equal(t, srv.URL+"/", h.sessionURL)
+	assert.Equal(t, srv.URL, h.sessionURL)
 	assert.Equal(t, "signed-sid", h.sessionSID)
 
 	require.NotNil(t, profiles.s)
-	assert.Equal(t, srv.URL+"/", profiles.s.URL)
+	assert.Equal(t, srv.URL, profiles.s.URL)
 	assert.Equal(t, "signed-sid", profiles.s.Session)
 	assert.True(t, loginExpires.Equal(profiles.s.ExpiresAt))
 	assert.Equal(t, auth.CLIPrincipal{Source: "local", Email: "ada@example.com", ActiveOrgSlug: "acme"}, profiles.s.Principal)
 
-	assert.Equal(t, "Signed in to "+srv.URL+"/ as ada@example.com (profile dev)\n", out)
+	assert.Equal(t, "Signed in to "+srv.URL+" as ada@example.com (profile dev)\n", out)
 	assert.Empty(t, errOut)
 	assert.NotContains(t, out+errOut, "correct horse battery")
 	assert.NotContains(t, out+errOut, "signed-sid")
@@ -281,13 +314,6 @@ func TestLogin_Failures(t *testing.T) {
 			},
 		},
 		{
-			name: "password sign-in off",
-			handle: func(w http.ResponseWriter, _ *http.Request) {
-				http.Error(w, "server detail", http.StatusMethodNotAllowed)
-			},
-			wantErr: "password sign-in is off on this server",
-		},
-		{
 			name: "other status hides the body",
 			handle: func(w http.ResponseWriter, _ *http.Request) {
 				http.Error(w, "server detail", http.StatusInternalServerError)
@@ -330,6 +356,50 @@ func TestLogin_Failures(t *testing.T) {
 	}
 }
 
+func TestLogin_PasswordOffNamesAPIKeysOrTheBrowser(t *testing.T) {
+	off := func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/.well-known/") {
+			resource := "http://" + r.Host + "/api"
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"resource": resource, "authorization_servers": []string{"https://issuer.example.test"}, "cli_client_id": "cli",
+			})
+			return
+		}
+		http.Error(w, "server detail", http.StatusMethodNotAllowed)
+	}
+	noClient := func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/.well-known/") {
+			http.NotFound(w, r)
+			return
+		}
+		http.Error(w, "server detail", http.StatusNotFound)
+	}
+	tests := []struct {
+		name    string
+		handle  http.HandlerFunc
+		wantErr func(url string) string
+	}{
+		{name: "names a CLI client", handle: off, wantErr: func(u string) string {
+			return "login: password sign-in is off on " + u + "; run oagent auth login without --email or --password-stdin to sign in through the browser"
+		}},
+		{name: "names none", handle: noClient, wantErr: func(u string) string {
+			return "login: password sign-in is off on " + u + " and it names no CLI client; create an API key in the console and pass it with --token"
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := httptest.NewServer(tt.handle)
+			t.Cleanup(srv.Close)
+			profiles := &memProfiles{url: srv.URL}
+
+			_, _, err := newAuthHarness(profiles).run(t, "pw\n", "login", "--email", "ada@example.com")
+			require.EqualError(t, err, tt.wantErr(srv.URL))
+			assert.True(t, auth.IsPasswordLoginOffError(err))
+			assert.Zero(t, profiles.saved)
+		})
+	}
+}
+
 func TestLogin_ServerUnreachable(t *testing.T) {
 	srv := httptest.NewServer(http.NotFoundHandler())
 	srv.Close()
@@ -358,7 +428,8 @@ func TestLogin_ReadErrors(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			profiles := &memProfiles{}
+			srv := newLoginServer(t, loginOK)
+			profiles := &memProfiles{url: srv.URL}
 			_, _, err := newAuthHarness(profiles).run(t, tt.stdin, tt.args...)
 			require.ErrorContains(t, err, tt.wantErr)
 			assert.Zero(t, profiles.saved)
@@ -376,6 +447,18 @@ func TestLogout_EndsServerSessionAndRemovesProfile(t *testing.T) {
 	assert.Equal(t, "signed-sid", srv.cookie)
 	assert.Nil(t, profiles.s)
 	assert.Equal(t, "Signed out of "+srv.URL+"/ (profile dev)\n", out)
+	assert.Empty(t, errOut)
+}
+
+func TestLogout_TokenProfileSkipsTheServerSessionCall(t *testing.T) {
+	srv := newLoginServer(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusSeeOther) })
+	profiles := &memProfiles{s: &auth.CLISession{URL: srv.URL, Token: &auth.CLIToken{Access: "a", Refresh: "r"}}}
+
+	out, errOut, err := newAuthHarness(profiles).run(t, "", "logout")
+	require.NoError(t, err)
+	assert.Empty(t, srv.path, "no session cookie to end")
+	assert.Nil(t, profiles.s)
+	assert.Equal(t, "Signed out of "+srv.URL+" (profile dev)\n", out)
 	assert.Empty(t, errOut)
 }
 

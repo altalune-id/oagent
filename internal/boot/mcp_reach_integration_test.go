@@ -26,7 +26,6 @@ var unexercisedTools = map[string]string{
 	"knowledge_source_create_url": "the fixture enables no knowledge backend",
 	"knowledge_source_refresh":    "the seeded source is an upload, which never refreshes",
 	"memory_store_create":         "the probe names a memory backend the fixture does not enable",
-	"agent_publish":               "the seeded agent's config has no provider",
 	"agent_update_draft":          "the probe sends no config",
 	"approval_decide":             "the seeded approval is on an API thread, which its app answers",
 }

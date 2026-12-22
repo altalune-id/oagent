@@ -71,6 +71,11 @@ func (f *PublicIDs) MemoryStorePublicID(_ context.Context, id uuid.UUID) (public
 	return f.optionalPublicID(kindStore, id)
 }
 
+// AgentURL implements agent.Refs.
+func (f *PublicIDs) AgentURL(_ context.Context, _, _ uuid.UUID, agentSlug string) (string, error) {
+	return "/console/o/org/projects/project/agents/" + agentSlug, nil
+}
+
 // KnowledgeSourceID implements agent.Refs; it answers the source's project.
 func (f *PublicIDs) KnowledgeSourceID(_ context.Context, publicID string) (id, projectID uuid.UUID, ok bool, err error) {
 	r, ok, err := f.find(kindSource, publicID)

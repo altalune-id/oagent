@@ -333,9 +333,9 @@ func TestScopesFromContext(t *testing.T) {
 		{name: "system holds what a key may", p: new(session.System(uuid.New())), want: keyHeld},
 		{name: "basic", p: &session.Principal{Source: session.SourceBasic, Operator: true}, want: notPerson},
 		{name: "org key with agent:read", p: &session.Principal{Source: session.SourceAPIKey, Scopes: []string{scope.AgentRead}},
-			want: []string{authz.AnyAuthenticated, scope.AgentRead}},
+			want: []string{authz.AnyAuthenticated, authz.NoToken, scope.AgentRead}},
 		{name: "personal key keeps its intersected scopes", p: &session.Principal{Source: session.SourceAPIKey, OwnerID: uuid.New(), Scopes: []string{scope.AgentRead, scope.WebhookRead}},
-			want: []string{authz.AnyAuthenticated, scope.AgentRead, scope.WebhookRead}},
+			want: []string{authz.AnyAuthenticated, authz.NoToken, scope.AgentRead, scope.WebhookRead}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -355,4 +355,16 @@ func TestScopesFromContext_MemberHasNoOrgWrite(t *testing.T) {
 	assert.NotContains(t, got, scope.ProjectWrite)
 	assert.Contains(t, got, scope.AgentWrite)
 	assert.Contains(t, got, authz.AnyAuthenticated)
+}
+
+func TestScopesFromContext_NoToken(t *testing.T) {
+	org := uuid.New()
+	with := func(p session.Principal) []string {
+		return ScopesFromContext(session.PrincipalInto(context.Background(), p))
+	}
+	token := with(session.Principal{Source: session.SourceToken, UserID: uuid.New(), ActiveOrgID: org, Orgs: map[uuid.UUID][]string{org: {scope.AgentWrite}}})
+	assert.NotContains(t, token, authz.NoToken)
+	assert.Contains(t, with(session.Principal{Source: session.SourceLocal, UserID: uuid.New(), ActiveOrgID: org}), authz.NoToken)
+	assert.Contains(t, with(session.Principal{Source: session.SourceAPIKey, KeyID: uuid.New(), ActiveOrgID: org}), authz.NoToken)
+	assert.Contains(t, with(session.System(org)), authz.NoToken)
 }

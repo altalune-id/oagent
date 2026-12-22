@@ -120,6 +120,19 @@ func (p publicIDs) IDByPublicID(ctx context.Context, publicID string) (uuid.UUID
 	return o.ID, nil
 }
 
+// AgentURL serves agent.Refs.
+func (p publicIDs) AgentURL(ctx context.Context, orgID, projectID uuid.UUID, agentSlug string) (string, error) {
+	o, err := p.orgs.Get(ctx, orgID)
+	if err != nil {
+		return "", err
+	}
+	pr, err := p.projects.Get(ctx, projectID)
+	if err != nil {
+		return "", err
+	}
+	return p.console + "/o/" + url.PathEscape(o.Slug) + "/projects/" + url.PathEscape(pr.Slug) + "/agents/" + url.PathEscape(agentSlug), nil
+}
+
 func (p publicIDs) OrgPublicID(ctx context.Context, id uuid.UUID) (string, error) {
 	o, err := p.orgs.Get(ctx, id)
 	if err != nil {

@@ -3,11 +3,15 @@ package boot
 import (
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"github.com/altalune-id/oidcrp"
 
 	"altalune.id/oagent/apperror"
 	"altalune.id/oagent/config"
@@ -31,6 +35,7 @@ import (
 	"altalune.id/oagent/internal/web/layout"
 	"altalune.id/oagent/internal/web/middleware"
 	rootmcp "altalune.id/oagent/mcp"
+	"altalune.id/oagent/scope"
 )
 
 const requestDeadline = 10 * time.Second
@@ -127,10 +132,56 @@ func buildConsoleGate(cfg config.Config, svcs *Services) func(http.Handler) http
 	return auth.ConsoleGate(cfg.HTTP.BasePath, nil)
 }
 
+func apiAudience(cfg config.Config) string {
+	if cfg.API.Audience != "" {
+		return cfg.API.Audience
+	}
+	return publicBase(cfg.HTTP) + "/api"
+}
+
+// SECURITY: RFC 8707: pinned to the API audience, so a token minted for another resource is refused; nil without oidc.issuer.
+func buildAPITokens(cfg config.Config, client *http.Client) (tokens.Verifier, error) {
+	if !cfg.OIDC.Enabled() {
+		return nil, nil
+	}
+	tc := tokens.Config{Issuer: cfg.OIDC.Issuer, Audience: apiAudience(cfg), ClockSkew: cfg.MCP.ClockSkew}
+	return tokens.NewVerifier(tc, oidcrp.NewKeySource(cfg.OIDC.Issuer, client))
+}
+
+// NOTE: nil without oidc.issuer; the RFC 9728 document is mounted at the root, outside http.basePath, as RFC 9728 Section 3.1 places it.
+func buildAPIResource(cfg config.Config, log *slog.Logger) (map[string]http.Handler, error) {
+	if !cfg.OIDC.Enabled() {
+		return nil, nil
+	}
+	r, err := tokens.NewResource(apiAudience(cfg))
+	if err != nil {
+		return nil, fmt.Errorf("boot: api resource: %w", err)
+	}
+	log.Info("boot: api oauth on",
+		"audience", r.Identifier, "metadata", r.MetadataPath, "issuer", cfg.OIDC.Issuer, "cli_client", cfg.OIDC.CLIClientID != "")
+	return map[string]http.Handler{r.MetadataPath: r.CLIMetadataHandler(cfg.OIDC.Issuer, apiScopes(), cfg.OIDC.CLIClientID)}, nil
+}
+
+// SECURITY: only scopes a token may hold are offered; markers such as authz.NoToken drop out through scope.Valid.
+func apiScopes() []string {
+	out := map[string]struct{}{}
+	for _, perms := range permission.Table() {
+		for _, s := range perms {
+			if scope.Valid(s) && scope.Holds(s, scope.HolderPerson) {
+				out[s] = struct{}{}
+			}
+		}
+	}
+	return slices.Sorted(maps.Keys(out))
+}
+
 func apiChain(svcs *Services) authn.Chain {
 	chain := authn.Chain{svcs.KeyAuthn}
 	if svcs.Caps.LocalLogin {
 		chain = append(chain, auth.SessionAuthenticator{Sessions: svcs.Sessions, Auth: svcs.Auth})
+	}
+	if svcs.APITokens != nil {
+		chain = append(chain, auth.TokenAuthenticator{Verifier: svcs.APITokens, Auth: svcs.Auth})
 	}
 	if svcs.Caps.BasicAuth {
 		chain = append(chain, auth.BasicAuthenticator{Auth: svcs.Auth})
@@ -284,18 +335,18 @@ func buildSessionMiddleware(basePath string, svcs *Services, unexpected apperror
 }
 
 type httpSurfaces struct {
-	log        *slog.Logger
-	unexpected apperror.UnexpectedFunc
-	probes     web.Registrar
-	basePath   string
-	api        http.Handler
-	dataPlane  http.Handler
-	ingest     http.Handler
-	console    http.Handler
-	consoleTry map[string]http.Handler
-	mcp        http.Handler
-	mcpDocs    map[string]http.Handler
-	routes     []web.Registrar
+	log          *slog.Logger
+	unexpected   apperror.UnexpectedFunc
+	probes       web.Registrar
+	basePath     string
+	api          http.Handler
+	dataPlane    http.Handler
+	ingest       http.Handler
+	console      http.Handler
+	consoleTry   map[string]http.Handler
+	mcp          http.Handler
+	resourceDocs map[string]http.Handler
+	routes       []web.Registrar
 
 	installRequired *atomic.Bool
 	session         func(http.Handler) http.Handler
@@ -322,7 +373,7 @@ func buildHTTPHandler(s httpSurfaces) http.Handler {
 		Unexpected:    s.unexpected,
 		Probes:        s.probes,
 
-		ResourceMetadata: s.mcpDocs,
+		ResourceMetadata: s.resourceDocs,
 
 		Gate:        install.InstallGate(s.basePath, s.installRequired),
 		Session:     s.session,

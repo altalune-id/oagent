@@ -370,6 +370,10 @@ message UpdateAgentDraftRequest {
 
 message UpdateAgentDraftResponse {
   Agent agent = 1;
+  // The agent's page in the console, where a person publishes the draft.
+  string console_url = 2;
+  // False when the caller can't publish the draft itself (an OAuth token): publish it from console_url instead.
+  bool can_publish = 3;
 }
 
 message PublishAgentRequest {

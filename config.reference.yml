@@ -11,6 +11,10 @@
 #   secret     — never commit; use env vars or a secret store
 
 api:
+  # env: OAGENT_API_AUDIENCE
+  audience: ""
+  # env: OAGENT_API_AUDIENCE_OVERRIDE
+  audienceOverride: ""
   openapi:
     # [secret] env: OAGENT_API_OPENAPI_BASIC_AUTH_PASSWORD
     basicAuthPassword: ""
@@ -172,6 +176,8 @@ oidc:
   accountURL: ""
   # env: OAGENT_OIDC_BUTTON_LABEL
   buttonLabel: Continue with SSO
+  # env: OAGENT_OIDC_CLI_CLIENT_ID
+  cliClientID: ""
   # env: OAGENT_OIDC_CLIENT_ID
   clientID: ""
   # [secret] env: OAGENT_OIDC_CLIENT_SECRET

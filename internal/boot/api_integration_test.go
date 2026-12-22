@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -106,6 +107,8 @@ func startAPIFixture(t *testing.T, idp *oidcrptest.IDP, configure ...func(*confi
 	if idp != nil {
 		svcs.MCPTokens, err = buildMCPTokens(cfg, idp.Client())
 		require.NoError(t, err)
+		svcs.APITokens, err = buildAPITokens(cfg, idp.Client())
+		require.NoError(t, err)
 	}
 	require.NoError(t, buildAuthSecrets(cfg, svcs, log))
 	svcs.Caps.EnvGenesis = true
@@ -114,13 +117,19 @@ func startAPIFixture(t *testing.T, idp *oidcrptest.IDP, configure ...func(*confi
 	require.NoError(t, err)
 	svcs.InstallRequired = required
 	mcpServer := buildMCPServer(cfg.MCP, svcs, log)
-	mcpResource, mcpDocs, err := buildMCPResource(cfg, mcpServer, log)
+	mcpResource, resourceDocs, err := buildMCPResource(cfg, mcpServer, log)
 	require.NoError(t, err)
+	apiDocs, err := buildAPIResource(cfg, log)
+	require.NoError(t, err)
+	if resourceDocs == nil {
+		resourceDocs = map[string]http.Handler{}
+	}
+	maps.Copy(resourceDocs, apiDocs)
 
 	h := buildHTTPHandler(httpSurfaces{
 		api:             buildAPIHandler(svcs, nil, cfg.API, "", log),
 		mcp:             buildMCPHandler(mcpServer, svcs, mcpResource, log),
-		mcpDocs:         mcpDocs,
+		resourceDocs:    resourceDocs,
 		routes:          buildRoutes(cfg, svcs, nil, nil),
 		session:         buildSessionMiddleware(cfg.HTTP.BasePath, svcs, nil),
 		installRequired: required,

@@ -36,7 +36,7 @@ func errorPayload(msg, code string) map[string]string {
 	return m
 }
 
-const unauthenticatedHint = "not signed in or credential rejected; run `oagent auth login` or pass --token"
+const unauthenticatedHint = "not signed in or credential rejected; run `oagent auth login`, or pass an API key with --token"
 
 func errorInfo(err error) (msg, code string) {
 	if ae, ok := apperror.AsAppError(err); ok {
@@ -79,11 +79,16 @@ func IsProfileHostMismatchError(err error) bool {
 }
 
 // SessionExpiredError reports a profile whose session has expired; it is not sent.
-type SessionExpiredError struct{ Profile string }
+type SessionExpiredError struct {
+	Profile string
+	Err     error
+}
 
 func (e *SessionExpiredError) Error() string {
 	return fmt.Sprintf("session for profile %s expired; run `oagent auth login --profile %s`", e.Profile, e.Profile)
 }
+
+func (e *SessionExpiredError) Unwrap() error { return e.Err }
 
 // ToAppError maps the expiry to Unauthenticated.
 func (e *SessionExpiredError) ToAppError() *apperror.AppError {

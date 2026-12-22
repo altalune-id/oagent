@@ -113,7 +113,9 @@ type Services struct {
 	// OIDC is the relying party at oidc.issuer, or nil without one.
 	OIDC auth.OIDCProvider
 	// MCPTokens verifies the provider's access tokens on /mcp, or is nil without MCP OAuth.
-	MCPTokens       tokens.Verifier
+	MCPTokens tokens.Verifier
+	// APITokens verifies the provider's access tokens on /api, or is nil without oidc.issuer.
+	APITokens       tokens.Verifier
 	Install         *install.Service
 	Legal           *legal.Service
 	InstallToken    install.Token

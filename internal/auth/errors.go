@@ -163,3 +163,112 @@ func IsIdentityConflictError(err error) bool {
 func (e *IdentityConflictError) ToAppError() *apperror.AppError {
 	return apperror.New(apperror.CodeAuthIdentityConflict, "This account is linked to a different sign-in").WithCause(e)
 }
+
+// UserNotProvisionedError reports a browser sign-in whose person has no oagent account on the server.
+type UserNotProvisionedError struct{ URL string }
+
+func (e *UserNotProvisionedError) Error() string {
+	return "login: no oagent account is linked to this sign-in; sign in at " + e.URL + " in a browser once, then run oagent auth login again"
+}
+
+// IsUserNotProvisionedError reports whether err's tree contains a *UserNotProvisionedError.
+func IsUserNotProvisionedError(err error) bool {
+	_, ok := errors.AsType[*UserNotProvisionedError](err)
+	return ok
+}
+
+// ToAppError maps UserNotProvisionedError to Unauthenticated.
+func (e *UserNotProvisionedError) ToAppError() *apperror.AppError {
+	return apperror.New(apperror.CodeUnauthenticated, e.Error()).WithCause(e)
+}
+
+// ResourceMetadataError reports a server whose RFC 9728 document the CLI cannot use.
+type ResourceMetadataError struct {
+	URL    string
+	Reason string
+	Err    error
+}
+
+func (e *ResourceMetadataError) Error() string {
+	msg := "login: " + e.URL + ": " + e.Reason
+	if e.Err != nil {
+		msg += ": " + e.Err.Error()
+	}
+	return msg
+}
+
+func (e *ResourceMetadataError) Unwrap() error { return e.Err }
+
+// IsResourceMetadataError reports whether err's tree contains a *ResourceMetadataError.
+func IsResourceMetadataError(err error) bool {
+	_, ok := errors.AsType[*ResourceMetadataError](err)
+	return ok
+}
+
+// InsecureURLError reports a server or issuer URL that would send tokens over plain http.
+type InsecureURLError struct{ URL string }
+
+func (e *InsecureURLError) Error() string {
+	return "login: " + e.URL + " must use https (http only on a loopback host)"
+}
+
+// IsInsecureURLError reports whether err's tree contains an *InsecureURLError.
+func IsInsecureURLError(err error) bool {
+	_, ok := errors.AsType[*InsecureURLError](err)
+	return ok
+}
+
+// ToAppError maps InsecureURLError to Validation.
+func (e *InsecureURLError) ToAppError() *apperror.AppError {
+	return apperror.New(apperror.CodeValidation, e.Error()).WithCause(e)
+}
+
+// MalformedURLError reports a server URL the CLI cannot sign in to.
+type MalformedURLError struct{ URL string }
+
+func (e *MalformedURLError) Error() string { return "login: " + e.URL + " is not a server URL" }
+
+// IsMalformedURLError reports whether err's tree contains a *MalformedURLError.
+func IsMalformedURLError(err error) bool {
+	_, ok := errors.AsType[*MalformedURLError](err)
+	return ok
+}
+
+// ToAppError maps MalformedURLError to Validation.
+func (e *MalformedURLError) ToAppError() *apperror.AppError {
+	return apperror.New(apperror.CodeValidation, e.Error()).WithCause(e)
+}
+
+// PasswordLoginOffError reports a server that turned password sign-in off; Browser says it names a CLI client.
+type PasswordLoginOffError struct {
+	URL     string
+	Browser bool
+}
+
+func (e *PasswordLoginOffError) Error() string {
+	if e.Browser {
+		return "login: password sign-in is off on " + e.URL +
+			"; run oagent auth login without --email or --password-stdin to sign in through the browser"
+	}
+	return "login: password sign-in is off on " + e.URL +
+		" and it names no CLI client; create an API key in the console and pass it with --token"
+}
+
+// IsPasswordLoginOffError reports whether err's tree contains a *PasswordLoginOffError.
+func IsPasswordLoginOffError(err error) bool {
+	_, ok := errors.AsType[*PasswordLoginOffError](err)
+	return ok
+}
+
+// LoginTimeoutError reports a browser sign-in that nobody finished in time. SECURITY: it never wraps a context error, which exits 0.
+type LoginTimeoutError struct{}
+
+func (*LoginTimeoutError) Error() string {
+	return "login: browser sign-in timed out after " + loopbackTimeout.String()
+}
+
+// IsLoginTimeoutError reports whether err's tree contains a *LoginTimeoutError.
+func IsLoginTimeoutError(err error) bool {
+	_, ok := errors.AsType[*LoginTimeoutError](err)
+	return ok
+}

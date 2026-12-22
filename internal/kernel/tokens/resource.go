@@ -7,6 +7,9 @@ import (
 	"github.com/altalune-id/oauthrs"
 )
 
+// CLIClientIDMember names the CLI's native client in the RFC 9728 document. https://www.rfc-editor.org/rfc/rfc9728.html#section-2
+const CLIClientIDMember = "cli_client_id"
+
 // Resource is the identifier, mount and challenge of one protected resource. https://www.rfc-editor.org/rfc/rfc9728.html#section-3
 type Resource struct {
 	Identifier   string
@@ -32,6 +35,15 @@ func (r Resource) MetadataHandler(issuer string, scopes []string) http.Handler {
 	return oauthrs.MetadataHandler(oauthrs.ProtectedResource{
 		Resource: r.Identifier, AuthorizationServers: []string{issuer}, ScopesSupported: scopes,
 	})
+}
+
+// CLIMetadataHandler serves the RFC 9728 document plus a CLIClientIDMember when cliClientID is set.
+func (r Resource) CLIMetadataHandler(issuer string, scopes []string, cliClientID string) http.Handler {
+	pr := oauthrs.ProtectedResource{Resource: r.Identifier, AuthorizationServers: []string{issuer}, ScopesSupported: scopes}
+	if cliClientID != "" {
+		pr.Extra = map[string]any{CLIClientIDMember: cliClientID}
+	}
+	return oauthrs.MetadataHandler(pr)
 }
 
 // Challenge is the WWW-Authenticate value of a 401 without a credential (RFC 6750 Section 3); the zero Resource is plain Bearer.

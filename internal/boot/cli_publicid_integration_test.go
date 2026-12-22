@@ -49,7 +49,7 @@ func cliRoot(c *apiclient.Client) *cobra.Command {
 		member.NewCmd(func(*cobra.Command) (memberv1connect.MemberServiceClient, error) { return c.Members, nil }),
 		invite.NewCmd(func(*cobra.Command) (invitev1connect.InviteServiceClient, error) { return c.Invites, nil }),
 		channel.NewCmd(func(*cobra.Command) (channelv1connect.ChannelServiceClient, error) { return c.Channels, nil }),
-		auth.NewCmd(nil, func(*cobra.Command) (authv1connect.AuthServiceClient, bool, error) { return c.Auth, false, nil }, nil),
+		auth.NewCmd(nil, func(*cobra.Command) (authv1connect.AuthServiceClient, bool, error) { return c.Auth, false, nil }, nil, nil),
 	)
 	return root
 }

@@ -1,6 +1,7 @@
 package permission
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -9,12 +10,15 @@ import (
 
 	adminv1 "altalune.id/oagent/gen/go/admin/v1"
 	agentv1 "altalune.id/oagent/gen/go/agent/v1"
+	"altalune.id/oagent/gen/go/agent/v1/agentv1connect"
 	apikeyv1 "altalune.id/oagent/gen/go/apikey/v1"
 	approvalv1 "altalune.id/oagent/gen/go/approval/v1"
 	authv1 "altalune.id/oagent/gen/go/auth/v1"
+	"altalune.id/oagent/gen/go/auth/v1/authv1connect"
 	channelv1 "altalune.id/oagent/gen/go/channel/v1"
 	enduserv1 "altalune.id/oagent/gen/go/enduser/v1"
 	invitev1 "altalune.id/oagent/gen/go/invite/v1"
+	"altalune.id/oagent/gen/go/invite/v1/invitev1connect"
 	knowledgev1 "altalune.id/oagent/gen/go/knowledge/v1"
 	"altalune.id/oagent/gen/go/knowledge/v1/knowledgev1connect"
 	mcpserverv1 "altalune.id/oagent/gen/go/mcpserver/v1"
@@ -76,7 +80,11 @@ func TestEveryRPCHasAPermission(t *testing.T) {
 		assert.NotEmpty(t, perms, "%s has no permission", proc)
 		for _, perm := range perms {
 			if perm == authz.AnyAuthenticated || perm == authz.PersonOnly || perm == authz.StaffOnly {
-				assert.Len(t, perms, 1, "%s: %s is only ever the single entry", proc, perm)
+				assert.Equal(t, perm, perms[0], "%s: %s is the first entry", proc, perm)
+				assert.LessOrEqual(t, len(perms), 2, "%s: %s stands alone or with NoToken", proc, perm)
+				continue
+			}
+			if perm == authz.NoToken {
 				continue
 			}
 			assert.True(t, scope.Valid(perm), "%s maps to unknown permission %q", proc, perm)
@@ -97,7 +105,6 @@ func TestPermissionTable_Spec15(t *testing.T) {
 		"/project.v1.ProjectService/ListProjects":                    "project:read",
 		"/agent.v1.AgentService/DeleteAgent":                         "agent:write",
 		"/agent.v1.AgentService/UpdateAgentDraft":                    "agent:write",
-		"/agent.v1.AgentService/PublishAgent":                        "agent:write",
 		"/agent.v1.AgentService/ListAgentVersions":                   "agent:read",
 		"/agent.v1.AgentService/GetAgent":                            "agent:read",
 		"/modelprovider.v1.ModelProviderService/CreateModelProvider": "provider:write",
@@ -153,33 +160,57 @@ func TestPermissionTable_Spec15(t *testing.T) {
 		"/webhook.v1.WebhookService/RotateWebhookSecret":             "webhook:write",
 		"/webhook.v1.WebhookService/RetryFailedWebhookDeliveries":    "webhook:write",
 		"/apikey.v1.APIKeyService/ListAPIKeys":                       "apikey:read",
-		"/apikey.v1.APIKeyService/CreateAPIKey":                      authz.AnyAuthenticated,
-		"/apikey.v1.APIKeyService/RevokeAPIKey":                      authz.AnyAuthenticated,
 		"/auth.v1.AuthService/Whoami":                                authz.AnyAuthenticated,
-		"/auth.v1.AuthService/UpdateProfile":                         authz.PersonOnly,
-		"/auth.v1.AuthService/ChangePassword":                        authz.PersonOnly,
-		"/auth.v1.AuthService/SignOutEverywhere":                     authz.PersonOnly,
-		"/auth.v1.AuthService/SetActiveOrg":                          authz.PersonOnly,
-		"/auth.v1.AuthService/CreateOwnOrg":                          authz.PersonOnly,
-		"/auth.v1.AuthService/ListMyInvites":                         authz.PersonOnly,
-		"/auth.v1.AuthService/AcceptMyInvite":                        authz.PersonOnly,
 		"/member.v1.MemberService/ListMembers":                       "member:read",
 		"/member.v1.MemberService/SetMemberRole":                     "member:write",
 		"/member.v1.MemberService/RemoveMember":                      "member:write",
-		"/member.v1.MemberService/LeaveOrg":                          authz.PersonOnly,
 		"/role.v1.RoleService/ListRoles":                             "member:read",
 		"/role.v1.RoleService/CreateRole":                            "role:write",
 		"/role.v1.RoleService/UpdateRole":                            "role:write",
 		"/role.v1.RoleService/DeleteRole":                            "role:write",
 		"/invite.v1.InviteService/ListInvites":                       "member:read",
-		"/invite.v1.InviteService/CreateInvite":                      "member:write",
-		"/invite.v1.InviteService/ResendInvite":                      "member:write",
 		"/invite.v1.InviteService/RevokeInvite":                      "member:write",
 		"/invite.v1.InviteService/DraftInvite":                       "member:write",
-		"/invite.v1.InviteService/ConfirmDraftInvite":                "member:write",
 		"/invite.v1.InviteService/DiscardDraftInvite":                "member:write",
 	} {
 		assert.Equal(t, []string{want}, table[proc], proc)
+	}
+	for proc, want := range map[string][]string{
+		"/agent.v1.AgentService/PublishAgent":         {"agent:write", authz.NoToken},
+		"/apikey.v1.APIKeyService/CreateAPIKey":       {authz.AnyAuthenticated, authz.NoToken},
+		"/apikey.v1.APIKeyService/RevokeAPIKey":       {authz.AnyAuthenticated, authz.NoToken},
+		"/auth.v1.AuthService/UpdateProfile":          {authz.PersonOnly, authz.NoToken},
+		"/auth.v1.AuthService/ChangePassword":         {authz.PersonOnly, authz.NoToken},
+		"/auth.v1.AuthService/SignOutEverywhere":      {authz.PersonOnly, authz.NoToken},
+		"/auth.v1.AuthService/SetActiveOrg":           {authz.PersonOnly, authz.NoToken},
+		"/auth.v1.AuthService/CreateOwnOrg":           {authz.PersonOnly, authz.NoToken},
+		"/auth.v1.AuthService/ListMyInvites":          {authz.PersonOnly, authz.NoToken},
+		"/auth.v1.AuthService/AcceptMyInvite":         {authz.PersonOnly, authz.NoToken},
+		"/member.v1.MemberService/LeaveOrg":           {authz.PersonOnly, authz.NoToken},
+		"/invite.v1.InviteService/CreateInvite":       {"member:write", authz.NoToken},
+		"/invite.v1.InviteService/ResendInvite":       {"member:write", authz.NoToken},
+		"/invite.v1.InviteService/ConfirmDraftInvite": {"member:write", authz.NoToken},
+	} {
+		assert.Equal(t, want, table[proc], proc)
+	}
+}
+
+func TestPermission_PersonMarkersCarryNoToken(t *testing.T) {
+	for proc, perms := range Table() {
+		if proc == authv1connect.AuthServiceWhoamiProcedure {
+			continue
+		}
+		if slices.Contains(perms, authz.PersonOnly) || slices.Contains(perms, authz.AnyAuthenticated) {
+			assert.Contains(t, perms, authz.NoToken, proc)
+		}
+	}
+	for _, proc := range []string{
+		invitev1connect.InviteServiceCreateInviteProcedure,
+		invitev1connect.InviteServiceResendInviteProcedure,
+		invitev1connect.InviteServiceConfirmDraftInviteProcedure,
+		agentv1connect.AgentServicePublishAgentProcedure,
+	} {
+		assert.Contains(t, Table()[proc], authz.NoToken, proc)
 	}
 }
 

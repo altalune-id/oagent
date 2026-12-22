@@ -5,6 +5,7 @@ package boot
 import (
 	"encoding/json"
 	"net/http"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -19,6 +20,7 @@ import (
 	"altalune.id/oagent/gen/go/auth/v1/authv1connect"
 	invitev1 "altalune.id/oagent/gen/go/invite/v1"
 	"altalune.id/oagent/gen/go/invite/v1/invitev1connect"
+	"altalune.id/oagent/internal/agent"
 	"altalune.id/oagent/internal/apikey"
 	"altalune.id/oagent/internal/org"
 	"altalune.id/oagent/internal/org/member"
@@ -182,8 +184,8 @@ func TestMCPOAuth_TokenCannotSendADraftedInvite(t *testing.T) {
 	status, _, body = f.mcpCall(t, tok, toolCall("member_invite_confirm", map[string]any{"orgId": acme.PublicID, "inviteId": draftID}))
 	require.Equal(t, http.StatusOK, status, string(body))
 	assert.Contains(t, string(body), `"isError":true`)
-	assert.Contains(t, string(body), `\"code\":\"GEN007\"`)
-	assert.Contains(t, string(body), `\"permission\":\"member:write\"`)
+	assert.Contains(t, string(body), `\"code\":\"FORBIDDEN\"`)
+	assert.Contains(t, string(body), `\"scope\":\"@notoken\"`)
 	assert.True(t, f.inviteIsDraft(t, draftID), "the draft is still there")
 	assert.Equal(t, mailBefore, f.queuedMail(t), "no invite email")
 
@@ -193,6 +195,35 @@ func TestMCPOAuth_TokenCannotSendADraftedInvite(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, f.inviteIsDraft(t, draftID))
 	assert.Equal(t, mailBefore+1, f.queuedMail(t))
+}
+
+func TestMCPOAuth_TokenCannotPublishAnAgent(t *testing.T) {
+	f := newMCPOAuthFixture(t)
+	acme := f.newOrg(t, "acme-org")
+	f.linkedPerson(t, "sub-ada", map[*org.Org]member.Role{acme: member.RoleOwner})
+	tok := f.token("sub-ada", mcpOAuthAudience, "agent:read", "agent:write", "member:write")
+	prj, err := f.svcs.Projects.BySlug(t.Context(), acme.ID, "main")
+	require.NoError(t, err)
+	ag, err := f.svcs.Agents.Create(t.Context(), agent.CreateRequest{OrgID: acme.ID, ProjectID: prj.ID, Slug: "bot", Name: "Bot"})
+	require.NoError(t, err)
+	versions := func() int {
+		var n int
+		require.NoError(t, f.db.QueryRowContext(t.Context(), `SELECT count(*) FROM agent_versions WHERE agent_id = $1`, ag.ID).Scan(&n))
+		return n
+	}
+	before := versions()
+
+	status, _, body := f.mcpCall(t, tok, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
+	require.Equal(t, http.StatusOK, status, string(body))
+	assert.NotRegexp(t, regexp.MustCompile(`"name"\s*:\s*"agent_publish"`), string(body))
+	assert.NotRegexp(t, regexp.MustCompile(`"name"\s*:\s*"member_invite_confirm"`), string(body))
+
+	status, _, body = f.mcpCall(t, tok, toolCall("agent_publish", map[string]any{"id": ag.PublicID}))
+	require.Equal(t, http.StatusOK, status, string(body))
+	assert.Contains(t, string(body), `"isError":true`)
+	assert.Contains(t, string(body), `\"code\":\"FORBIDDEN\"`)
+	assert.Contains(t, string(body), `\"scope\":\"@notoken\"`)
+	assert.Equal(t, before, versions(), "no version was published")
 }
 
 func (f *mcpOAuthFixture) inviteIsDraft(t *testing.T, publicID string) bool {
@@ -209,7 +240,7 @@ func (f *mcpOAuthFixture) queuedMail(t *testing.T) int {
 	return n
 }
 
-// SECURITY: /api takes no provider tokens.
+// SECURITY: /api refuses a token minted for /mcp.
 func TestMCPOAuth_TokenIsRefusedOnAPI(t *testing.T) {
 	f := newMCPOAuthFixture(t)
 	acme := f.newOrg(t, "acme-org")

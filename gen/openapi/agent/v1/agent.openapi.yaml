@@ -835,6 +835,14 @@ components:
         agent:
           title: agent
           $ref: '#/components/schemas/agent.v1.Agent'
+        consoleUrl:
+          type: string
+          title: console_url
+          description: The agent's page in the console, where a person publishes the draft.
+        canPublish:
+          type: boolean
+          title: can_publish
+          description: 'False when the caller can''t publish the draft itself (an OAuth token): publish it from console_url instead.'
       title: UpdateAgentDraftResponse
       additionalProperties: false
     agent.v1.UpdateAgentRequest:

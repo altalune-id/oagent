@@ -49,6 +49,8 @@ func newLockdown(t *testing.T, cfg config.Config, idp ...*oidcrptest.IDP) *lockd
 		svcs.OIDC = newOIDCProvider(cfg, p.Client())
 		svcs.MCPTokens, err = buildMCPTokens(cfg, p.Client())
 		require.NoError(t, err)
+		svcs.APITokens, err = buildAPITokens(cfg, p.Client())
+		require.NoError(t, err)
 	}
 
 	mcpCfg := cfg.MCP
@@ -56,13 +58,19 @@ func newLockdown(t *testing.T, cfg config.Config, idp ...*oidcrptest.IDP) *lockd
 	mcpServer := buildMCPServer(mcpCfg, svcs, testLogger())
 	resource, docs, err := buildMCPResource(cfg, mcpServer, testLogger())
 	require.NoError(t, err)
+	apiDocs, err := buildAPIResource(cfg, testLogger())
+	require.NoError(t, err)
+	if docs == nil {
+		docs = map[string]http.Handler{}
+	}
+	maps.Copy(docs, apiDocs)
 
 	console := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("console")) })
 	h := buildHTTPHandler(httpSurfaces{
 		probes:          health.NewWeb(health.NewService()),
 		api:             buildAPIHandler(svcs, nil, cfg.API, "", testLogger()),
 		mcp:             buildMCPHandler(mcpServer, svcs, resource, testLogger()),
-		mcpDocs:         docs,
+		resourceDocs:    docs,
 		console:         console,
 		consoleGate:     buildConsoleGate(cfg, svcs),
 		routes:          buildRoutes(cfg, svcs, nil, nil),
