@@ -24,10 +24,11 @@ const meta = {
     projects,
     devices,
     labels: {
+      hint: 'You\'re signed in to GOpenWA. Pick the number oagent should answer. Its messages will arrive in this agent.',
       org: 'Organization',
       project: 'Project',
       device: 'Device',
-      notManager: 'You are not an owner or admin here, so oagent cannot add its webhook.',
+      notManager: 'Only an owner or admin of this GOpenWA organization can connect a number. Ask one to connect it, or pick another organization.',
       empty: 'No devices in this project',
       bind: 'Connect device',
       loading: 'Loading',

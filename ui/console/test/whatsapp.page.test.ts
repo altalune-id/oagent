@@ -114,6 +114,17 @@ describe('whatsapp page, sign in to GOpenWA', () => {
     expect(submit.attributes('aria-label')).toBeTruthy();
   });
 
+  it('lets a token connection that never signed in sign in, with no picker and no signed-in text', async () => {
+    const { w, client } = await page([signedIn({ needsDevice: true, grantStatus: '', connectedAs: '', connectedById: '', status: ConnectionStatus.WAITING, openwaOrg: '', openwaProject: '', deviceId: '', secretSet: false })], writer, { connect: 'ok' });
+    expect(open(w)).toBeUndefined();
+    expect(client.listOpenwaOrgs).not.toHaveBeenCalled();
+    expect(w.text()).not.toContain('openwa.needs_device');
+    expect(w.text()).toContain('openwa.signin_needed');
+    const form = w.get('form[method="post"]');
+    expect(form.attributes('action')).toMatch(/^\/channels\/[\w-]+\/connect$/);
+    expect(form.get('button[type="submit"]').text()).toBe('openwa.sign_in');
+  });
+
   it('reads KeyRefused on a token row as a refused sign-in', async () => {
     const { w } = await page([signedIn({ status: ConnectionStatus.KEY_REFUSED })]);
     expect(w.text()).toContain('openwa.status_token_refused');

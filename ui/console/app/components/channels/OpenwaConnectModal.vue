@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { useOpenwaConnect } from './useOpenwaConnect';
+import { computed, useId } from 'vue';
 import AppButton from '#base/components/ui/AppButton.vue';
 import AppModal from '#base/components/ui/AppModal.vue';
 import ErrorText from '#base/components/ui/ErrorText.vue';

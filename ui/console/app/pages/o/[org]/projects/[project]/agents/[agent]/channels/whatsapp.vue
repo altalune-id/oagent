@@ -58,6 +58,8 @@ const picker = useOpenwaPicker(() => connection.value?.id ?? '');
 const pickerOpen = ref(false);
 const isToken = computed(() => connection.value?.credentialKind === 'token');
 const signInAction = computed(() => siblingURL(apiUrl, `/channels/${connection.value?.id ?? ''}/connect`));
+const neverSignedIn = computed(() => isToken.value && !connection.value?.grantStatus);
+const signInLabel = computed(() => t(neverSignedIn.value ? 'openwa.sign_in' : 'openwa.reconnect'));
 const reconnectReason = computed(() => (connection.value?.grantReason ? `apperror.CHN007_${connection.value.grantReason}` : 'apperror.CHN007'));
 const connectedLine = computed(() => {
   const c = connection.value;
@@ -67,6 +69,7 @@ const pickerLabels = computed<OpenwaPickerLabels>(() => ({
   org: t('openwa.pick_org'),
   project: t('openwa.pick_project'),
   device: t('openwa.pick_device'),
+  hint: t('openwa.pick_hint'),
   notManager: t('openwa.pick_not_manager'),
   empty: t('openwa.pick_empty'),
   bind: t('openwa.bind'),
@@ -92,7 +95,7 @@ if (outcome) {
   const { connect: _connect, ...query } = route.query;
   void router.replace({ query });
 }
-if (canEdit.value && isToken.value && (connection.value?.needsDevice || rawOutcome === 'ok')) {
+if (canEdit.value && isToken.value && !neverSignedIn.value && (connection.value?.needsDevice || rawOutcome === 'ok')) {
   openPicker();
 }
 if (connection.value?.connectedById) {
@@ -278,6 +281,14 @@ useHead({ title: () => `${agent.value?.name ?? ''} · ${t('channels.whatsapp')} 
           </div>
         </template>
 
+        <template v-else-if="neverSignedIn">
+          <div v-if="canEdit">
+            <AppButton variant="plain" size="sm" @click="disconnecting.ask(connection.id)">
+              {{ t('openwa.disconnect') }}
+            </AppButton>
+          </div>
+        </template>
+
         <template v-else-if="connection.needsDevice">
           <StatusLabel tone="warning" :label="t('openwa.needs_device')" />
           <div v-if="canEdit" class="flex flex-wrap gap-2">
@@ -347,13 +358,13 @@ useHead({ title: () => `${agent.value?.name ?? ''} · ${t('channels.whatsapp')} 
         <p v-if="connectedLine" class="text-ui break-words">
           {{ connectedLine }}
         </p>
-        <div v-if="connection?.grantStatus === 'reconnect_needed'" role="status" class="alert alert-warning alert-soft alert-vertical text-base-content text-ui break-words sm:alert-horizontal">
+        <div v-if="neverSignedIn || connection?.grantStatus === 'reconnect_needed'" role="status" class="alert alert-warning alert-soft alert-vertical text-base-content text-ui break-words sm:alert-horizontal">
           <Icon name="lucide:triangle-alert" size="16" class="shrink-0" aria-hidden="true" />
-          <span>{{ t(reconnectReason) }}</span>
+          <span>{{ neverSignedIn ? t('openwa.signin_needed') : t(reconnectReason) }}</span>
           <form v-if="canEdit" method="post" :action="signInAction">
             <input type="hidden" name="return_to" :value="returnTo">
-            <AppButton type="submit" :aria-label="`${t('openwa.reconnect')}: ${providerNames.openwa}`">
-              {{ t('openwa.reconnect') }}
+            <AppButton type="submit" :aria-label="`${signInLabel}: ${providerNames.openwa}`">
+              {{ signInLabel }}
             </AppButton>
           </form>
         </div>

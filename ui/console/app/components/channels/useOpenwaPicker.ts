@@ -1,5 +1,6 @@
 import type { ShownError } from '#base/lib/apperror/message';
 import type { OpenwaDeviceItem, OpenwaOrgItem, OpenwaProjectItem } from '~/stores/channels';
+import { ref } from 'vue';
 import { useErrorMessage } from '#base/composables/useErrorMessage';
 import { useChannelsStore } from '~/stores/channels';
 

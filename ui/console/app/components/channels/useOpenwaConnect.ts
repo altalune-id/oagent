@@ -1,6 +1,6 @@
 import type { ShownError } from '#base/lib/apperror/message';
 import type { WhatsAppStatus } from '~/stores/channels';
-import { onScopeDispose } from 'vue';
+import { computed, onScopeDispose, ref, watch } from 'vue';
 import { useErrorMessage } from '#base/composables/useErrorMessage';
 import { errorCode, errorMeta } from '#base/lib/apperror/message';
 import { isWebUrl } from '~/lib/url/url';

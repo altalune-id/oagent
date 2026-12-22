@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ShownError } from '#base/lib/apperror/message';
 import type { OpenwaDeviceItem, OpenwaOrgItem, OpenwaProjectItem } from '~/stores/channels';
+import { computed, ref, watch } from 'vue';
 import AppButton from '#base/components/ui/AppButton.vue';
 import EmptyState from '#base/components/ui/EmptyState.vue';
 import ErrorText from '#base/components/ui/ErrorText.vue';
@@ -8,6 +9,7 @@ import FormField from '#base/components/ui/FormField.vue';
 import LoadingStatus from '#base/components/ui/LoadingStatus.vue';
 
 export interface OpenwaPickerLabels {
+  hint: string;
   org: string;
   project: string;
   device: string;
@@ -62,6 +64,9 @@ function chooseProject(id: string) {
 
 <template>
   <div class="flex flex-col gap-3">
+    <p class="text-ui break-words">
+      {{ labels.hint }}
+    </p>
     <FormField :label="labels.org">
       <template #default="{ id, describedBy, invalid }">
         <select :id="id" class="select select-sm w-full" :value="org" :aria-describedby="describedBy" :aria-invalid="invalid" @change="chooseOrg(($event.target as HTMLSelectElement).value)">
@@ -97,7 +102,7 @@ function chooseProject(id: string) {
             —
           </option>
           <option v-for="d in devices" :key="d.id" :value="d.id">
-            {{ d.name }} {{ d.phone }}
+            {{ [d.name, d.phone].filter(Boolean).join(' · ') }}
           </option>
         </select>
       </template>
