@@ -1,0 +1,114 @@
+<script setup lang="ts">
+import type { ShownError } from '#base/lib/apperror/message';
+import type { OpenwaDeviceItem, OpenwaOrgItem, OpenwaProjectItem } from '~/stores/channels';
+import AppButton from '#base/components/ui/AppButton.vue';
+import EmptyState from '#base/components/ui/EmptyState.vue';
+import ErrorText from '#base/components/ui/ErrorText.vue';
+import FormField from '#base/components/ui/FormField.vue';
+import LoadingStatus from '#base/components/ui/LoadingStatus.vue';
+
+export interface OpenwaPickerLabels {
+  org: string;
+  project: string;
+  device: string;
+  notManager: string;
+  empty: string;
+  bind: string;
+  loading: string;
+}
+
+const { orgs, projects, devices, loading = false, binding = false, error = null, labels, org: initialOrg = '', project: initialProject = '', device: initialDevice = '' } = defineProps<{
+  orgs: OpenwaOrgItem[],
+  projects: OpenwaProjectItem[],
+  devices: OpenwaDeviceItem[],
+  loading?: boolean,
+  binding?: boolean,
+  error?: ShownError | null,
+  labels: OpenwaPickerLabels,
+  org?: string,
+  project?: string,
+  device?: string,
+}>();
+
+const emit = defineEmits<{
+  org: [slug: string],
+  project: [slug: string],
+  bind: [choice: { org: string, project: string, device: string }],
+}>();
+
+const org = ref(initialOrg);
+const project = ref(initialProject);
+const device = ref(initialDevice);
+watch(() => initialOrg, v => (org.value = v));
+watch(() => initialProject, v => (project.value = v));
+watch(() => initialDevice, v => (device.value = v));
+
+const notManager = computed(() => orgs.find(o => o.slug === org.value)?.manager === false);
+const noDevices = computed(() => !!project.value && !loading && devices.length === 0);
+
+function chooseOrg(slug: string) {
+  org.value = slug;
+  project.value = '';
+  device.value = '';
+  emit('org', slug);
+}
+
+function chooseProject(slug: string) {
+  project.value = slug;
+  device.value = '';
+  emit('project', slug);
+}
+</script>
+
+<template>
+  <div class="flex flex-col gap-3">
+    <FormField :label="labels.org">
+      <template #default="{ id, describedBy, invalid }">
+        <select :id="id" class="select select-sm w-full" :value="org" :aria-describedby="describedBy" :aria-invalid="invalid" @change="chooseOrg(($event.target as HTMLSelectElement).value)">
+          <option value="" disabled>
+            —
+          </option>
+          <option v-for="o in orgs" :key="o.id" :value="o.slug">
+            {{ o.name }}
+          </option>
+        </select>
+      </template>
+    </FormField>
+    <div v-if="notManager" role="alert" class="alert alert-warning alert-soft text-base-content text-ui break-words">
+      <Icon name="lucide:triangle-alert" size="16" class="shrink-0" aria-hidden="true" />
+      <span>{{ labels.notManager }}</span>
+    </div>
+    <FormField :label="labels.project">
+      <template #default="{ id, describedBy, invalid }">
+        <select :id="id" class="select select-sm w-full" :value="project" :disabled="!org" :aria-describedby="describedBy" :aria-invalid="invalid" @change="chooseProject(($event.target as HTMLSelectElement).value)">
+          <option value="" disabled>
+            —
+          </option>
+          <option v-for="p in projects" :key="p.id" :value="p.slug">
+            {{ p.name }}
+          </option>
+        </select>
+      </template>
+    </FormField>
+    <FormField :label="labels.device">
+      <template #default="{ id, describedBy, invalid }">
+        <select :id="id" v-model="device" class="select select-sm w-full" :disabled="!project" :aria-describedby="describedBy" :aria-invalid="invalid">
+          <option value="" disabled>
+            —
+          </option>
+          <option v-for="d in devices" :key="d.id" :value="d.id">
+            {{ d.name }} {{ d.phone }}
+          </option>
+        </select>
+      </template>
+    </FormField>
+    <LoadingStatus v-if="loading" :label="labels.loading" />
+    <EmptyState v-if="noDevices" icon="lucide:smartphone" :title="labels.empty" :heading-level="3" />
+    <ErrorText :error="error" />
+    <div>
+      <AppButton :busy="binding" :disabled="!org || !project || !device" @click="emit('bind', { org, project, device })">
+        {{ labels.bind }}
+      </AppButton>
+    </div>
+  </div>
+</template>

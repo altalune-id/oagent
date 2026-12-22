@@ -2,7 +2,7 @@ import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { channelDefaults, connectionPB, fakeChannelClient } from '~~/test/fixtures/channels';
-import { ConnectionStatus } from '#gen/channel/v1/channel_pb';
+import { ConnectionStatus, CredentialKind } from '#gen/channel/v1/channel_pb';
 import { patchRequest, toConnection, useChannelsStore } from './channels';
 
 const projectId = 'x6MH9WPWjktMwCBKHy4pF';
@@ -31,7 +31,42 @@ describe('channel wire mapping', () => {
   });
 });
 
+describe('token connection wire mapping', () => {
+  it('maps the credential kind and the sign-in fields; a key row has none', () => {
+    expect(toConnection(connectionPB())).toMatchObject({ credentialKind: 'key', needsDevice: false, grantStatus: '', grantReason: '', connectedAs: '', connectedById: '' });
+    expect(toConnection(connectionPB({ credentialKind: CredentialKind.TOKEN, needsDevice: true, grantStatus: 'reconnect_needed', grantReason: 'invalid_grant', connectedAs: 'budi@example.com', connectedById: 'U1' })))
+      .toMatchObject({ credentialKind: 'token', needsDevice: true, grantStatus: 'reconnect_needed', grantReason: 'invalid_grant', connectedAs: 'budi@example.com', connectedById: 'U1' });
+  });
+});
+
 describe('channels store', () => {
+  it('reads tokenConnect from the settings', async () => {
+    const { client } = fakeChannelClient();
+    client.getChannelSettings.mockResolvedValue({ ...channelDefaults, tokenConnect: true });
+    const store = useChannelsStore();
+    await store.load(projectId, agentId);
+    expect(store.settings.tokenConnect).toBe(true);
+  });
+
+  it('creates a token connection with the operator defaults, lists orgs, projects and devices for it, and a bind replaces the item', async () => {
+    const { client } = fakeChannelClient();
+    const store = useChannelsStore();
+    await store.load(projectId, agentId);
+    const c = await store.createToken({ projectId, agentId, baseUrl: ' https://openwa.altalune.id ' });
+    expect(client.createTokenConnection).toHaveBeenCalledWith({ projectId, agentId, baseUrl: 'https://openwa.altalune.id', quietWindowMs: 3_000, quietMaxMs: 10_000, replyFailure: channelDefaults.replyFailure, replyVoice: channelDefaults.replyVoice, replyPhotoUnreadable: channelDefaults.replyPhotoUnreadable });
+    expect(store.connection(agentId)).toMatchObject({ id: c.id, credentialKind: 'token', needsDevice: true });
+    expect((await store.listOrgs(c.id)).map(o => [o.slug, o.manager])).toEqual([['altalune', true], ['tetangga', false]]);
+    expect(client.listOpenwaOrgs).toHaveBeenCalledWith({ id: c.id });
+    expect((await store.listProjects(c.id, 'altalune')).map(p => p.slug)).toEqual(['rumah', 'kantor']);
+    expect(client.listOpenwaProjects).toHaveBeenCalledWith({ id: c.id, org: 'altalune' });
+    expect((await store.listDevices(c.id, 'rumah')).map(d => d.id)).toEqual(['dev_8fK2pQ7mXr9Lt4Wv', 'dev_Zq3Lm8Wn2Xv7Kp4R']);
+    expect(client.listOpenwaDevices).toHaveBeenCalledWith({ id: c.id, project: 'rumah' });
+    await store.bind(c.id, { org: 'altalune', project: 'rumah', device: 'dev_8fK2pQ7mXr9Lt4Wv' });
+    expect(client.bindConnection).toHaveBeenCalledWith({ id: c.id, openwaOrg: 'altalune', openwaProject: 'rumah', deviceId: 'dev_8fK2pQ7mXr9Lt4Wv' });
+    expect(store.list(agentId)).toHaveLength(1);
+    expect(store.connection(agentId)).toMatchObject({ needsDevice: false, deviceId: 'dev_8fK2pQ7mXr9Lt4Wv', openwaOrg: 'altalune' });
+  });
+
   it('loads an agent\'s connections and the operator defaults', async () => {
     const { client } = fakeChannelClient([connectionPB()]);
     const store = useChannelsStore();
@@ -40,7 +75,7 @@ describe('channels store', () => {
     expect(client.listConnections).toHaveBeenCalledOnce();
     expect(client.listConnections).toHaveBeenCalledWith({ projectId, agentId });
     expect(store.connection(agentId)?.deviceId).toBe('dev_8fK2pQ7mXr9Lt4Wv');
-    expect(store.settings).toEqual({ defaultOpenwaBaseUrl: 'https://openwa.altalune.id', defaultReplies: { failure: channelDefaults.replyFailure, voice: channelDefaults.replyVoice, photo: channelDefaults.replyPhotoUnreadable, approvalPrompt: channelDefaults.approvalPrompt, approvalExpired: channelDefaults.approvalExpired }, timing: { quietMs: 3_000, quietMaxMs: 10_000, maxMessageAgeMinutes: 30, maxQuietMs: 15_000 } });
+    expect(store.settings).toEqual({ defaultOpenwaBaseUrl: 'https://openwa.altalune.id', defaultReplies: { failure: channelDefaults.replyFailure, voice: channelDefaults.replyVoice, photo: channelDefaults.replyPhotoUnreadable, approvalPrompt: channelDefaults.approvalPrompt, approvalExpired: channelDefaults.approvalExpired }, tokenConnect: false, timing: { quietMs: 3_000, quietMaxMs: 10_000, maxMessageAgeMinutes: 30, maxQuietMs: 15_000 } });
   });
 
   it('keeps no quiet limit when the server sends none or the settings fail to load', async () => {
