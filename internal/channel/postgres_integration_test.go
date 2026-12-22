@@ -18,7 +18,9 @@ import (
 	"altalune.id/oagent/internal/channel"
 	"altalune.id/oagent/internal/kernel/db"
 	"altalune.id/oagent/internal/kernel/events"
+	"altalune.id/oagent/internal/kernel/session"
 	"altalune.id/oagent/internal/kernel/tenant"
+	"altalune.id/oagent/internal/oauthgrant"
 	"altalune.id/oagent/internal/testutil/fakes"
 	"altalune.id/oagent/internal/testutil/pgtest"
 	"altalune.id/oagent/scheduler"
@@ -456,7 +458,8 @@ func TestPostgres_TokenConnectionRoundTrip(t *testing.T) {
 func TestPostgres_TokenToKeyRollsBack(t *testing.T) {
 	w := newPgWorld(t)
 	s := w.seed(t)
-	grants := &fakes.ChannelGrants{Token: "at-1"}
+	member := uuid.New()
+	grants := &fakes.ChannelGrants{Token: "at-1", View: &oauthgrant.View{ConnectedBy: member}}
 	registrar := &fakes.ChannelRegistrar{
 		OrgList:     []channel.ProviderOrg{{ID: wOrg}},
 		ProjectList: []channel.ProviderProject{{ID: wProject}},
@@ -467,7 +470,8 @@ func TestPostgres_TokenToKeyRollsBack(t *testing.T) {
 		WithSealer(w.sl).WithPublisher(w.pub).WithGrants(grants).WithRegistrar(registrar)
 	c, err := svc.CreateToken(in(s), s.project, s.agent, channel.Input{BaseURL: "https://wa.example"})
 	require.NoError(t, err)
-	c, err = svc.Bind(in(s), c.ID, channel.BindInput{OpenWAOrg: wOrg, OpenWAProject: wProject, DeviceID: wDevice, WebhookURL: wHooksURL})
+	as := session.PrincipalInto(in(s), session.Principal{Source: session.SourceLocal, UserID: member, ActiveOrgID: s.org, Scopes: []string{"*"}})
+	c, err = svc.Bind(as, c.ID, channel.BindInput{OpenWAOrg: wOrg, OpenWAProject: wProject, DeviceID: wDevice, WebhookURL: wHooksURL})
 	require.NoError(t, err)
 
 	grants.DeleteErr = errors.New("grant store down")
