@@ -87,3 +87,11 @@ func TestReachOrg_TokenWithoutRequiredOnlyActiveOrg(t *testing.T) {
 	assert.False(t, ReachOrg(ctx, orgB))
 	assert.False(t, ReachProject(ctx, orgB, projB))
 }
+
+func TestWithRequired_StripsNoToken(t *testing.T) {
+	orgA, orgB := uuid.New(), uuid.New()
+	p := session.Principal{Source: session.SourceToken, UserID: uuid.New(), ActiveOrgID: orgA, Scopes: []string{"agent:read"},
+		Orgs: map[uuid.UUID][]string{orgA: {"agent:read"}, orgB: {"agent:write"}}}
+	ctx := WithRequired(session.PrincipalInto(context.Background(), p), []string{"agent:write", NoToken})
+	assert.True(t, ReachOrg(ctx, orgB))
+}

@@ -182,8 +182,8 @@ func TestMCPOAuth_TokenCannotSendADraftedInvite(t *testing.T) {
 	status, _, body = f.mcpCall(t, tok, toolCall("member_invite_confirm", map[string]any{"orgId": acme.PublicID, "inviteId": draftID}))
 	require.Equal(t, http.StatusOK, status, string(body))
 	assert.Contains(t, string(body), `"isError":true`)
-	assert.Contains(t, string(body), `\"code\":\"GEN007\"`)
-	assert.Contains(t, string(body), `\"permission\":\"member:write\"`)
+	assert.Contains(t, string(body), `\"code\":\"FORBIDDEN\"`)
+	assert.Contains(t, string(body), `\"scope\":\"@notoken\"`)
 	assert.True(t, f.inviteIsDraft(t, draftID), "the draft is still there")
 	assert.Equal(t, mailBefore, f.queuedMail(t), "no invite email")
 

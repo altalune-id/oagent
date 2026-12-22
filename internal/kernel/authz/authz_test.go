@@ -168,3 +168,27 @@ func TestRequire_TokenUsesTenantOrgGrant(t *testing.T) {
 	assert.NoError(t, authz.Require(tenant.WithOrg(ctx, orgA), scope.ProviderRead))
 	assert.True(t, authz.IsForbiddenError(authz.Require(tenant.WithOrg(ctx, orgB), scope.ProviderRead)))
 }
+
+func TestHolds_NoToken(t *testing.T) {
+	org := uuid.New()
+	cases := []struct {
+		name string
+		p    session.Principal
+		want bool
+	}{
+		{"token", session.Principal{Source: session.SourceToken, UserID: uuid.New(), ActiveOrgID: org, Orgs: map[uuid.UUID][]string{org: adminGrant()}}, false},
+		{"local", session.Principal{Source: session.SourceLocal, UserID: uuid.New()}, true},
+		{"oidc", session.Principal{Source: session.SourceOIDC, UserID: uuid.New()}, true},
+		{"apikey", session.Principal{Source: session.SourceAPIKey}, true},
+		{"basic", session.Principal{Source: session.SourceBasic}, true},
+		{"system", session.Principal{Source: session.SourceSystem}, true},
+		{"zero", session.Principal{}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			assert.Equal(t, c.want, authz.Admits(c.p, authz.NoToken))
+			ctx := tenant.WithOrg(session.PrincipalInto(context.Background(), c.p), org)
+			assert.Equal(t, c.want, authz.Allowed(ctx, authz.NoToken))
+		})
+	}
+}

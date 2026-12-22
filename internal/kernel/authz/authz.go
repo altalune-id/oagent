@@ -20,6 +20,9 @@ const StaffOnly = "@staff"
 // PersonOnly marks a procedure only a signed-in person may call: never a key, basic auth or the system.
 const PersonOnly = "@person"
 
+// NoToken marks a procedure an OAuth access token may never call, whatever it was granted.
+const NoToken = "@notoken"
+
 // Admits reports whether p holds permission in any org it acts in. SECURITY: an empty permission is an unmapped procedure and is denied.
 func Admits(p session.Principal, permission string) bool {
 	return holds(p, permission, func() bool {
@@ -50,6 +53,9 @@ func Allowed(ctx context.Context, permission string) bool {
 func holds(p session.Principal, permission string, grants func() bool) bool {
 	if p.Source == "" || permission == "" {
 		return false
+	}
+	if permission == NoToken {
+		return p.Source != session.SourceToken
 	}
 	if permission == AnyAuthenticated {
 		return true

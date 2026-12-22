@@ -237,7 +237,7 @@ func TestInviteService_OnlyPeopleWrite(t *testing.T) {
 	require.NoError(t, err, "a whole-org key may list")
 }
 
-func TestInviteService_TokenDraftsButNeverSends(t *testing.T) {
+func TestInviteService_TokenDraftsAndDiscards(t *testing.T) {
 	f := newCPFixture(t)
 	token := f.as(f.owner)
 	token.Source = session.SourceToken
@@ -248,9 +248,6 @@ func TestInviteService_TokenDraftsButNeverSends(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, draft.Msg.GetCanConfirm(), "a token is told to send it from the console")
 	assert.NotEmpty(t, draft.Msg.GetConsoleUrl())
-	_, err = c.ConfirmDraftInvite(ctx, connect.NewRequest(&invitev1.ConfirmDraftInviteRequest{OrgId: orgPublicID, InviteId: draft.Msg.GetInvite().GetId()}))
-	assert.Equal(t, connect.CodePermissionDenied, connect.CodeOf(err))
-	assert.Equal(t, apperror.CodeForbidden, errCode(t, err))
 
 	list, err := c.ListInvites(ctx, connect.NewRequest(&invitev1.ListInvitesRequest{OrgId: orgPublicID}))
 	require.NoError(t, err)

@@ -266,7 +266,7 @@ func TestMCPTools_PermissionsComeFromTheTable(t *testing.T) {
 		agentv1mcp.AgentUpdateToolName:          {scope.AgentWrite},
 		agentv1mcp.AgentDeleteToolName:          {scope.AgentWrite},
 		agentv1mcp.AgentUpdateDraftToolName:     {scope.AgentWrite},
-		agentv1mcp.AgentPublishToolName:         {scope.AgentWrite},
+		agentv1mcp.AgentPublishToolName:         {scope.AgentWrite, authz.NoToken},
 		agentv1mcp.AgentVersionListToolName:     {scope.AgentRead},
 		webhookv1mcp.WebhookCreateToolName:      {scope.WebhookWrite},
 		webhookv1mcp.WebhookListToolName:        {scope.WebhookRead},
@@ -274,7 +274,7 @@ func TestMCPTools_PermissionsComeFromTheTable(t *testing.T) {
 		webhookv1mcp.WebhookRetryFailedToolName: {scope.WebhookWrite},
 		memberv1mcp.MemberListToolName:          {scope.MemberRead},
 		invitev1mcp.MemberInviteToolName:        {scope.MemberWrite},
-		invitev1mcp.MemberInviteConfirmToolName: {scope.MemberWrite},
+		invitev1mcp.MemberInviteConfirmToolName: {scope.MemberWrite, authz.NoToken},
 		invitev1mcp.MemberInviteDiscardToolName: {scope.MemberWrite},
 		authv1mcp.AuthWhoamiToolName:            {authz.AnyAuthenticated},
 
