@@ -4,8 +4,8 @@ import IntegrationList from './IntegrationList.vue';
 
 const yasaku: Integration = {
   catalogId: 'yasaku',
-  name: 'yasaku',
-  description: 'Record expenses and read budgets in yasaku.',
+  name: 'Yasaku',
+  description: 'Record expenses and read budgets in Yasaku.',
   toolPrefix: 'yasaku',
   status: 'not_connected',
   reason: '',

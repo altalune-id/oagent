@@ -12,8 +12,8 @@ type StaticCatalog struct{ listings []Listing }
 func firstParty() []Listing {
 	return []Listing{{
 		ID:          "yasaku",
-		Name:        "yasaku",
-		Description: "Record expenses and read budgets in yasaku.",
+		Name:        "Yasaku",
+		Description: "Record expenses and read budgets in Yasaku.",
 		ToolPrefix:  "yasaku",
 		Scopes:      []string{"yasaku:read", "yasaku:write", "offline_access"},
 	}}

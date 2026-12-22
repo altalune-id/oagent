@@ -511,7 +511,7 @@
   "integrations.status_reconnect_needed": "Perlu dihubungkan ulang",
   "integrations.connected_as": "Terhubung sebagai {account} di {host}, oleh {member}",
   "integrations.acts_as": "Setiap agen di proyek ini memanggilnya sebagai akun ini, untuk siapa pun yang dapat mengirim pesan ke agen.",
-  "integrations.description.yasaku": "Catat pengeluaran dan baca anggaran di yasaku.",
+  "integrations.description.yasaku": "Catat pengeluaran dan baca anggaran di Yasaku.",
   "error.load_integrations": "Gagal memuat integrasi",
   "error.disconnect_integration": "Gagal memutuskan integrasi",
   "mcpservers.auth_header_named": "Header {name}",

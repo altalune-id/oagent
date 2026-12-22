@@ -511,7 +511,7 @@
   "integrations.status_reconnect_needed": "Reconnect needed",
   "integrations.connected_as": "Connected as {account} on {host}, by {member}",
   "integrations.acts_as": "Every agent in this project calls it as this account, for anyone who can message the agent.",
-  "integrations.description.yasaku": "Record expenses and read budgets in yasaku.",
+  "integrations.description.yasaku": "Record expenses and read budgets in Yasaku.",
   "error.load_integrations": "Failed to load integrations",
   "error.disconnect_integration": "Failed to disconnect the integration",
   "mcpservers.auth_header_named": "Header {name}",

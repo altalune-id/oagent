@@ -15,7 +15,7 @@ import { useProjectsStore } from '~/stores/projects';
 const orgId = 'V3StGXR8Z5jdHj6BmyT2a';
 const projectId = 'x6MH9WPWjktMwCBKHy4pF';
 const path = '/console/o/acme/projects/web/settings/integrations';
-const free = create(IntegrationSchema, { catalogId: 'yasaku', name: 'yasaku', description: 'Record expenses.', status: IntegrationStatus.NOT_CONNECTED });
+const free = create(IntegrationSchema, { catalogId: 'yasaku', name: 'Yasaku', description: 'Record expenses.', status: IntegrationStatus.NOT_CONNECTED });
 const connected = create(IntegrationSchema, { catalogId: 'yasaku', name: 'yasaku', status: IntegrationStatus.CONNECTED, account: 'budi@example.com', issuerHost: 'othra.altalune.id', connectedByName: 'Budi' });
 
 function seed(permissions: string[], integrations = [free], query: Record<string, string> = {}) {
