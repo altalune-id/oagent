@@ -5,6 +5,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
+	"net/http"
 
 	"altalune.id/oagent/apperror"
 	"altalune.id/oagent/config"
@@ -107,6 +109,9 @@ func Boot(ctx context.Context, cfg config.Config, log *slog.Logger, opts ...Opti
 	if svcs.MCPTokens, err = buildMCPTokens(cfg, providerClient()); err != nil {
 		return nil, err
 	}
+	if svcs.APITokens, err = buildAPITokens(cfg, providerClient()); err != nil {
+		return nil, err
+	}
 	if svcs.Mailer, err = buildMailer(cfg, o.mailOutput); err != nil {
 		return nil, err
 	}
@@ -147,27 +152,35 @@ func Boot(ctx context.Context, cfg config.Config, log *slog.Logger, opts ...Opti
 	}
 	consoleHandler := buildConsoleHandler(cfg.HTTP.BasePath, cfg.OIDC.AccountURL)
 	mcpServer := buildMCPServer(cfg.MCP, svcs, log, mcpPublicHost(cfg.HTTP)...)
-	mcpResource, mcpDocs, err := buildMCPResource(cfg, mcpServer, log)
+	mcpResource, resourceDocs, err := buildMCPResource(cfg, mcpServer, log)
 	if err != nil {
 		return nil, err
 	}
+	apiDocs, err := buildAPIResource(cfg, log)
+	if err != nil {
+		return nil, err
+	}
+	if resourceDocs == nil {
+		resourceDocs = map[string]http.Handler{}
+	}
+	maps.Copy(resourceDocs, apiDocs)
 
 	sup := worker.New(log)
 	sup.Register(httpserver.New(
 		httpConfig(cfg.HTTP),
 		buildHTTPHandler(httpSurfaces{
-			log:        log,
-			unexpected: k.Reporter.Unexpected,
-			probes:     health.NewWeb(health.NewService(readinessChecks(dbHealth, rh, nh)...)),
-			basePath:   cfg.HTTP.BasePath,
-			api:        apiHandler,
-			dataPlane:  buildDataPlane(cfg, svcs, lims, k.Reporter.Unexpected, log),
-			consoleTry: buildConsoleTry(cfg, svcs, lims, k.Reporter.Unexpected, log),
-			ingest:     buildIngest(cfg, svcs, db.NewTransactor(k.Pool), lims, log),
-			console:    consoleHandler,
-			mcp:        guardCredentials(buildMCPHandler(mcpServer, svcs, mcpResource, log), cfg, lims, mcpLimitedCode, log),
-			mcpDocs:    mcpDocs,
-			routes:     buildRoutes(cfg, svcs, log, k.Reporter.Unexpected),
+			log:          log,
+			unexpected:   k.Reporter.Unexpected,
+			probes:       health.NewWeb(health.NewService(readinessChecks(dbHealth, rh, nh)...)),
+			basePath:     cfg.HTTP.BasePath,
+			api:          apiHandler,
+			dataPlane:    buildDataPlane(cfg, svcs, lims, k.Reporter.Unexpected, log),
+			consoleTry:   buildConsoleTry(cfg, svcs, lims, k.Reporter.Unexpected, log),
+			ingest:       buildIngest(cfg, svcs, db.NewTransactor(k.Pool), lims, log),
+			console:      consoleHandler,
+			mcp:          guardCredentials(buildMCPHandler(mcpServer, svcs, mcpResource, log), cfg, lims, mcpLimitedCode, log),
+			resourceDocs: resourceDocs,
+			routes:       buildRoutes(cfg, svcs, log, k.Reporter.Unexpected),
 
 			installRequired: svcs.InstallRequired,
 			session:         buildSessionMiddleware(cfg.HTTP.BasePath, svcs, k.Reporter.Unexpected),

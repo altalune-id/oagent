@@ -66,3 +66,28 @@ func TestResource_ZeroIsAPlainBearerChallenge(t *testing.T) {
 	assert.Equal(t, "Bearer", r.InvalidToken())
 	assert.Equal(t, "Bearer", r.InsufficientScope("agent:write"))
 }
+
+func TestResource_CLIMetadataNamesTheClientOnlyWhenSet(t *testing.T) {
+	r, err := tokens.NewResource("https://oagent.example.com/api")
+	require.NoError(t, err)
+	scopes := []string{"agent:read"}
+
+	fetch := func(h http.Handler) map[string]any {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, r.MetadataURL, nil))
+		require.Equal(t, http.StatusOK, rec.Code)
+		var doc map[string]any
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &doc))
+		return doc
+	}
+
+	plain := fetch(r.MetadataHandler("https://idp.example.com", scopes))
+	withClient := fetch(r.CLIMetadataHandler("https://idp.example.com", scopes, "cli"))
+	withoutClient := fetch(r.CLIMetadataHandler("https://idp.example.com", scopes, ""))
+
+	assert.Equal(t, "cli", withClient[tokens.CLIClientIDMember])
+	delete(withClient, tokens.CLIClientIDMember)
+	assert.Equal(t, plain, withClient)
+	assert.Equal(t, plain, withoutClient)
+	assert.NotContains(t, withoutClient, "cli_client_id")
+}

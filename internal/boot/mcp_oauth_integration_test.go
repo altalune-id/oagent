@@ -239,7 +239,7 @@ func (f *mcpOAuthFixture) queuedMail(t *testing.T) int {
 	return n
 }
 
-// SECURITY: /api takes no provider tokens.
+// SECURITY: /api refuses a token minted for /mcp.
 func TestMCPOAuth_TokenIsRefusedOnAPI(t *testing.T) {
 	f := newMCPOAuthFixture(t)
 	acme := f.newOrg(t, "acme-org")

@@ -156,6 +156,15 @@ func TestRegisteredScopes_OfferOnlyTokenScopes(t *testing.T) {
 	assert.Nil(t, toolScopes(reg)("nope"))
 }
 
+func TestRegisteredScopes_SkipMarkers(t *testing.T) {
+	for _, got := range [][]string{registeredScopes(mcpRegistry(&Services{Orgs: org.NewService(&fakes.OrgStore{}, fakes.Transactor{}, nil)})), apiScopes()} {
+		assert.NotEmpty(t, got)
+		for _, s := range got {
+			assert.False(t, strings.HasPrefix(s, "@"), s)
+		}
+	}
+}
+
 func TestBuildMCPResource(t *testing.T) {
 	srv := buildMCPServer(config.MCPConfig{Enabled: true}, &Services{Orgs: org.NewService(&fakes.OrgStore{}, fakes.Transactor{}, nil)}, nil)
 
