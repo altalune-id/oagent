@@ -5,35 +5,36 @@ import "time"
 
 // Config is the full runtime configuration.
 type Config struct {
-	Mode       Mode             `yaml:"mode"      mapstructure:"mode"      awareness:"required,bootstrap" validate:"required,oneof=selfhosted cloud"`       //nolint:lll // struct tags are single-line
-	Env        Env              `yaml:"env"       mapstructure:"env"       awareness:"required,bootstrap" validate:"required,oneof=development production"` //nolint:lll // struct tags are single-line
-	HTTP       HTTPConfig       `yaml:"http"      mapstructure:"http"`
-	DB         DBConfig         `yaml:"db"        mapstructure:"db"`
-	Postgres   PostgresConfig   `yaml:"postgres"  mapstructure:"postgres"`
-	Telemetry  TelemetryConfig  `yaml:"telemetry" mapstructure:"telemetry"`
-	Scheduler  SchedulerConfig  `yaml:"scheduler" mapstructure:"scheduler"`
-	Queue      QueueConfig      `yaml:"queue"     mapstructure:"queue"`
-	Snapshot   SnapshotConfig   `yaml:"snapshot"  mapstructure:"snapshot"`
-	Run        RunConfig        `yaml:"run"       mapstructure:"run"`
-	Channel    ChannelConfig    `yaml:"channel"   mapstructure:"channel"`
-	Runtime    RuntimeConfig    `yaml:"runtime"   mapstructure:"runtime"`
-	API        APIConfig        `yaml:"api"       mapstructure:"api"`
-	MCP        MCPConfig        `yaml:"mcp"       mapstructure:"mcp"`
-	Secrets    SecretsConfig    `yaml:"secrets"   mapstructure:"secrets"`
-	Auth       AuthConfig       `yaml:"auth"      mapstructure:"auth"`
-	Install    InstallConfig    `yaml:"install"    mapstructure:"install"`
-	Compliance ComplianceConfig `yaml:"compliance" mapstructure:"compliance"`
-	CLI        CLIConfig        `yaml:"cli"        mapstructure:"cli"`
-	Mail       MailConfig       `yaml:"mail"       mapstructure:"mail"`
-	Outbox     OutboxConfig     `yaml:"outbox"     mapstructure:"outbox"`
-	RateLimit  RateLimitConfig  `yaml:"rateLimit"  mapstructure:"rateLimit"`
-	Redis      RedisConfig      `yaml:"redis"      mapstructure:"redis"`
-	NATS       NATSConfig       `yaml:"nats"       mapstructure:"nats"`
-	Storage    StorageConfig    `yaml:"storage"    mapstructure:"storage"`
-	S3         S3Config         `yaml:"s3"         mapstructure:"s3"`
-	Knowledge  KnowledgeConfig  `yaml:"knowledge"  mapstructure:"knowledge"`
-	Memory     MemoryConfig     `yaml:"memory"     mapstructure:"memory"`
-	OIDC       OIDCConfig       `yaml:"oidc"       mapstructure:"oidc"`
+	Mode         Mode               `yaml:"mode"      mapstructure:"mode"      awareness:"required,bootstrap" validate:"required,oneof=selfhosted cloud"`       //nolint:lll // struct tags are single-line
+	Env          Env                `yaml:"env"       mapstructure:"env"       awareness:"required,bootstrap" validate:"required,oneof=development production"` //nolint:lll // struct tags are single-line
+	HTTP         HTTPConfig         `yaml:"http"      mapstructure:"http"`
+	DB           DBConfig           `yaml:"db"        mapstructure:"db"`
+	Postgres     PostgresConfig     `yaml:"postgres"  mapstructure:"postgres"`
+	Telemetry    TelemetryConfig    `yaml:"telemetry" mapstructure:"telemetry"`
+	Scheduler    SchedulerConfig    `yaml:"scheduler" mapstructure:"scheduler"`
+	Queue        QueueConfig        `yaml:"queue"     mapstructure:"queue"`
+	Snapshot     SnapshotConfig     `yaml:"snapshot"  mapstructure:"snapshot"`
+	Run          RunConfig          `yaml:"run"       mapstructure:"run"`
+	Channel      ChannelConfig      `yaml:"channel"   mapstructure:"channel"`
+	Runtime      RuntimeConfig      `yaml:"runtime"   mapstructure:"runtime"`
+	API          APIConfig          `yaml:"api"       mapstructure:"api"`
+	MCP          MCPConfig          `yaml:"mcp"       mapstructure:"mcp"`
+	Secrets      SecretsConfig      `yaml:"secrets"   mapstructure:"secrets"`
+	Auth         AuthConfig         `yaml:"auth"      mapstructure:"auth"`
+	Install      InstallConfig      `yaml:"install"    mapstructure:"install"`
+	Compliance   ComplianceConfig   `yaml:"compliance" mapstructure:"compliance"`
+	CLI          CLIConfig          `yaml:"cli"        mapstructure:"cli"`
+	Mail         MailConfig         `yaml:"mail"       mapstructure:"mail"`
+	Outbox       OutboxConfig       `yaml:"outbox"     mapstructure:"outbox"`
+	RateLimit    RateLimitConfig    `yaml:"rateLimit"  mapstructure:"rateLimit"`
+	Redis        RedisConfig        `yaml:"redis"      mapstructure:"redis"`
+	NATS         NATSConfig         `yaml:"nats"       mapstructure:"nats"`
+	Storage      StorageConfig      `yaml:"storage"    mapstructure:"storage"`
+	S3           S3Config           `yaml:"s3"         mapstructure:"s3"`
+	Knowledge    KnowledgeConfig    `yaml:"knowledge"  mapstructure:"knowledge"`
+	Memory       MemoryConfig       `yaml:"memory"     mapstructure:"memory"`
+	OIDC         OIDCConfig         `yaml:"oidc"       mapstructure:"oidc"`
+	Integrations IntegrationsConfig `yaml:"integrations" mapstructure:"integrations"`
 }
 
 // CLIConfig configures the oagent CLI; SessionFile may start with "~/", expanded when used.
@@ -183,6 +184,7 @@ func (c *Config) Validate() error {
 		c.validateNATS,
 		c.validateStorage,
 		c.validateS3,
+		c.validateIntegrations,
 	} {
 		if err := check(); err != nil {
 			return err

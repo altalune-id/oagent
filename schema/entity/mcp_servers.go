@@ -19,6 +19,7 @@ type MCPServers struct {
 	Trusted    postgres.ColumnBool
 	CreatedAt  postgres.ColumnTimestampz
 	UpdatedAt  postgres.ColumnTimestampz
+	CatalogID  postgres.ColumnString
 
 	AllColumns postgres.ColumnList
 }
@@ -42,8 +43,9 @@ func NewMCPServers(schema, tablePrefix string) *MCPServers {
 		trusted    = postgres.BoolColumn("trusted")
 		createdAt  = postgres.TimestampzColumn("created_at")
 		updatedAt  = postgres.TimestampzColumn("updated_at")
+		catalogID  = postgres.StringColumn("catalog_id")
 		all        = postgres.ColumnList{
-			id, publicID, orgID, projectID, name, url, authKind, authHeader, authSealed, timeoutMS, trusted, createdAt, updatedAt,
+			id, publicID, orgID, projectID, name, url, authKind, authHeader, authSealed, timeoutMS, trusted, createdAt, updatedAt, catalogID,
 		}
 	)
 	return &MCPServers{
@@ -61,6 +63,7 @@ func NewMCPServers(schema, tablePrefix string) *MCPServers {
 		Trusted:    trusted,
 		CreatedAt:  createdAt,
 		UpdatedAt:  updatedAt,
+		CatalogID:  catalogID,
 		AllColumns: all,
 	}
 }

@@ -212,7 +212,23 @@ func TestBindings(t *testing.T) {
 			func(s, p string) binding { b := entity.NewMCPServers(s, p); return binding{b, b.AllColumns} },
 			[]string{
 				"id", "public_id", "org_id", "project_id", "name", "url", "auth_kind", "auth_header", "auth_sealed",
-				"timeout_ms", "trusted", "created_at", "updated_at",
+				"timeout_ms", "trusted", "created_at", "updated_at", "catalog_id",
+			},
+		},
+		{
+			"oauth_grants",
+			func(s, p string) binding { b := entity.NewOAuthGrants(s, p); return binding{b, b.AllColumns} },
+			[]string{
+				"id", "org_id", "project_id", "target_kind", "target_id", "issuer", "resource", "client_id", "scopes", "permission", "subject", "email",
+				"refresh_sealed", "access_sealed", "access_expires_at", "status", "last_error", "connected_by", "created_at", "updated_at",
+			},
+		},
+		{
+			"oauth_pending",
+			func(s, p string) binding { b := entity.NewOAuthPending(s, p); return binding{b, b.AllColumns} },
+			[]string{
+				"id", "org_id", "project_id", "user_id", "session_hash", "state_hash", "verifier_sealed", "nonce", "issuer", "client_id", "resource",
+				"scopes", "permission", "target_kind", "target_ref", "return_path", "expires_at", "created_at",
 			},
 		},
 		{

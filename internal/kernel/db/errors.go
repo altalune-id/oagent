@@ -14,6 +14,7 @@ const (
 	sqlstateUniqueViolation     = "23505"
 	sqlstateForeignKeyViolation = "23503"
 	sqlstateInsufficientPriv    = "42501"
+	sqlstateLockNotAvailable    = "55P03"
 )
 
 // ErrTenantMismatch rejects joining a unit of work scoped to one org from a context scoped to another.
@@ -26,6 +27,9 @@ func IsNoRows(err error) bool {
 
 // IsUniqueViolation reports whether err's tree holds a unique violation.
 func IsUniqueViolation(err error) bool { return hasCode(err, sqlstateUniqueViolation) }
+
+// IsLockNotAvailable reports whether err's tree holds a lock timeout or a refused NOWAIT lock.
+func IsLockNotAvailable(err error) bool { return hasCode(err, sqlstateLockNotAvailable) }
 
 // IsRowSecurityViolation reports an upsert refused on another org's row; trust it only after the store's same-org check.
 func IsRowSecurityViolation(err error) bool {

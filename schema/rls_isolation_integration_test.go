@@ -130,6 +130,18 @@ func rlsInserts() []rlsInsert {
 		}, func(tn rlsTenant, _ string) []any {
 			return []any{uuid.New(), "s" + id()[:12], tn.org, tn.project, "m" + id()[:12], now}
 		}},
+		{"oauth_grants", func(s string) string {
+			return `INSERT INTO ` + s + `.oauth_grants (id, org_id, project_id, target_kind, target_id, issuer, resource, client_id, scopes, permission, subject, refresh_sealed, status, connected_by, created_at, updated_at)
+				VALUES ($1, $2, $3, 'mcp_server', $4, 'https://othra.example.com', 'https://e.com/mcp', 'c', 'a', 'mcpserver:write', 'sub', '\x01'::bytea, 'ok', $5, $6, $6)`
+		}, func(tn rlsTenant, _ string) []any {
+			return []any{uuid.New(), tn.org, tn.project, uuid.New(), tn.user, now}
+		}},
+		{"oauth_pending", func(s string) string {
+			return `INSERT INTO ` + s + `.oauth_pending (id, org_id, project_id, user_id, session_hash, state_hash, verifier_sealed, nonce, issuer, client_id, resource, scopes, permission, target_kind, target_ref, return_path, expires_at, created_at)
+				VALUES ($1, $2, $3, $4, sha256(convert_to($1::text, 'UTF8')), sha256(convert_to($1::text || 's', 'UTF8')), '\x01'::bytea, 'n', 'https://othra.example.com', 'c', 'https://e.com/mcp', 'a', 'mcpserver:write', 'mcp_server', 'yasaku', '/console/', $5, $5)`
+		}, func(tn rlsTenant, _ string) []any {
+			return []any{uuid.New(), tn.org, tn.project, tn.user, now}
+		}},
 		{"end_users", func(s string) string {
 			return `INSERT INTO ` + s + `.end_users (id, public_id, org_id, project_id, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $5)`
 		}, func(tn rlsTenant, _ string) []any {
@@ -327,7 +339,7 @@ func TestRLS_EveryOrgOwnedTableIsolatesTenants(t *testing.T) {
 			assert.Positive(t, before)
 		})
 	}
-	assert.Equal(t, 33, tables, "every org-owned table is covered")
+	assert.Equal(t, 35, tables, "every org-owned table is covered")
 }
 
 // SECURITY: a user-only scope reads its own memberships and orgs, but every write needs the org itself.

@@ -139,6 +139,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("runtime.driver", string(RuntimeDriverHTTP))
 	v.SetDefault("api.openapi.enabled", true)
 	v.SetDefault("api.openapi.requireBasicAuth", true)
+	v.SetDefault("integrations.yasaku.url", "")
 	v.SetDefault("mcp.enabled", false)
 	v.SetDefault("mcp.clockSkew", "60s")
 	v.SetDefault("auth.mode", string(AuthModeLocal))
