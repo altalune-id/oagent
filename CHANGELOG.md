@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.1.3](https://github.com/altalune-id/oagent/compare/v0.1.2...v0.1.3) (2026-12-22)
+
+
+### Features
+
+* connect WhatsApp through GOpenWA sign-in and register the webhook for you ([fa8d846](https://github.com/altalune-id/oagent/commit/fa8d84625f07b59acef0f715b1776445dc5d030f))
+
+
+### Bug Fixes
+
+* **deps:** bump oidcrp and oauthrs to v0.1.0 ([#171](https://github.com/altalune-id/oagent/issues/171)) ([0bd2d6b](https://github.com/altalune-id/oagent/commit/0bd2d6b634168b4726c0b934d3f3f73b861ddfa8))
+
 ## [0.1.2](https://github.com/altalune-id/oagent/compare/v0.1.1...v0.1.2) (2026-12-22)
 
 
