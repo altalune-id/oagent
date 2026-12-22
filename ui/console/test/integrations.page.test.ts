@@ -51,6 +51,30 @@ describe('integrations page', () => {
     expect(form.find('button[type="submit"]').text()).toBe('integrations.connect');
   });
 
+  it('says what Connect does for a not-connected listing', async () => {
+    seed(['mcpserver:write']);
+    expect((await mountPage(IntegrationsPage)).text()).toContain('integrations.connect_hint');
+  });
+
+  it('omits the Connect hint in the read-only view', async () => {
+    seed(['mcpserver:read']);
+    expect((await mountPage(IntegrationsPage)).text()).not.toContain('integrations.connect_hint');
+  });
+
+  it('omits the Connect hint once connected', async () => {
+    seed(['mcpserver:write'], [connected]);
+    expect((await mountPage(IntegrationsPage)).text()).not.toContain('integrations.connect_hint');
+  });
+
+  it('shows the reconnect reason as a status alert and wraps the account', async () => {
+    seed(['mcpserver:write'], [create(IntegrationSchema, { ...connected, status: IntegrationStatus.RECONNECT_NEEDED, reason: 'invalid_grant' })]);
+    const w = await mountPage(IntegrationsPage);
+    const reason = w.get('[role="status"]');
+    expect(reason.text()).toContain('apperror.MCS010_invalid_grant');
+    expect(reason.classes()).not.toContain('text-warning-content');
+    expect(w.findAll('p').find(p => p.text().includes('integrations.connected_as'))!.classes()).toContain('break-words');
+  });
+
   it('toasts the outcome of a connect and drops it from the query', async () => {
     seed(['mcpserver:write'], [free], { connect: 'ok' });
     await mountPage(IntegrationsPage);
@@ -74,6 +98,7 @@ describe('integrations page', () => {
     await w.findAll('button').find(b => b.text() === 'integrations.disconnect')!.trigger('click');
     await flushPromises();
     expect(client.disconnectIntegration).not.toHaveBeenCalled();
+    expect(w.text()).toContain('integrations.disconnect_confirm');
     const dialog = w.findAll('dialog').find(d => d.text().includes('integrations.disconnect_confirm'))!;
     await dialog.findAll('button').find(b => b.text() === 'integrations.disconnect')!.trigger('click');
     await flushPromises();

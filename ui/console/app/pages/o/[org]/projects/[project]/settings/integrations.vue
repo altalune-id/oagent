@@ -38,6 +38,7 @@ const labels: IntegrationListLabels = {
   status: { connected: t('integrations.status_connected'), not_connected: t('integrations.status_not_connected'), reconnect_needed: t('integrations.status_reconnect_needed') },
   connectedAs: i => t('integrations.connected_as', { account: i.account, host: i.issuerHost, member: i.connectedByName }),
   reason: i => t(`apperror.MCS010_${i.reason}`),
+  connectHint: i => t('integrations.connect_hint', { name: i.name }),
 };
 
 const disconnecting = confirmHandle<Integration>(async (i) => {

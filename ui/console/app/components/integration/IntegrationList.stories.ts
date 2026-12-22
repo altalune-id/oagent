@@ -34,6 +34,7 @@ const meta = {
       actsAs: 'Every agent in this project calls it as this account, for anyone who can message the agent.',
       status: { connected: 'Connected', not_connected: 'Not connected', reconnect_needed: 'Reconnect needed' },
       connectedAs: (i: Integration) => `Connected as ${i.account} on ${i.issuerHost}, by ${i.connectedByName}`,
+      connectHint: (i: Integration) => `You'll be sent to sign in and approve access. Agents in this project will then use ${i.name} as you.`,
       reason: () => 'The connection expired or was revoked. Reconnect it in Integrations.',
     },
   },

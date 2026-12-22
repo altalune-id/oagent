@@ -11,6 +11,7 @@ export interface IntegrationListLabels {
   status: Record<Integration['status'], string>;
   connectedAs: (item: Integration) => string;
   reason: (item: Integration) => string;
+  connectHint: (item: Integration) => string;
 }
 
 const { items, canWrite, projectId, returnTo, actionFor, labels } = defineProps<{
@@ -33,14 +34,17 @@ const badges = { connected: 'badge-success', reconnect_needed: 'badge-warning', 
       <template #actions>
         <span class="badge badge-sm" :class="badges[item.status]">{{ labels.status[item.status] }}</span>
       </template>
-      <p v-if="item.status !== 'not_connected' && item.account" class="text-ui">
+      <p v-if="item.status !== 'not_connected' && item.account" class="text-ui break-words">
         {{ labels.connectedAs(item) }}
       </p>
       <p v-if="item.status === 'connected'" class="text-xs text-base-content/70">
         {{ labels.actsAs }}
       </p>
-      <p v-if="item.status === 'reconnect_needed' && item.reason" class="text-ui text-warning-content">
+      <div v-if="item.status === 'reconnect_needed' && item.reason" role="status" class="alert alert-warning alert-soft text-ui break-words">
         {{ labels.reason(item) }}
+      </div>
+      <p v-if="item.status === 'not_connected' && canWrite" class="text-xs text-base-content/70">
+        {{ labels.connectHint(item) }}
       </p>
       <div v-if="canWrite" class="flex flex-wrap items-center gap-2">
         <form method="post" :action="actionFor(item.catalogId)">
