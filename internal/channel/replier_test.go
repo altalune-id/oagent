@@ -115,9 +115,13 @@ type conns struct {
 	mu       sync.Mutex
 	conn     *channel.Connection
 	recorded []string
+	openErr  error
 }
 
 func (c *conns) Open(_ context.Context, id uuid.UUID) (*channel.Connection, channel.Secrets, error) {
+	if c.openErr != nil {
+		return nil, channel.Secrets{}, c.openErr
+	}
 	if c.conn == nil || c.conn.ID != id {
 		return nil, channel.Secrets{}, &channel.NotFoundError{}
 	}
@@ -257,6 +261,30 @@ func TestReply_DisabledConnectionIsNotSent(t *testing.T) {
 	require.NoError(t, w.replier.Send(t.Context(), w.run))
 	assert.Empty(t, w.provider.Sent())
 	assert.Equal(t, run.ReplyFailed, w.store.state(w.run))
+}
+
+func TestReplier_ReconnectNeededEndsFailed(t *testing.T) {
+	w := newReplyWorld(t, "dm", "halo")
+	w.conns.openErr = &channel.ReconnectNeededError{Reason: "url_changed"}
+
+	require.NoError(t, w.replier.Send(t.Context(), w.run))
+
+	assert.Equal(t, run.ReplyFailed, w.store.state(w.run))
+	assert.Zero(t, w.store.jobs[w.run].Attempts, "no retry")
+	assert.Empty(t, w.provider.Sent())
+	assert.Contains(t, w.logs.String(), "url_changed")
+	assert.NotContains(t, w.logs.String(), phone)
+}
+
+func TestReplier_TokenUnavailableRetries(t *testing.T) {
+	w := newReplyWorld(t, "dm", "halo")
+	w.conns.openErr = &channel.TokenUnavailableError{Cause: errors.New("othra down")}
+
+	require.NoError(t, w.replier.Send(t.Context(), w.run))
+
+	assert.Equal(t, run.ReplyDue, w.store.state(w.run))
+	assert.Equal(t, 1, w.store.jobs[w.run].Attempts)
+	assert.Empty(t, w.provider.Sent())
 }
 
 func TestReply_NoPhoneInLogs(t *testing.T) {

@@ -38,6 +38,18 @@ service ChannelService {
     };
   }
   rpc GetChannelSettings(GetChannelSettingsRequest) returns (GetChannelSettingsResponse);
+  rpc CreateTokenConnection(CreateTokenConnectionRequest) returns (CreateTokenConnectionResponse);
+  rpc ListOpenwaOrgs(ListOpenwaOrgsRequest) returns (ListOpenwaOrgsResponse);
+  rpc ListOpenwaProjects(ListOpenwaProjectsRequest) returns (ListOpenwaProjectsResponse);
+  rpc ListOpenwaDevices(ListOpenwaDevicesRequest) returns (ListOpenwaDevicesResponse);
+  rpc BindConnection(BindConnectionRequest) returns (BindConnectionResponse);
+}
+
+// CredentialKind is how oagent authenticates to GOpenWA: a device key, or a sign-in through Othra.
+enum CredentialKind {
+  CREDENTIAL_KIND_UNSPECIFIED = 0;
+  CREDENTIAL_KIND_KEY = 1;
+  CREDENTIAL_KIND_TOKEN = 2;
 }
 
 // ConnectionStatus is what the last verified delivery or provider call showed; WAITING until the first. A bad signature is never a status.
@@ -82,6 +94,17 @@ message Connection {
   string approval_prompt = 24;
   // approval_expired is sent when an approval expires before the requester answers.
   string approval_expired = 25;
+  CredentialKind credential_kind = 26;
+  // needs_device is true while a token connection has signed in but has no device yet.
+  bool needs_device = 27;
+  // grant_status is empty for a key connection, else ok or reconnect_needed.
+  string grant_status = 28;
+  // grant_reason is why the sign-in needs a reconnect.
+  string grant_reason = 29;
+  // connected_as is the GOpenWA account the member signed in as: the grant's email, else its subject.
+  string connected_as = 30;
+  // connected_by_id is the public id of the member who signed in.
+  string connected_by_id = 31;
 }
 
 message CreateConnectionRequest {
@@ -251,4 +274,124 @@ message GetChannelSettingsResponse {
   string approval_expired = 9;
   // max_quiet_ms caps both quiet times.
   int32 max_quiet_ms = 10;
+  // token_connect is true when a connection can sign in to GOpenWA through Othra.
+  bool token_connect = 11;
+}
+
+// CreateTokenConnectionRequest starts a connection that signs in to GOpenWA; it has no device until BindConnection.
+message CreateTokenConnectionRequest {
+  string project_id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.public_id) = true
+  ];
+  string agent_id = 2 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.public_id) = true
+  ];
+  string base_url = 3 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).cel = {id: "channel.base_url.max_len.2048", expression: "this.trim().size() <= 2048 ? '' : 'must be at most 2048 characters'"},
+    (buf.validate.field).cel = {id: "channel.base_url.format", expression: "this.trim().matches('^https?://[^\\\\s/?#]+[^\\\\s?#]*$') ? '' : 'must be an http or https URL with no query or fragment'"}
+  ];
+  optional int32 quiet_window_ms = 4 [
+    (buf.validate.field).int32.gte = 0,
+    (buf.validate.field).int32.lte = 10000
+  ];
+  optional int32 quiet_max_ms = 5 [
+    (buf.validate.field).int32.gte = 0,
+    (buf.validate.field).int32.lte = 10000
+  ];
+  string reply_failure = 6 [(buf.validate.field).string.max_len = 1000];
+  string reply_voice = 7 [(buf.validate.field).string.max_len = 1000];
+  string reply_photo_unreadable = 8 [(buf.validate.field).string.max_len = 1000];
+}
+
+message CreateTokenConnectionResponse {
+  Connection connection = 1;
+}
+
+message ListOpenwaOrgsRequest {
+  string id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.public_id) = true
+  ];
+}
+
+message OpenwaOrg {
+  string id = 1;
+  string slug = 2;
+  string name = 3;
+  // manager is true when the signed-in member is an owner or admin of the org; only a manager can add the webhook.
+  bool manager = 4;
+}
+
+message ListOpenwaOrgsResponse {
+  repeated OpenwaOrg orgs = 1;
+}
+
+message ListOpenwaProjectsRequest {
+  string id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.public_id) = true
+  ];
+  string org = 2 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.uuid = true
+  ];
+}
+
+message OpenwaProject {
+  string id = 1;
+  string slug = 2;
+  string name = 3;
+}
+
+message ListOpenwaProjectsResponse {
+  repeated OpenwaProject projects = 1;
+}
+
+message ListOpenwaDevicesRequest {
+  string id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.public_id) = true
+  ];
+  string project = 2 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.uuid = true
+  ];
+}
+
+message OpenwaDevice {
+  string id = 1;
+  string name = 2;
+  string phone = 3;
+  string state = 4;
+}
+
+message ListOpenwaDevicesResponse {
+  repeated OpenwaDevice devices = 1;
+}
+
+// BindConnectionRequest pins a signed-in connection to a device from the member's own GOpenWA lists and registers oagent's webhook there.
+message BindConnectionRequest {
+  string id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.public_id) = true
+  ];
+  string openwa_org = 2 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.uuid = true
+  ];
+  string openwa_project = 3 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.uuid = true
+  ];
+  string device_id = 4 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.pattern = "^dev_[A-Za-z0-9_-]{16}$"
+  ];
+}
+
+message BindConnectionResponse {
+  Connection connection = 1;
 }

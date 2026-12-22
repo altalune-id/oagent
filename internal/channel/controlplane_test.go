@@ -18,6 +18,7 @@ import (
 	channelv1connect "altalune.id/oagent/gen/go/channel/v1/channelv1connect"
 	"altalune.id/oagent/internal/channel"
 	"altalune.id/oagent/internal/kernel/session"
+	"altalune.id/oagent/internal/oauthgrant"
 	"altalune.id/oagent/internal/testutil/fakes"
 	"altalune.id/oagent/sealer"
 )
@@ -58,7 +59,7 @@ func newCPWorld(t *testing.T) *cpWorld {
 	w.projectPub = w.refs.Project(w.project, w.org)
 	w.agtPub = w.refs.Resource(w.agent, w.org)
 	w.svc = channel.NewService(w.store, fakes.Transactor{}, w.refs, apperror.NewReporter(nil, false).Unexpected).WithSealer(testSealer(t))
-	w.cp = channel.NewControlPlane(w.svc, w.refs, cpOptions())
+	w.cp = channel.NewControlPlane(w.svc, w.refs, nil, cpOptions())
 	_, handler := channelv1connect.NewChannelServiceHandler(w.cp, connect.WithInterceptors(fakes.OperatorInterceptor()))
 	ts := httptest.NewServer(handler)
 	t.Cleanup(ts.Close)
@@ -205,7 +206,7 @@ func TestCreateConnection_NoPublicURLIsATypedError(t *testing.T) {
 	w := newCPWorld(t)
 	opts := cpOptions()
 	opts.HooksURL = ""
-	cp := channel.NewControlPlane(w.svc, w.refs, opts)
+	cp := channel.NewControlPlane(w.svc, w.refs, nil, opts)
 	_, err := cp.CreateConnection(w.operator(), connect.NewRequest(createConnReq(w.projectPub, w.agtPub)))
 	assert.True(t, channel.IsWebhookURLUnavailableError(err), "%v", err)
 	var typed *channel.WebhookURLUnavailableError
@@ -296,7 +297,7 @@ func TestChannelReach_IDOnlyRPCs(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			store := &fakes.ChannelStore{Connections: map[uuid.UUID]*channel.Connection{foreign.ID: foreign}}
 			svc := channel.NewService(store, fakes.Transactor{}, refs, apperror.NewReporter(nil, false).Unexpected).WithSealer(testSealer(t))
-			cp := channel.NewControlPlane(svc, refs, cpOptions())
+			cp := channel.NewControlPlane(svc, refs, nil, cpOptions())
 			ctx := session.PrincipalInto(context.Background(), p)
 			for _, id := range []string{foreign.PublicID, foreign.ID.String()} {
 				_, err := cp.GetConnection(ctx, connect.NewRequest(&channelv1.GetConnectionRequest{Id: id}))
@@ -336,7 +337,7 @@ func TestCreateConnection_NoPublicURLStillAnswersNotFoundOutsideReach(t *testing
 	w := newCPWorld(t)
 	opts := cpOptions()
 	opts.HooksURL = ""
-	cp := channel.NewControlPlane(w.svc, w.refs, opts)
+	cp := channel.NewControlPlane(w.svc, w.refs, nil, opts)
 	stranger := session.PrincipalInto(context.Background(), session.Principal{Source: session.SourceAPIKey, ActiveOrgID: uuid.New(), AllProjects: true})
 	_, err := cp.CreateConnection(stranger, connect.NewRequest(createConnReq(w.projectPub, w.agtPub)))
 	assert.True(t, channel.IsNotFoundError(err), "reach comes first: %v", err)
@@ -375,4 +376,222 @@ func TestUpdateConnection_NewAddressNeedsANewKey(t *testing.T) {
 	}
 	_, err := w.cp.UpdateConnection(ctx, connect.NewRequest(&channelv1.UpdateConnectionRequest{Id: c.GetId(), BaseUrl: new("https://elsewhere.example.com")}))
 	assert.NoError(t, err, "the same base URL again is no change and needs no key")
+}
+
+type fakePeople struct{ publicID string }
+
+func (p fakePeople) Person(context.Context, uuid.UUID) (string, string, string, error) {
+	return p.publicID, "Ada", "ada@example.com", nil
+}
+
+type tokenCP struct {
+	*cpWorld
+	grants    *fakes.ChannelGrants
+	registrar *fakes.ChannelRegistrar
+	tokenSvc  *channel.Service
+	user      uuid.UUID
+}
+
+func newTokenCP(t *testing.T, opts channel.ControlPlaneOptions) *tokenCP {
+	t.Helper()
+	w := &cpWorld{store: &fakes.ChannelStore{}, refs: fakes.NewPublicIDs(), org: uuid.New(), project: uuid.New(), agent: uuid.New()}
+	w.refs.Org(w.org)
+	w.projectPub = w.refs.Project(w.project, w.org)
+	w.agtPub = w.refs.Resource(w.agent, w.org)
+	user := uuid.New()
+	g := &fakes.ChannelGrants{Token: "at-secret-token", View: &oauthgrant.View{Status: oauthgrant.StatusOK, Email: "ada@gopenwa.example", ConnectedBy: user}}
+	r := &fakes.ChannelRegistrar{
+		OrgList:     []channel.ProviderOrg{{ID: wOrg, Slug: "acme", Name: "Acme", Manager: true}},
+		ProjectList: []channel.ProviderProject{{ID: wProject, Slug: "main", Name: "Main"}},
+		DeviceList:  []channel.ProviderDevice{{ID: wDevice, Name: "Phone", Phone: "628111", State: "connected"}},
+		Endpoint:    channel.Endpoint{ID: wEndpoint, Secret: "whsec_one"},
+	}
+	w.svc = channel.NewService(w.store, fakes.Transactor{}, w.refs, apperror.NewReporter(nil, false).Unexpected).
+		WithSealer(testSealer(t)).WithGrants(g).WithRegistrar(r)
+	w.cp = channel.NewControlPlane(w.svc, w.refs, fakePeople{publicID: "usr_ada"}, opts)
+	_, handler := channelv1connect.NewChannelServiceHandler(w.cp, connect.WithInterceptors(memberAs(w.org, &user)))
+	ts := httptest.NewServer(handler)
+	t.Cleanup(ts.Close)
+	w.client = channelv1connect.NewChannelServiceClient(http.DefaultClient, ts.URL)
+	return &tokenCP{cpWorld: w, grants: g, registrar: r, tokenSvc: w.svc, user: user}
+}
+
+func memberAs(org uuid.UUID, user *uuid.UUID) connect.UnaryInterceptorFunc {
+	return func(next connect.UnaryFunc) connect.UnaryFunc {
+		return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
+			ctx = session.PrincipalInto(ctx, session.Principal{Source: session.SourceLocal, UserID: *user, ActiveOrgID: org, AllProjects: true, Scopes: []string{"*"}})
+			return next(ctx, req)
+		}
+	}
+}
+
+func (w *tokenCP) createToken(t *testing.T) *channelv1.Connection {
+	t.Helper()
+	resp, err := w.client.CreateTokenConnection(t.Context(), connect.NewRequest(&channelv1.CreateTokenConnectionRequest{
+		ProjectId: w.projectPub, AgentId: w.agtPub, BaseUrl: "https://wa.example.com",
+	}))
+	require.NoError(t, err)
+	return resp.Msg.GetConnection()
+}
+
+func TestCreateTokenConnection_StartsInSetup(t *testing.T) {
+	w := newTokenCP(t, cpOptions())
+	c := w.createToken(t)
+
+	assert.Equal(t, channelv1.CredentialKind_CREDENTIAL_KIND_TOKEN, c.GetCredentialKind())
+	assert.True(t, c.GetNeedsDevice())
+	assert.False(t, c.GetEnabled())
+	assert.Empty(t, c.GetDeviceId())
+	assert.Equal(t, "https://oagent.example.com/hooks/openwa/"+c.GetId(), c.GetWebhookUrl())
+}
+
+func TestCreateTokenConnection_NoHooksURLIsTypedError(t *testing.T) {
+	opts := cpOptions()
+	opts.HooksURL = ""
+	w := newTokenCP(t, opts)
+
+	_, err := w.cp.CreateTokenConnection(w.operator(), connect.NewRequest(&channelv1.CreateTokenConnectionRequest{
+		ProjectId: w.projectPub, AgentId: w.agtPub, BaseUrl: "https://wa.example.com",
+	}))
+
+	assert.True(t, channel.IsWebhookURLUnavailableError(err), "%v", err)
+	assert.Equal(t, apperror.CodeConnectionWebhookURLUnavailable, (&channel.WebhookURLUnavailableError{}).ToAppError().Code())
+	assert.Empty(t, w.store.Connections)
+
+	got, err := w.cp.GetChannelSettings(w.operator(), connect.NewRequest(&channelv1.GetChannelSettingsRequest{}))
+	require.NoError(t, err)
+	assert.False(t, got.Msg.GetTokenConnect(), "no public URL, no sign-in")
+}
+
+func TestGetChannelSettings_TokenConnect(t *testing.T) {
+	assert.True(t, mustSettings(t, newTokenCP(t, cpOptions()).cpWorld).GetTokenConnect())
+	assert.False(t, mustSettings(t, newCPWorld(t)).GetTokenConnect(), "no grants, no sign-in")
+}
+
+func mustSettings(t *testing.T, w *cpWorld) *channelv1.GetChannelSettingsResponse {
+	t.Helper()
+	got, err := w.cp.GetChannelSettings(w.operator(), connect.NewRequest(&channelv1.GetChannelSettingsRequest{}))
+	require.NoError(t, err)
+	return got.Msg
+}
+
+func TestControlPlane_PickersAndBind(t *testing.T) {
+	w := newTokenCP(t, cpOptions())
+	c := w.createToken(t)
+
+	orgs, err := w.client.ListOpenwaOrgs(t.Context(), connect.NewRequest(&channelv1.ListOpenwaOrgsRequest{Id: c.GetId()}))
+	require.NoError(t, err)
+	require.Len(t, orgs.Msg.GetOrgs(), 1)
+	assert.True(t, orgs.Msg.GetOrgs()[0].GetManager())
+	projects, err := w.client.ListOpenwaProjects(t.Context(), connect.NewRequest(&channelv1.ListOpenwaProjectsRequest{Id: c.GetId(), Org: wOrg}))
+	require.NoError(t, err)
+	assert.Equal(t, "main", projects.Msg.GetProjects()[0].GetSlug())
+	devices, err := w.client.ListOpenwaDevices(t.Context(), connect.NewRequest(&channelv1.ListOpenwaDevicesRequest{Id: c.GetId(), Project: wProject}))
+	require.NoError(t, err)
+	assert.Equal(t, wDevice, devices.Msg.GetDevices()[0].GetId())
+
+	bound, err := w.client.BindConnection(t.Context(), connect.NewRequest(&channelv1.BindConnectionRequest{
+		Id: c.GetId(), OpenwaOrg: wOrg, OpenwaProject: wProject, DeviceId: wDevice,
+	}))
+	require.NoError(t, err)
+	got := bound.Msg.GetConnection()
+	assert.False(t, got.GetNeedsDevice())
+	assert.True(t, got.GetEnabled())
+	assert.True(t, got.GetSecretSet())
+	assert.Equal(t, wDevice, got.GetDeviceId())
+	assert.Equal(t, []string{"https://oagent.example.com/hooks/openwa/" + c.GetId()}, w.registrar.RegisterURL)
+}
+
+func TestControlPlane_TokenFieldsNeverCarryTokens(t *testing.T) {
+	w := newTokenCP(t, cpOptions())
+	c := w.createToken(t)
+	_, err := w.client.BindConnection(t.Context(), connect.NewRequest(&channelv1.BindConnectionRequest{
+		Id: c.GetId(), OpenwaOrg: wOrg, OpenwaProject: wProject, DeviceId: wDevice,
+	}))
+	require.NoError(t, err)
+
+	got, err := w.client.GetConnection(t.Context(), connect.NewRequest(&channelv1.GetConnectionRequest{Id: c.GetId()}))
+	require.NoError(t, err)
+	out := got.Msg.GetConnection()
+	assert.Equal(t, "ok", out.GetGrantStatus())
+	assert.Equal(t, "ada@gopenwa.example", out.GetConnectedAs())
+	assert.Equal(t, "usr_ada", out.GetConnectedById())
+	raw, err := protojson.Marshal(out)
+	require.NoError(t, err)
+	for _, secret := range []string{"at-secret-token", "whsec_one", "refresh"} {
+		assert.NotContains(t, string(raw), secret)
+	}
+}
+
+func TestControlPlane_GrantNeedingReconnectIsShown(t *testing.T) {
+	w := newTokenCP(t, cpOptions())
+	c := w.createToken(t)
+	w.grants.View = &oauthgrant.View{Status: oauthgrant.StatusReconnectNeeded, LastError: oauthgrant.ReasonMemberRemoved, Subject: "sub-1", ConnectedBy: uuid.New()}
+
+	got, err := w.client.GetConnection(t.Context(), connect.NewRequest(&channelv1.GetConnectionRequest{Id: c.GetId()}))
+	require.NoError(t, err)
+	assert.Equal(t, "reconnect_needed", got.Msg.GetConnection().GetGrantStatus())
+	assert.Equal(t, "member_removed", got.Msg.GetConnection().GetGrantReason())
+	assert.Equal(t, "sub-1", got.Msg.GetConnection().GetConnectedAs(), "the subject stands in for a missing email")
+}
+
+func TestControlPlane_TokenRPCsRefuseForeignProject(t *testing.T) {
+	refs := fakes.NewPublicIDs()
+	orgA, orgB, prjB, agentB := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	refs.Org(orgA)
+	refs.Org(orgB)
+	prjBPub := refs.Project(prjB, orgB)
+	agentBPub := refs.Resource(agentB, orgB)
+	foreign, err := channel.NewToken(orgB, prjB, agentB, channel.Input{BaseURL: "https://wa.example.com"}, time.Now())
+	require.NoError(t, err)
+	store := &fakes.ChannelStore{Connections: map[uuid.UUID]*channel.Connection{foreign.ID: foreign}}
+	grants := &fakes.ChannelGrants{Token: "at"}
+	registrar := &fakes.ChannelRegistrar{}
+	svc := channel.NewService(store, fakes.Transactor{}, refs, apperror.NewReporter(nil, false).Unexpected).
+		WithSealer(testSealer(t)).WithGrants(grants).WithRegistrar(registrar)
+	cp := channel.NewControlPlane(svc, refs, nil, cpOptions())
+
+	for name, p := range map[string]session.Principal{
+		"member of A": {Source: session.SourceLocal, UserID: uuid.New(), ActiveOrgID: orgA, Scopes: []string{"*"}},
+		"key of A":    {Source: session.SourceAPIKey, ActiveOrgID: orgA, AllProjects: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx := session.PrincipalInto(context.Background(), p)
+			for _, id := range []string{foreign.PublicID, foreign.ID.String()} {
+				_, err := cp.ListOpenwaOrgs(ctx, connect.NewRequest(&channelv1.ListOpenwaOrgsRequest{Id: id}))
+				assert.True(t, channel.IsNotFoundError(err), "orgs %s: %v", id, err)
+				_, err = cp.ListOpenwaProjects(ctx, connect.NewRequest(&channelv1.ListOpenwaProjectsRequest{Id: id, Org: wOrg}))
+				assert.True(t, channel.IsNotFoundError(err), "projects %s: %v", id, err)
+				_, err = cp.ListOpenwaDevices(ctx, connect.NewRequest(&channelv1.ListOpenwaDevicesRequest{Id: id, Project: wProject}))
+				assert.True(t, channel.IsNotFoundError(err), "devices %s: %v", id, err)
+				_, err = cp.BindConnection(ctx, connect.NewRequest(&channelv1.BindConnectionRequest{Id: id, OpenwaOrg: wOrg, OpenwaProject: wProject, DeviceId: wDevice}))
+				assert.True(t, channel.IsNotFoundError(err), "bind %s: %v", id, err)
+			}
+			for _, project := range []string{prjBPub, prjB.String()} {
+				_, err := cp.CreateTokenConnection(ctx, connect.NewRequest(&channelv1.CreateTokenConnectionRequest{
+					ProjectId: project, AgentId: agentBPub, BaseUrl: "https://wa.example.com",
+				}))
+				assert.True(t, channel.IsNotFoundError(err), "create in %s: %v", project, err)
+			}
+		})
+	}
+	assert.Zero(t, grants.TokenCalls, "no token is asked for an unreachable connection")
+	assert.Empty(t, registrar.Tokens)
+	assert.Empty(t, registrar.Registered)
+	assert.Len(t, store.Connections, 1)
+}
+
+func TestChannelReach_PickersAndBindRefuseAnotherMember(t *testing.T) {
+	w := newTokenCP(t, cpOptions())
+	c := w.createToken(t)
+	w.user = uuid.New()
+	w.grants.View.ConnectedBy = uuid.New()
+
+	_, err := w.client.ListOpenwaOrgs(t.Context(), connect.NewRequest(&channelv1.ListOpenwaOrgsRequest{Id: c.GetId()}))
+	assert.ErrorContains(t, err, "authz: forbidden")
+	_, err = w.client.BindConnection(t.Context(), connect.NewRequest(&channelv1.BindConnectionRequest{
+		Id: c.GetId(), OpenwaOrg: wOrg, OpenwaProject: wProject, DeviceId: wDevice,
+	}))
+	assert.ErrorContains(t, err, "authz: forbidden")
+	assert.Empty(t, w.registrar.Registered)
 }

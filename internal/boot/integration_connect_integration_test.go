@@ -19,6 +19,7 @@ import (
 
 	"altalune.id/oagent/apperror"
 	"altalune.id/oagent/config"
+	"altalune.id/oagent/internal/channel/openwa"
 	"altalune.id/oagent/internal/kernel"
 	"altalune.id/oagent/internal/kernel/db"
 	"altalune.id/oagent/internal/kernel/session"
@@ -62,7 +63,7 @@ func newConnectApp(t *testing.T) *connectApp {
 
 	svcs.OAuthGrants = newOAuthGrants(k, cfg, svcs, idp.Client(), grantResourceClient(cfg))
 	svcs.Integrations = buildIntegrations(cfg, svcs, db.NewTransactor(k.Pool), k.Reporter.Unexpected)
-	wireGrants(svcs.OAuthGrants, svcs.MCPServers, svcs.Roles, svcs.Integrations)
+	wireGrants(svcs.OAuthGrants, svcs.MCPServers, svcs.Roles, svcs.Integrations, svcs.Channels, svcs.ChannelStore, openwa.New(true))
 	svcs.Members.WithEffects(memberEffects(cfg, svcs))
 
 	svcs.Caps.EnvGenesis = true

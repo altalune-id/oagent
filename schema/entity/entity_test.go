@@ -63,7 +63,7 @@ func TestBindings(t *testing.T) {
 				"id", "public_id", "org_id", "project_id", "agent_id", "provider", "status", "base_url", "openwa_org", "openwa_project", "device_id",
 				"signing_secret_primary_sealed", "signing_secret_secondary_sealed", "device_key_sealed", "quiet_window_ms", "quiet_max_ms",
 				"reply_failure", "reply_voice", "reply_photo_unreadable", "last_result", "last_result_at", "last_bad_signature_at",
-				"created_at", "updated_at", "approval_prompt", "approval_expired",
+				"created_at", "updated_at", "approval_prompt", "approval_expired", "credential_kind", "webhook_endpoint_id",
 			},
 		},
 		{

@@ -48,7 +48,7 @@ func TestChannelListCmd(t *testing.T) {
 	pending.DeviceKeySealed = []byte("sealed-key")
 	store := &fakes.ChannelStore{Connections: map[uuid.UUID]*channel.Connection{c.ID: c, pending.ID: pending}}
 	svc := channel.NewService(store, fakes.Transactor{}, refs, apperror.NewReporter(nil, false).Unexpected)
-	srv := controlplane.New(controlplane.Services{Channels: svc, Refs: refs}, nil, cptest.OperatorOptions())
+	srv := controlplane.New(controlplane.Services{Channels: channel.NewControlPlane(svc, refs, nil, channel.ControlPlaneOptions{}), Refs: refs}, nil, cptest.OperatorOptions())
 	ts := httptest.NewServer(srv.Handler(""))
 	t.Cleanup(ts.Close)
 	client := apiclient.New(ts.URL, cptest.OperatorCredential()).Channels

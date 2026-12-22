@@ -11,6 +11,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"altalune.id/oagent/config"
+	"altalune.id/oagent/internal/channel"
+	"altalune.id/oagent/internal/channel/openwa"
+	"altalune.id/oagent/internal/oauthgrant"
 	"altalune.id/oagent/internal/org/member"
 	"altalune.id/oagent/internal/testutil/fakes"
 	"altalune.id/oagent/mailer"
@@ -97,4 +100,19 @@ func TestBuildServices_IssuerWithoutListingURLHasAnEmptyCatalog(t *testing.T) {
 
 	assert.NotNil(t, svcs.OAuthGrants, "grants already connected must keep refreshing")
 	assert.Empty(t, integrationCatalog(cfg, svcs).Listings())
+}
+
+func TestWireGrants_NilLeavesChannelPortsUnset(t *testing.T) {
+	svcs := buildServices(authKernel(t, nil), devLocalConfig())
+	require.Nil(t, svcs.OAuthGrants)
+
+	wireGrants(nil, svcs.MCPServers, svcs.Roles, svcs.Integrations, svcs.Channels, svcs.ChannelStore, openwa.New(true))
+
+	assert.False(t, svcs.Channels.TokenConnect(), "no grants without OIDC, so no sign-in")
+	c := &channel.Connection{CredentialKind: channel.CredentialToken}
+	var view *oauthgrant.View
+	var err error
+	require.NotPanics(t, func() { view, err = svcs.Channels.GrantView(context.Background(), c) })
+	require.NoError(t, err)
+	assert.Nil(t, view)
 }

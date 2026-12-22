@@ -810,3 +810,79 @@ func TestResourceMetadata_FailuresAreFailed(t *testing.T) {
 	_, err = e.svc.Begin(e.ctx(), in)
 	assert.Equal(t, RefusedFailed, refusedReason(t, err), "a document that is not JSON")
 }
+
+func (e *env) withReleaser(data string) *fakeReleaser {
+	r := &fakeReleaser{data: json.RawMessage(data)}
+	e.svc.WithReleaser(e.target().Kind, r)
+	return r
+}
+
+func (e *env) revokePayloadAt(t *testing.T, i int) revokePayload {
+	t.Helper()
+	var payload revokePayload
+	require.NoError(t, json.Unmarshal(e.outbox.entries[i].entry.Payload, &payload))
+	return payload
+}
+
+func TestSave_ReconnectQueuesPlainRevoke(t *testing.T) {
+	e := newEnv(t, oauthrs.ProtectedResource{})
+	r := e.withReleaser(`{"endpoint":"e1"}`)
+	e.seedGrant(t, nil)
+	_, err := e.svc.Complete(e.ctx(), testSID, e.userID, e.callback(e.begin(t)))
+	require.NoError(t, err)
+
+	require.Len(t, e.outbox.entries, 1)
+	assert.Empty(t, e.revokePayloadAt(t, 0).Release)
+	assert.Empty(t, r.snapshots)
+}
+
+func TestRevoke_QueuesReleaseForKind(t *testing.T) {
+	e := newEnv(t, oauthrs.ProtectedResource{})
+	e.withReleaser(`{"endpoint":"e1"}`)
+	g := e.seedGrant(t, nil)
+	require.NoError(t, e.svc.Delete(e.ctx(), e.target()))
+
+	require.Len(t, e.outbox.entries, 1)
+	payload := e.revokePayloadAt(t, 0)
+	assert.Equal(t, string(TargetMCPServer), payload.Kind)
+	assert.Equal(t, g.Resource, payload.Resource)
+	assert.Equal(t, g.Scopes, payload.Scopes)
+	assert.JSONEq(t, `{"endpoint":"e1"}`, string(payload.Release))
+	assert.Equal(t, "refresh-1", e.revokedToken(t, 0), "the payload holds no plain token")
+}
+
+func TestRevoke_SnapshotErrorFallsBackToPlainRevoke(t *testing.T) {
+	e := newEnv(t, oauthrs.ProtectedResource{})
+	r := e.withReleaser(`{"endpoint":"e1"}`)
+	r.err = errors.New("store down")
+	e.seedGrant(t, nil)
+	require.NoError(t, e.svc.Revoke(e.ctx(), e.target(), ReasonDisconnected))
+
+	require.Len(t, e.outbox.entries, 1)
+	payload := e.revokePayloadAt(t, 0)
+	assert.Empty(t, payload.Release)
+	assert.Empty(t, payload.Kind)
+	assert.Len(t, r.snapshots, 1)
+}
+
+func TestRevoke_NilSnapshotIsPlainRevoke(t *testing.T) {
+	e := newEnv(t, oauthrs.ProtectedResource{})
+	e.withReleaser("")
+	e.seedGrant(t, nil)
+	require.NoError(t, e.svc.Revoke(e.ctx(), e.target(), ReasonDisconnected))
+
+	require.Len(t, e.outbox.entries, 1)
+	assert.Empty(t, e.revokePayloadAt(t, 0).Release)
+}
+
+func TestEnd_NoRevokeQueuesNothing(t *testing.T) {
+	e := newEnv(t, oauthrs.ProtectedResource{})
+	r := e.withReleaser(`{"endpoint":"e1"}`)
+	e.seedGrant(t, e.nearExpiry)
+	e.prov.refreshErr = &oidcrp.Error{Reason: oidcrp.ReasonTokenExchange, OAuthError: "invalid_grant"}
+
+	_, err := e.svc.AccessToken(e.ctx(), e.target(), e.resource)
+	assert.Equal(t, ReasonInvalidGrant, reconnectReason(t, err))
+	assert.Empty(t, e.outbox.entries)
+	assert.Empty(t, r.snapshots)
+}

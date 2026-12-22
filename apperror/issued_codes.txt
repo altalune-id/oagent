@@ -96,6 +96,10 @@ CHN003 ConnectionSecretRequired
 CHN004 ConnectionSecretsUnavailable
 CHN005 ConnectionProviderUnavailable
 CHN006 ConnectionWebhookURLUnavailable
+CHN007 ConnectionReconnectNeeded
+CHN008 ConnectionManagerRequired
+CHN009 ConnectionTokenUnavailable
+CHN010 ConnectionAccountUnknown
 APR001 ApprovalPending
 APR002 ApprovalNotFound
 APR003 ApprovalAlreadyDecided

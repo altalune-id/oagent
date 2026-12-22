@@ -79,10 +79,9 @@ type Services struct {
 	// Integrations is the Integrations handler, or nil when the deployment has none.
 	Integrations *integration.IntegrationService
 	Knowledge    *knowledge.Service
-	Channels     *channel.Service
-	// ChannelOptions are the server settings the channel API reports.
-	ChannelOptions channel.ControlPlaneOptions
-	Runs           *run.Service
+	// Channels is the channel handler, or nil when the deployment has none.
+	Channels *channel.ChannelService
+	Runs     *run.Service
 	// EndUsers names end users for the thread viewer, without their identity values.
 	EndUsers run.People
 	// People and PeopleActivity serve the end-user read API.
@@ -206,7 +205,7 @@ func New(svcs Services, unexpected apperror.UnexpectedFunc, opts Options) *Serve
 		s.KnowledgeSvc = knowledge.NewControlPlane(svcs.Knowledge, svcs.Refs)
 	}
 	if svcs.Channels != nil {
-		s.ChannelSvc = channel.NewControlPlane(svcs.Channels, svcs.Refs, svcs.ChannelOptions)
+		s.ChannelSvc = svcs.Channels
 	}
 	if svcs.People != nil && svcs.PeopleActivity != nil {
 		s.EndUserSvc = enduser.NewControlPlane(svcs.People, svcs.Refs, svcs.PeopleActivity)

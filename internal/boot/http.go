@@ -22,6 +22,7 @@ import (
 	"altalune.id/oagent/gen/go/webhook/v1/webhookv1connect"
 	"altalune.id/oagent/httpserver"
 	"altalune.id/oagent/internal/auth"
+	"altalune.id/oagent/internal/channel"
 	"altalune.id/oagent/internal/controlplane"
 	"altalune.id/oagent/internal/install"
 	"altalune.id/oagent/internal/integration"
@@ -90,6 +91,10 @@ func buildAPIHandler(
 	if svcs.Integrations != nil {
 		integrations = integration.NewControlPlane(svcs.Integrations, newPublicIDs(svcs), integrationPeople{users: svcs.Users})
 	}
+	var channels *channel.ChannelService
+	if svcs.Channels != nil {
+		channels = channel.NewControlPlane(svcs.Channels, newPublicIDs(svcs), integrationPeople{users: svcs.Users}, svcs.ChannelOptions)
+	}
 	h := controlplane.New(controlplane.Services{
 		Orgs:           svcs.Orgs,
 		Projects:       svcs.Projects,
@@ -101,8 +106,7 @@ func buildAPIHandler(
 		MCPServers:     svcs.MCPServers,
 		Integrations:   integrations,
 		Knowledge:      svcs.Knowledge,
-		Channels:       svcs.Channels,
-		ChannelOptions: svcs.ChannelOptions,
+		Channels:       channels,
 		Runs:           svcs.Runs,
 		EndUsers:       runPeople{users: svcs.EndUsers},
 		People:         svcs.EndUsers,
@@ -306,7 +310,8 @@ func buildRoutes(cfg config.Config, svcs *Services, log *slog.Logger, unexpected
 	}
 	if svcs.OAuthGrants != nil {
 		connect := integration.NewWeb(integration.WebOpts{Kit: kit, Service: svcs.Integrations, Refs: newPublicIDs(svcs)})
-		routes = append(routes, svcs.OAuthGrants.Web(kit), connect)
+		channels := channel.NewWeb(channel.WebOpts{Kit: kit, Service: svcs.Channels, Connector: svcs.OAuthGrants})
+		routes = append(routes, svcs.OAuthGrants.Web(kit), connect, channels)
 	}
 	return routes
 }

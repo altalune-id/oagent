@@ -25,14 +25,15 @@ type ControlPlaneOptions struct {
 
 // ChannelService implements channel.v1.ChannelService; every id it takes and returns is a public id.
 type ChannelService struct {
-	conns *Service
-	refs  Refs
-	opts  ControlPlaneOptions
+	conns  *Service
+	refs   Refs
+	people People
+	opts   ControlPlaneOptions
 }
 
-// NewControlPlane binds the handler to the connection service, the public id lookups and the server settings.
-func NewControlPlane(conns *Service, refs Refs, opts ControlPlaneOptions) *ChannelService {
-	return &ChannelService{conns: conns, refs: refs, opts: opts}
+// NewControlPlane binds the handler to the connection service, the public id lookups, the member names and the server settings.
+func NewControlPlane(conns *Service, refs Refs, people People, opts ControlPlaneOptions) *ChannelService {
+	return &ChannelService{conns: conns, refs: refs, people: people, opts: opts}
 }
 
 var _ channelv1connect.ChannelServiceHandler = (*ChannelService)(nil)
@@ -187,6 +188,132 @@ func (s *ChannelService) DeleteConnection(
 	return connect.NewResponse(&channelv1.DeleteConnectionResponse{}), nil
 }
 
+// CreateTokenConnection starts a connection that signs in to GOpenWA through Othra; it has no device until BindConnection.
+func (s *ChannelService) CreateTokenConnection(
+	ctx context.Context,
+	req *connect.Request[channelv1.CreateTokenConnectionRequest],
+) (*connect.Response[channelv1.CreateTokenConnectionResponse], error) {
+	m := req.Msg
+	ctx, projectID, err := s.project(ctx, m.GetProjectId(), authz.ReachWholeProject)
+	if err != nil {
+		return nil, err
+	}
+	agentID, err := s.agent(ctx, projectID, m.GetAgentId())
+	if err != nil {
+		return nil, err
+	}
+	// SECURITY: checked after reach, so a caller outside the project learns nothing about this server.
+	if s.opts.HooksURL == "" {
+		return nil, &WebhookURLUnavailableError{}
+	}
+	in := Input{
+		BaseURL: m.GetBaseUrl(), QuietWindow: millis(m.QuietWindowMs), QuietMax: millis(m.QuietMaxMs),
+		ReplyFailure: m.GetReplyFailure(), ReplyVoice: m.GetReplyVoice(), ReplyPhotoUnreadable: m.GetReplyPhotoUnreadable(),
+	}
+	c, err := s.conns.CreateToken(ctx, projectID, agentID, in)
+	if err != nil {
+		return nil, err
+	}
+	out, err := s.toProto(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&channelv1.CreateTokenConnectionResponse{Connection: out}), nil
+}
+
+// ListOpenwaOrgs lists the GOpenWA orgs of the member who signed in for a connection.
+func (s *ChannelService) ListOpenwaOrgs(
+	ctx context.Context,
+	req *connect.Request[channelv1.ListOpenwaOrgsRequest],
+) (*connect.Response[channelv1.ListOpenwaOrgsResponse], error) {
+	ctx, c, err := s.reachable(ctx, req.Msg.GetId())
+	if err != nil {
+		return nil, err
+	}
+	orgs, err := s.conns.Orgs(ctx, c.ID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*channelv1.OpenwaOrg, len(orgs))
+	for i, o := range orgs {
+		out[i] = &channelv1.OpenwaOrg{Id: o.ID, Slug: o.Slug, Name: o.Name, Manager: o.Manager}
+	}
+	return connect.NewResponse(&channelv1.ListOpenwaOrgsResponse{Orgs: out}), nil
+}
+
+// ListOpenwaProjects lists the member's GOpenWA projects in one org.
+func (s *ChannelService) ListOpenwaProjects(
+	ctx context.Context,
+	req *connect.Request[channelv1.ListOpenwaProjectsRequest],
+) (*connect.Response[channelv1.ListOpenwaProjectsResponse], error) {
+	ctx, c, err := s.reachable(ctx, req.Msg.GetId())
+	if err != nil {
+		return nil, err
+	}
+	projects, err := s.conns.Projects(ctx, c.ID, req.Msg.GetOrg())
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*channelv1.OpenwaProject, len(projects))
+	for i, p := range projects {
+		out[i] = &channelv1.OpenwaProject{Id: p.ID, Slug: p.Slug, Name: p.Name}
+	}
+	return connect.NewResponse(&channelv1.ListOpenwaProjectsResponse{Projects: out}), nil
+}
+
+// ListOpenwaDevices lists the member's GOpenWA devices in one project.
+func (s *ChannelService) ListOpenwaDevices(
+	ctx context.Context,
+	req *connect.Request[channelv1.ListOpenwaDevicesRequest],
+) (*connect.Response[channelv1.ListOpenwaDevicesResponse], error) {
+	ctx, c, err := s.reachable(ctx, req.Msg.GetId())
+	if err != nil {
+		return nil, err
+	}
+	devices, err := s.conns.Devices(ctx, c.ID, req.Msg.GetProject())
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*channelv1.OpenwaDevice, len(devices))
+	for i, d := range devices {
+		out[i] = &channelv1.OpenwaDevice{Id: d.ID, Name: d.Name, Phone: d.Phone, State: d.State}
+	}
+	return connect.NewResponse(&channelv1.ListOpenwaDevicesResponse{Devices: out}), nil
+}
+
+// BindConnection pins a signed-in connection to one of the member's devices and registers oagent's webhook there.
+func (s *ChannelService) BindConnection(
+	ctx context.Context,
+	req *connect.Request[channelv1.BindConnectionRequest],
+) (*connect.Response[channelv1.BindConnectionResponse], error) {
+	m := req.Msg
+	ctx, c, err := s.reachable(ctx, m.GetId())
+	if err != nil {
+		return nil, err
+	}
+	hook := s.webhookURL(c)
+	if hook == "" {
+		return nil, &WebhookURLUnavailableError{}
+	}
+	in := BindInput{OpenWAOrg: m.GetOpenwaOrg(), OpenWAProject: m.GetOpenwaProject(), DeviceID: m.GetDeviceId(), WebhookURL: hook}
+	c, err = s.conns.Bind(ctx, c.ID, in)
+	if err != nil {
+		return nil, err
+	}
+	out, err := s.toProto(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&channelv1.BindConnectionResponse{Connection: out}), nil
+}
+
+func (s *ChannelService) webhookURL(c *Connection) string {
+	if s.opts.HooksURL == "" {
+		return ""
+	}
+	return s.opts.HooksURL + "/" + c.PublicID
+}
+
 // GetChannelSettings reports what a new connection starts with.
 func (s *ChannelService) GetChannelSettings(
 	context.Context, *connect.Request[channelv1.GetChannelSettingsRequest],
@@ -197,7 +324,8 @@ func (s *ChannelService) GetChannelSettings(
 		QuietWindowMs: ms(DefaultQuietWindow), QuietMaxMs: ms(DefaultQuietMax),
 		MaxMessageAgeMinutes: int32(min(s.opts.MaxMessageAge.Minutes(), math.MaxInt32)),
 		ApprovalPrompt:       DefaultApprovalPrompt, ApprovalExpired: DefaultApprovalExpired,
-		MaxQuietMs: ms(MaxQuiet),
+		MaxQuietMs:   ms(MaxQuiet),
+		TokenConnect: s.conns.TokenConnect() && s.opts.HooksURL != "",
 	}), nil
 }
 
@@ -271,10 +399,36 @@ func (s *ChannelService) toProto(ctx context.Context, c *Connection) (*channelv1
 		LastResultAt: stamp(c.LastResultAt), LastBadSignatureAt: stamp(c.LastBadSignatureAt),
 		CreatedAt: timestamppb.New(c.CreatedAt), UpdatedAt: timestamppb.New(c.UpdatedAt),
 	}
-	if s.opts.HooksURL != "" {
-		out.WebhookUrl = s.opts.HooksURL + "/" + c.PublicID
+	out.WebhookUrl = s.webhookURL(c)
+	if err := s.fillToken(ctx, c, out); err != nil {
+		return nil, err
 	}
 	return out, nil
+}
+
+func (s *ChannelService) fillToken(ctx context.Context, c *Connection, out *channelv1.Connection) error {
+	out.CredentialKind = channelv1.CredentialKind_CREDENTIAL_KIND_KEY
+	if c.CredentialKind != CredentialToken {
+		return nil
+	}
+	out.CredentialKind = channelv1.CredentialKind_CREDENTIAL_KIND_TOKEN
+	out.NeedsDevice = c.Status == StatusSetup
+	v, err := s.conns.GrantView(ctx, c)
+	if err != nil || v == nil {
+		return err
+	}
+	out.GrantStatus, out.GrantReason = string(v.Status), string(v.LastError)
+	if out.ConnectedAs = v.Email; out.ConnectedAs == "" {
+		out.ConnectedAs = v.Subject
+	}
+	if s.people != nil {
+		publicID, _, _, err := s.people.Person(ctx, v.ConnectedBy)
+		if err != nil {
+			return err
+		}
+		out.ConnectedById = publicID
+	}
+	return nil
 }
 
 func statusToProto(reported string) channelv1.ConnectionStatus {

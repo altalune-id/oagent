@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { OpenwaPickerLabels } from '~/components/channels/OpenwaDevicePicker.vue';
 import type { ReplyKey, ReplyTexts } from '~/components/channels/replies';
 import type { ReplyEditorLabels } from '~/components/channels/ReplyTextsEditor.vue';
 import type { WhatsAppStatus } from '~/stores/channels';
@@ -21,17 +22,24 @@ import { voiceChannelNotes } from '~/components/agent/configure/voiceNotes';
 import { useAgentPage } from '~/components/agent/useAgentPage';
 import MediaStatus from '~/components/channels/MediaStatus.vue';
 import OpenwaConnectModal from '~/components/channels/OpenwaConnectModal.vue';
+import OpenwaDevicePicker from '~/components/channels/OpenwaDevicePicker.vue';
 import { replyErrors, replyKeys, seconds, timingErrors, toMs } from '~/components/channels/replies';
 import ReplyTextsEditor from '~/components/channels/ReplyTextsEditor.vue';
 import { useOpenwaConnect } from '~/components/channels/useOpenwaConnect';
+import { useOpenwaPicker } from '~/components/channels/useOpenwaPicker';
 import { useReplaceSecret } from '~/components/channels/useReplaceSecret';
+import { connectOutcome } from '~/components/integration/connectOutcome';
 import CodeText from '~/components/layout/CodeText.vue';
 import ProjectReadOnlyNote from '~/components/project/ProjectReadOnlyNote.vue';
 import { useCan } from '~/composables/useCan';
+import { siblingURL } from '~/lib/auth/urls';
 import { describedBy } from '~/lib/names/names';
 import { providerNames, useChannelsStore } from '~/stores/channels';
+import { useMembersStore } from '~/stores/members';
 
 const { t } = useI18n();
+const route = useRoute();
+const router = useRouter();
 const uid = useId();
 const { when } = useDates();
 const toast = useToast();
@@ -42,7 +50,60 @@ const channels = useChannelsStore();
 await channels.ensureLoaded(project.value!.id, agent.value.id);
 const form = useOpenwaConnect(project.value!.id, agent.value.id);
 
+const apiUrl = useRuntimeConfig().public.apiUrl as string;
+const returnTo = window.location.pathname;
+const members = useMembersStore();
 const connection = computed(() => channels.connection(agent.value.id));
+const picker = useOpenwaPicker(() => connection.value?.id ?? '');
+const pickerOpen = ref(false);
+const isToken = computed(() => connection.value?.credentialKind === 'token');
+const signInAction = computed(() => siblingURL(apiUrl, `/channels/${connection.value?.id ?? ''}/connect`));
+const neverSignedIn = computed(() => isToken.value && !connection.value?.grantStatus);
+const signInLabel = computed(() => t(neverSignedIn.value ? 'openwa.sign_in' : 'openwa.reconnect'));
+const reconnectReason = computed(() => (connection.value?.grantReason ? `apperror.CHN007_${connection.value.grantReason}` : 'apperror.CHN007'));
+const connectedLine = computed(() => {
+  const c = connection.value;
+  return c?.connectedAs ? t('openwa.connected_as', { account: c.connectedAs, member: members.byUser(c.connectedById)?.name ?? c.connectedById }) : '';
+});
+const pickerLabels = computed<OpenwaPickerLabels>(() => ({
+  org: t('openwa.pick_org'),
+  project: t('openwa.pick_project'),
+  device: t('openwa.pick_device'),
+  hint: t('openwa.pick_hint'),
+  notManager: t('openwa.pick_not_manager'),
+  empty: t('openwa.pick_empty'),
+  bind: t('openwa.bind'),
+  loading: t('common.loading'),
+  chooseOrg: t('openwa.pick_choose_org'),
+  chooseProject: t('openwa.pick_choose_project'),
+  chooseDevice: t('openwa.pick_choose_device'),
+}));
+
+function openPicker() {
+  pickerOpen.value = true;
+  void picker.load();
+}
+
+async function bindDevice(choice: { device: string }) {
+  picker.device.value = choice.device;
+  if (await picker.bind()) {
+    pickerOpen.value = false;
+  }
+}
+
+const rawOutcome = route.query.connect as string | undefined;
+const outcome = rawOutcome === 'forbidden' ? { tone: 'error' as const, key: 'openwa.connect_forbidden' } : connectOutcome(rawOutcome);
+if (outcome) {
+  toast.push(outcome.tone, t(outcome.key));
+  const { connect: _connect, ...query } = route.query;
+  void router.replace({ query });
+}
+if (canEdit.value && isToken.value && !neverSignedIn.value && (connection.value?.needsDevice || rawOutcome === 'ok')) {
+  openPicker();
+}
+if (connection.value?.connectedById) {
+  void members.load(project.value!.orgId);
+}
 const replace = useReplaceSecret(() => connection.value?.id);
 const published = computed(() => (agent.value.publishedVersion ?? 0) > 0);
 const unpublished = computed(() => !published.value || !!agent.value.unpublishedChanges);
@@ -66,8 +127,7 @@ const facts = computed(() => {
     { label: t('openwa.workspace'), value: `${c.openwaOrg} / ${c.openwaProject}`, mono: true },
     { label: t('openwa.webhook_url'), value: c.webhookUrl, mono: true, copy: true },
     { label: t('openwa.last_result'), value: c.lastResultAt ? when(c.lastResultAt) : t('openwa.no_message_yet') },
-    { label: t('openwa.secret'), value: '' },
-    { label: t('openwa.device_key'), value: '' },
+    ...(isToken.value ? [] : [{ label: t('openwa.secret'), value: '' }, { label: t('openwa.device_key'), value: '' }]),
   ];
 });
 
@@ -224,11 +284,31 @@ useHead({ title: () => `${agent.value?.name ?? ''} · ${t('channels.whatsapp')} 
           </div>
         </template>
 
+        <template v-else-if="neverSignedIn">
+          <div v-if="canEdit">
+            <AppButton variant="plain" size="sm" @click="disconnecting.ask(connection.id)">
+              {{ t('openwa.disconnect') }}
+            </AppButton>
+          </div>
+        </template>
+
+        <template v-else-if="connection.needsDevice">
+          <StatusLabel tone="warning" :label="t('openwa.needs_device')" />
+          <div v-if="canEdit" class="flex flex-wrap gap-2">
+            <AppButton @click="openPicker()">
+              {{ t('openwa.pick_title') }}
+            </AppButton>
+            <AppButton variant="plain" size="sm" @click="disconnecting.ask(connection.id)">
+              {{ t('openwa.disconnect') }}
+            </AppButton>
+          </div>
+        </template>
+
         <template v-else-if="!connection.secretSet || connection.status === 'waiting'">
           <StatusLabel v-if="!connection.secretSet" tone="warning" :label="t('openwa.status_needs_secret')" :detail="t('openwa.needs_secret_detail')" />
           <StatusLabel v-else tone="warning" :label="t('openwa.status_waiting')" :detail="t('openwa.waiting_detail')" />
           <div v-if="canEdit" class="flex flex-wrap gap-2">
-            <AppButton size="sm" @click="form.show(true)">
+            <AppButton v-if="!isToken" size="sm" @click="form.show(true)">
               {{ t('openwa.continue_setup') }}
             </AppButton>
             <AppButton variant="plain" size="sm" @click="disconnecting.ask(connection.id)">
@@ -241,7 +321,7 @@ useHead({ title: () => `${agent.value?.name ?? ''} · ${t('channels.whatsapp')} 
           <div class="-mx-4 border-y border-base-300">
             <KeyValue :items="facts" :copy-label="t('common.copy_label', { label: '{label}' })">
               <template #value-0>
-                <StatusLabel :tone="statusInfo[connection.status].tone" :label="t(statusInfo[connection.status].key)" />
+                <StatusLabel :tone="statusInfo[connection.status].tone" :label="t(isToken && connection.status === 'key_refused' ? 'openwa.status_token_refused' : statusInfo[connection.status].key)" />
                 <span v-if="connection.enabled === false" class="font-medium" data-testid="status-off">· {{ t('openwa.switch_off') }}</span>
               </template>
               <template #value-5>
@@ -259,10 +339,10 @@ useHead({ title: () => `${agent.value?.name ?? ''} · ${t('channels.whatsapp')} 
               </template>
             </KeyValue>
           </div>
-          <div v-if="connection.status === 'key_refused' || connection.status === 'device_mismatch'" role="alert" class="alert alert-error alert-soft alert-vertical text-base-content text-ui sm:alert-horizontal">
+          <div v-if="(connection.status === 'key_refused' && !isToken) || connection.status === 'device_mismatch'" role="alert" class="alert alert-error alert-soft alert-vertical text-base-content text-ui sm:alert-horizontal">
             <Icon name="lucide:circle-alert" size="16" class="shrink-0" aria-hidden="true" />
             <span><CodeText :text="t(`openwa.problem_${connection.status}`, { device: connection.deviceId })" /></span>
-            <AppButton v-if="canEdit && connection.status === 'key_refused'" variant="plain" size="xs" @click="replace.show('key')">
+            <AppButton v-if="canEdit && connection.status === 'key_refused' && !isToken" variant="plain" size="xs" @click="replace.show('key')">
               {{ t('openwa.replace_key') }}
             </AppButton>
             <AppButton v-if="canEdit && connection.status === 'device_mismatch'" variant="plain" size="xs" @click="changeDevice()">
@@ -272,11 +352,25 @@ useHead({ title: () => `${agent.value?.name ?? ''} · ${t('channels.whatsapp')} 
           <div v-if="connection.lastBadSignatureAt" role="note" class="alert alert-warning alert-soft alert-vertical text-base-content text-ui sm:alert-horizontal">
             <Icon name="lucide:shield-alert" size="16" class="shrink-0" aria-hidden="true" />
             <span>{{ t('openwa.bad_signature_seen', { when: when(connection.lastBadSignatureAt) }) }}</span>
-            <AppButton v-if="canEdit" variant="plain" size="xs" @click="replace.show('secret')">
+            <AppButton v-if="canEdit && !isToken" variant="plain" size="xs" @click="replace.show('secret')">
               {{ t('openwa.replace_secret') }}
             </AppButton>
           </div>
         </template>
+
+        <p v-if="connectedLine" class="text-ui break-words">
+          {{ connectedLine }}
+        </p>
+        <div v-if="neverSignedIn || connection?.grantStatus === 'reconnect_needed'" role="status" class="alert alert-warning alert-soft alert-vertical text-base-content text-ui break-words sm:alert-horizontal">
+          <Icon name="lucide:triangle-alert" size="16" class="shrink-0" aria-hidden="true" />
+          <span>{{ neverSignedIn ? t('openwa.signin_needed') : t(reconnectReason) }}</span>
+          <form v-if="canEdit" method="post" :action="signInAction">
+            <input type="hidden" name="return_to" :value="returnTo">
+            <AppButton type="submit" :aria-label="`${signInLabel}: ${providerNames.openwa}`">
+              {{ signInLabel }}
+            </AppButton>
+          </form>
+        </div>
 
         <div v-if="connection" class="flex flex-col gap-1 rounded-box border border-base-300 px-3 py-2" data-testid="channel-switch">
           <label v-if="canEdit" class="flex items-center gap-2 text-ui font-medium">
@@ -365,6 +459,29 @@ useHead({ title: () => `${agent.value?.name ?? ''} · ${t('channels.whatsapp')} 
       </Section>
 
       <OpenwaConnectModal :form="form" :unpublished="unpublished" />
+
+      <AppModal :open="pickerOpen" :title="t('openwa.pick_title')" @close="pickerOpen = false">
+        <OpenwaDevicePicker
+          :orgs="picker.orgs.value"
+          :projects="picker.projects.value"
+          :devices="picker.devices.value"
+          :loading="picker.loading.value"
+          :binding="picker.binding.value"
+          :error="picker.error.value"
+          :labels="pickerLabels"
+          :org="picker.org.value"
+          :project="picker.project.value"
+          :device="picker.device.value"
+          @org="picker.pickOrg"
+          @project="picker.pickProject"
+          @bind="bindDevice"
+        />
+        <template #footer>
+          <AppButton variant="plain" size="sm" @click="pickerOpen = false">
+            {{ t('common.cancel') }}
+          </AppButton>
+        </template>
+      </AppModal>
 
       <AppModal :open="!!replace.kind.value" :title="replace.kind.value === 'secret' ? t('openwa.replace_secret') : t('openwa.replace_key')" @close="replace.hide()">
         <form novalidate class="flex flex-col gap-3" @submit.prevent="replace.save()">

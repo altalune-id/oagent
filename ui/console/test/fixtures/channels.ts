@@ -3,7 +3,7 @@ import type { Connection } from '#gen/channel/v1/channel_pb';
 import { create } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { vi } from 'vitest';
-import { ConnectionSchema, ConnectionStatus } from '#gen/channel/v1/channel_pb';
+import { ConnectionSchema, ConnectionStatus, CredentialKind, OpenwaDeviceSchema, OpenwaOrgSchema, OpenwaProjectSchema } from '#gen/channel/v1/channel_pb';
 import { connectError, setClient } from '#test/nuxt-globals';
 
 export const channelDefaults = {
@@ -17,7 +17,24 @@ export const channelDefaults = {
   quietMaxMs: 10_000,
   maxMessageAgeMinutes: 30,
   maxQuietMs: 15_000,
+  tokenConnect: false,
 };
+
+export const orgIds = ['3f1c2a64-9b0e-4d57-8a21-6c5e7d90b1aa', '5a8b1c3d-2e4f-4a6b-9c7d-8e9f0a1b2c3d'] as const;
+export const projectIds = ['7d2e9b10-44aa-4c3f-9e68-1b2c3d4e5f60', '9e4f2a61-55bb-4d40-8f79-2c3d4e5f6071'] as const;
+
+export const openwaOrgs = [
+  create(OpenwaOrgSchema, { id: orgIds[0], slug: 'altalune', name: 'Altalune', manager: true }),
+  create(OpenwaOrgSchema, { id: orgIds[1], slug: 'tetangga', name: 'Tetangga', manager: false }),
+];
+export const openwaProjects = [
+  create(OpenwaProjectSchema, { id: projectIds[0], slug: 'rumah', name: 'Rumah' }),
+  create(OpenwaProjectSchema, { id: projectIds[1], slug: 'kantor', name: 'Kantor' }),
+];
+export const openwaDevices = [
+  create(OpenwaDeviceSchema, { id: 'dev_8fK2pQ7mXr9Lt4Wv', name: 'Phone Budi', phone: '+628111', state: 'ready' }),
+  create(OpenwaDeviceSchema, { id: 'dev_Zq3Lm8Wn2Xv7Kp4R', name: 'Phone Sari', phone: '+628222', state: 'ready' }),
+];
 
 export function connectionPB(over: MessageInitShape<typeof ConnectionSchema> = {}): Connection {
   return create(ConnectionSchema, {
@@ -60,6 +77,35 @@ export function fakeChannelClient(seed: Connection[] = []) {
   const client = {
     listConnections: vi.fn(async ({ projectId, agentId }: { projectId: string, agentId?: string }) => ({ connections: [...held.values()].filter(c => c.projectId === projectId && (!agentId || c.agentId === agentId)) })),
     getChannelSettings: vi.fn(async () => ({ ...channelDefaults })),
+    createTokenConnection: vi.fn(async (req: Record<string, unknown>) => {
+      const id = `Ch${String(++seq).padStart(19, '0')}`;
+      const c = connectionPB({
+        id,
+        projectId: req.projectId as string,
+        agentId: req.agentId as string,
+        status: ConnectionStatus.WAITING,
+        credentialKind: CredentialKind.TOKEN,
+        needsDevice: true,
+        grantStatus: 'ok',
+        baseUrl: req.baseUrl as string,
+        openwaOrg: '',
+        openwaProject: '',
+        deviceId: '',
+        webhookUrl: `https://oagent.altalune.id/hooks/openwa/${id}`,
+        secretSet: false,
+        lastResultAt: undefined,
+      });
+      held.set(id, c);
+      return { connection: c };
+    }),
+    listOpenwaOrgs: vi.fn(async () => ({ orgs: openwaOrgs })),
+    listOpenwaProjects: vi.fn(async () => ({ projects: openwaProjects })),
+    listOpenwaDevices: vi.fn(async () => ({ devices: openwaDevices })),
+    bindConnection: vi.fn(async (req: { id: string, openwaOrg: string, openwaProject: string, deviceId: string }) => {
+      const c = create(ConnectionSchema, { ...found(req.id), openwaOrg: req.openwaOrg, openwaProject: req.openwaProject, deviceId: req.deviceId, needsDevice: false, secretSet: true });
+      held.set(req.id, c);
+      return { connection: c };
+    }),
     getConnection: vi.fn(async ({ id }: { id: string }) => ({ connection: found(id) })),
     createConnection: vi.fn(async (req: Record<string, unknown>) => {
       const id = `Ch${String(++seq).padStart(19, '0')}`;

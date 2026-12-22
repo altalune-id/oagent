@@ -54,6 +54,21 @@ const (
 	// ChannelServiceGetChannelSettingsProcedure is the fully-qualified name of the ChannelService's
 	// GetChannelSettings RPC.
 	ChannelServiceGetChannelSettingsProcedure = "/channel.v1.ChannelService/GetChannelSettings"
+	// ChannelServiceCreateTokenConnectionProcedure is the fully-qualified name of the ChannelService's
+	// CreateTokenConnection RPC.
+	ChannelServiceCreateTokenConnectionProcedure = "/channel.v1.ChannelService/CreateTokenConnection"
+	// ChannelServiceListOpenwaOrgsProcedure is the fully-qualified name of the ChannelService's
+	// ListOpenwaOrgs RPC.
+	ChannelServiceListOpenwaOrgsProcedure = "/channel.v1.ChannelService/ListOpenwaOrgs"
+	// ChannelServiceListOpenwaProjectsProcedure is the fully-qualified name of the ChannelService's
+	// ListOpenwaProjects RPC.
+	ChannelServiceListOpenwaProjectsProcedure = "/channel.v1.ChannelService/ListOpenwaProjects"
+	// ChannelServiceListOpenwaDevicesProcedure is the fully-qualified name of the ChannelService's
+	// ListOpenwaDevices RPC.
+	ChannelServiceListOpenwaDevicesProcedure = "/channel.v1.ChannelService/ListOpenwaDevices"
+	// ChannelServiceBindConnectionProcedure is the fully-qualified name of the ChannelService's
+	// BindConnection RPC.
+	ChannelServiceBindConnectionProcedure = "/channel.v1.ChannelService/BindConnection"
 )
 
 // ChannelServiceClient is a client for the channel.v1.ChannelService service.
@@ -65,6 +80,11 @@ type ChannelServiceClient interface {
 	SetConnectionSecret(context.Context, *connect.Request[v1.SetConnectionSecretRequest]) (*connect.Response[v1.SetConnectionSecretResponse], error)
 	DeleteConnection(context.Context, *connect.Request[v1.DeleteConnectionRequest]) (*connect.Response[v1.DeleteConnectionResponse], error)
 	GetChannelSettings(context.Context, *connect.Request[v1.GetChannelSettingsRequest]) (*connect.Response[v1.GetChannelSettingsResponse], error)
+	CreateTokenConnection(context.Context, *connect.Request[v1.CreateTokenConnectionRequest]) (*connect.Response[v1.CreateTokenConnectionResponse], error)
+	ListOpenwaOrgs(context.Context, *connect.Request[v1.ListOpenwaOrgsRequest]) (*connect.Response[v1.ListOpenwaOrgsResponse], error)
+	ListOpenwaProjects(context.Context, *connect.Request[v1.ListOpenwaProjectsRequest]) (*connect.Response[v1.ListOpenwaProjectsResponse], error)
+	ListOpenwaDevices(context.Context, *connect.Request[v1.ListOpenwaDevicesRequest]) (*connect.Response[v1.ListOpenwaDevicesResponse], error)
+	BindConnection(context.Context, *connect.Request[v1.BindConnectionRequest]) (*connect.Response[v1.BindConnectionResponse], error)
 }
 
 // NewChannelServiceClient constructs a client for the channel.v1.ChannelService service. By
@@ -120,18 +140,53 @@ func NewChannelServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(channelServiceMethods.ByName("GetChannelSettings")),
 			connect.WithClientOptions(opts...),
 		),
+		createTokenConnection: connect.NewClient[v1.CreateTokenConnectionRequest, v1.CreateTokenConnectionResponse](
+			httpClient,
+			baseURL+ChannelServiceCreateTokenConnectionProcedure,
+			connect.WithSchema(channelServiceMethods.ByName("CreateTokenConnection")),
+			connect.WithClientOptions(opts...),
+		),
+		listOpenwaOrgs: connect.NewClient[v1.ListOpenwaOrgsRequest, v1.ListOpenwaOrgsResponse](
+			httpClient,
+			baseURL+ChannelServiceListOpenwaOrgsProcedure,
+			connect.WithSchema(channelServiceMethods.ByName("ListOpenwaOrgs")),
+			connect.WithClientOptions(opts...),
+		),
+		listOpenwaProjects: connect.NewClient[v1.ListOpenwaProjectsRequest, v1.ListOpenwaProjectsResponse](
+			httpClient,
+			baseURL+ChannelServiceListOpenwaProjectsProcedure,
+			connect.WithSchema(channelServiceMethods.ByName("ListOpenwaProjects")),
+			connect.WithClientOptions(opts...),
+		),
+		listOpenwaDevices: connect.NewClient[v1.ListOpenwaDevicesRequest, v1.ListOpenwaDevicesResponse](
+			httpClient,
+			baseURL+ChannelServiceListOpenwaDevicesProcedure,
+			connect.WithSchema(channelServiceMethods.ByName("ListOpenwaDevices")),
+			connect.WithClientOptions(opts...),
+		),
+		bindConnection: connect.NewClient[v1.BindConnectionRequest, v1.BindConnectionResponse](
+			httpClient,
+			baseURL+ChannelServiceBindConnectionProcedure,
+			connect.WithSchema(channelServiceMethods.ByName("BindConnection")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // channelServiceClient implements ChannelServiceClient.
 type channelServiceClient struct {
-	createConnection    *connect.Client[v1.CreateConnectionRequest, v1.CreateConnectionResponse]
-	getConnection       *connect.Client[v1.GetConnectionRequest, v1.GetConnectionResponse]
-	listConnections     *connect.Client[v1.ListConnectionsRequest, v1.ListConnectionsResponse]
-	updateConnection    *connect.Client[v1.UpdateConnectionRequest, v1.UpdateConnectionResponse]
-	setConnectionSecret *connect.Client[v1.SetConnectionSecretRequest, v1.SetConnectionSecretResponse]
-	deleteConnection    *connect.Client[v1.DeleteConnectionRequest, v1.DeleteConnectionResponse]
-	getChannelSettings  *connect.Client[v1.GetChannelSettingsRequest, v1.GetChannelSettingsResponse]
+	createConnection      *connect.Client[v1.CreateConnectionRequest, v1.CreateConnectionResponse]
+	getConnection         *connect.Client[v1.GetConnectionRequest, v1.GetConnectionResponse]
+	listConnections       *connect.Client[v1.ListConnectionsRequest, v1.ListConnectionsResponse]
+	updateConnection      *connect.Client[v1.UpdateConnectionRequest, v1.UpdateConnectionResponse]
+	setConnectionSecret   *connect.Client[v1.SetConnectionSecretRequest, v1.SetConnectionSecretResponse]
+	deleteConnection      *connect.Client[v1.DeleteConnectionRequest, v1.DeleteConnectionResponse]
+	getChannelSettings    *connect.Client[v1.GetChannelSettingsRequest, v1.GetChannelSettingsResponse]
+	createTokenConnection *connect.Client[v1.CreateTokenConnectionRequest, v1.CreateTokenConnectionResponse]
+	listOpenwaOrgs        *connect.Client[v1.ListOpenwaOrgsRequest, v1.ListOpenwaOrgsResponse]
+	listOpenwaProjects    *connect.Client[v1.ListOpenwaProjectsRequest, v1.ListOpenwaProjectsResponse]
+	listOpenwaDevices     *connect.Client[v1.ListOpenwaDevicesRequest, v1.ListOpenwaDevicesResponse]
+	bindConnection        *connect.Client[v1.BindConnectionRequest, v1.BindConnectionResponse]
 }
 
 // CreateConnection calls channel.v1.ChannelService.CreateConnection.
@@ -169,6 +224,31 @@ func (c *channelServiceClient) GetChannelSettings(ctx context.Context, req *conn
 	return c.getChannelSettings.CallUnary(ctx, req)
 }
 
+// CreateTokenConnection calls channel.v1.ChannelService.CreateTokenConnection.
+func (c *channelServiceClient) CreateTokenConnection(ctx context.Context, req *connect.Request[v1.CreateTokenConnectionRequest]) (*connect.Response[v1.CreateTokenConnectionResponse], error) {
+	return c.createTokenConnection.CallUnary(ctx, req)
+}
+
+// ListOpenwaOrgs calls channel.v1.ChannelService.ListOpenwaOrgs.
+func (c *channelServiceClient) ListOpenwaOrgs(ctx context.Context, req *connect.Request[v1.ListOpenwaOrgsRequest]) (*connect.Response[v1.ListOpenwaOrgsResponse], error) {
+	return c.listOpenwaOrgs.CallUnary(ctx, req)
+}
+
+// ListOpenwaProjects calls channel.v1.ChannelService.ListOpenwaProjects.
+func (c *channelServiceClient) ListOpenwaProjects(ctx context.Context, req *connect.Request[v1.ListOpenwaProjectsRequest]) (*connect.Response[v1.ListOpenwaProjectsResponse], error) {
+	return c.listOpenwaProjects.CallUnary(ctx, req)
+}
+
+// ListOpenwaDevices calls channel.v1.ChannelService.ListOpenwaDevices.
+func (c *channelServiceClient) ListOpenwaDevices(ctx context.Context, req *connect.Request[v1.ListOpenwaDevicesRequest]) (*connect.Response[v1.ListOpenwaDevicesResponse], error) {
+	return c.listOpenwaDevices.CallUnary(ctx, req)
+}
+
+// BindConnection calls channel.v1.ChannelService.BindConnection.
+func (c *channelServiceClient) BindConnection(ctx context.Context, req *connect.Request[v1.BindConnectionRequest]) (*connect.Response[v1.BindConnectionResponse], error) {
+	return c.bindConnection.CallUnary(ctx, req)
+}
+
 // ChannelServiceHandler is an implementation of the channel.v1.ChannelService service.
 type ChannelServiceHandler interface {
 	CreateConnection(context.Context, *connect.Request[v1.CreateConnectionRequest]) (*connect.Response[v1.CreateConnectionResponse], error)
@@ -178,6 +258,11 @@ type ChannelServiceHandler interface {
 	SetConnectionSecret(context.Context, *connect.Request[v1.SetConnectionSecretRequest]) (*connect.Response[v1.SetConnectionSecretResponse], error)
 	DeleteConnection(context.Context, *connect.Request[v1.DeleteConnectionRequest]) (*connect.Response[v1.DeleteConnectionResponse], error)
 	GetChannelSettings(context.Context, *connect.Request[v1.GetChannelSettingsRequest]) (*connect.Response[v1.GetChannelSettingsResponse], error)
+	CreateTokenConnection(context.Context, *connect.Request[v1.CreateTokenConnectionRequest]) (*connect.Response[v1.CreateTokenConnectionResponse], error)
+	ListOpenwaOrgs(context.Context, *connect.Request[v1.ListOpenwaOrgsRequest]) (*connect.Response[v1.ListOpenwaOrgsResponse], error)
+	ListOpenwaProjects(context.Context, *connect.Request[v1.ListOpenwaProjectsRequest]) (*connect.Response[v1.ListOpenwaProjectsResponse], error)
+	ListOpenwaDevices(context.Context, *connect.Request[v1.ListOpenwaDevicesRequest]) (*connect.Response[v1.ListOpenwaDevicesResponse], error)
+	BindConnection(context.Context, *connect.Request[v1.BindConnectionRequest]) (*connect.Response[v1.BindConnectionResponse], error)
 }
 
 // NewChannelServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -229,6 +314,36 @@ func NewChannelServiceHandler(svc ChannelServiceHandler, opts ...connect.Handler
 		connect.WithSchema(channelServiceMethods.ByName("GetChannelSettings")),
 		connect.WithHandlerOptions(opts...),
 	)
+	channelServiceCreateTokenConnectionHandler := connect.NewUnaryHandler(
+		ChannelServiceCreateTokenConnectionProcedure,
+		svc.CreateTokenConnection,
+		connect.WithSchema(channelServiceMethods.ByName("CreateTokenConnection")),
+		connect.WithHandlerOptions(opts...),
+	)
+	channelServiceListOpenwaOrgsHandler := connect.NewUnaryHandler(
+		ChannelServiceListOpenwaOrgsProcedure,
+		svc.ListOpenwaOrgs,
+		connect.WithSchema(channelServiceMethods.ByName("ListOpenwaOrgs")),
+		connect.WithHandlerOptions(opts...),
+	)
+	channelServiceListOpenwaProjectsHandler := connect.NewUnaryHandler(
+		ChannelServiceListOpenwaProjectsProcedure,
+		svc.ListOpenwaProjects,
+		connect.WithSchema(channelServiceMethods.ByName("ListOpenwaProjects")),
+		connect.WithHandlerOptions(opts...),
+	)
+	channelServiceListOpenwaDevicesHandler := connect.NewUnaryHandler(
+		ChannelServiceListOpenwaDevicesProcedure,
+		svc.ListOpenwaDevices,
+		connect.WithSchema(channelServiceMethods.ByName("ListOpenwaDevices")),
+		connect.WithHandlerOptions(opts...),
+	)
+	channelServiceBindConnectionHandler := connect.NewUnaryHandler(
+		ChannelServiceBindConnectionProcedure,
+		svc.BindConnection,
+		connect.WithSchema(channelServiceMethods.ByName("BindConnection")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/channel.v1.ChannelService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ChannelServiceCreateConnectionProcedure:
@@ -245,6 +360,16 @@ func NewChannelServiceHandler(svc ChannelServiceHandler, opts ...connect.Handler
 			channelServiceDeleteConnectionHandler.ServeHTTP(w, r)
 		case ChannelServiceGetChannelSettingsProcedure:
 			channelServiceGetChannelSettingsHandler.ServeHTTP(w, r)
+		case ChannelServiceCreateTokenConnectionProcedure:
+			channelServiceCreateTokenConnectionHandler.ServeHTTP(w, r)
+		case ChannelServiceListOpenwaOrgsProcedure:
+			channelServiceListOpenwaOrgsHandler.ServeHTTP(w, r)
+		case ChannelServiceListOpenwaProjectsProcedure:
+			channelServiceListOpenwaProjectsHandler.ServeHTTP(w, r)
+		case ChannelServiceListOpenwaDevicesProcedure:
+			channelServiceListOpenwaDevicesHandler.ServeHTTP(w, r)
+		case ChannelServiceBindConnectionProcedure:
+			channelServiceBindConnectionHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -280,4 +405,24 @@ func (UnimplementedChannelServiceHandler) DeleteConnection(context.Context, *con
 
 func (UnimplementedChannelServiceHandler) GetChannelSettings(context.Context, *connect.Request[v1.GetChannelSettingsRequest]) (*connect.Response[v1.GetChannelSettingsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("channel.v1.ChannelService.GetChannelSettings is not implemented"))
+}
+
+func (UnimplementedChannelServiceHandler) CreateTokenConnection(context.Context, *connect.Request[v1.CreateTokenConnectionRequest]) (*connect.Response[v1.CreateTokenConnectionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("channel.v1.ChannelService.CreateTokenConnection is not implemented"))
+}
+
+func (UnimplementedChannelServiceHandler) ListOpenwaOrgs(context.Context, *connect.Request[v1.ListOpenwaOrgsRequest]) (*connect.Response[v1.ListOpenwaOrgsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("channel.v1.ChannelService.ListOpenwaOrgs is not implemented"))
+}
+
+func (UnimplementedChannelServiceHandler) ListOpenwaProjects(context.Context, *connect.Request[v1.ListOpenwaProjectsRequest]) (*connect.Response[v1.ListOpenwaProjectsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("channel.v1.ChannelService.ListOpenwaProjects is not implemented"))
+}
+
+func (UnimplementedChannelServiceHandler) ListOpenwaDevices(context.Context, *connect.Request[v1.ListOpenwaDevicesRequest]) (*connect.Response[v1.ListOpenwaDevicesResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("channel.v1.ChannelService.ListOpenwaDevices is not implemented"))
+}
+
+func (UnimplementedChannelServiceHandler) BindConnection(context.Context, *connect.Request[v1.BindConnectionRequest]) (*connect.Response[v1.BindConnectionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("channel.v1.ChannelService.BindConnection is not implemented"))
 }

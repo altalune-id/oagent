@@ -20,6 +20,7 @@ import (
 	"altalune.id/oagent/internal/kernel/db"
 	"altalune.id/oagent/internal/kernel/ratelimit"
 	"altalune.id/oagent/internal/kernel/tenant"
+	"altalune.id/oagent/internal/oauthgrant"
 	"altalune.id/oagent/internal/run"
 )
 
@@ -109,7 +110,16 @@ func (g *Ingest) Resolve(ctx context.Context, publicID string) (ingest.Connectio
 	if err != nil {
 		return ingest.Connection{}, false, err
 	}
-	secrets, err := g.p.Service.OpenSecrets(ctx, c)
+	if c.CredentialKind == CredentialToken {
+		v, err := g.p.Service.GrantView(ctx, c)
+		if err != nil {
+			return ingest.Connection{}, false, err
+		}
+		if v == nil || v.Status != oauthgrant.StatusOK {
+			return ingest.Connection{}, false, nil
+		}
+	}
+	secrets, err := g.p.Service.OpenSigning(ctx, c)
 	if err != nil {
 		return ingest.Connection{}, false, err
 	}

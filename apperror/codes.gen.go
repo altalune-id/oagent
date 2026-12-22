@@ -125,6 +125,10 @@ const (
 	CodeConnectionSecretsUnavailable    Code = "CHN004"
 	CodeConnectionProviderUnavailable   Code = "CHN005"
 	CodeConnectionWebhookURLUnavailable Code = "CHN006"
+	CodeConnectionReconnectNeeded       Code = "CHN007"
+	CodeConnectionManagerRequired       Code = "CHN008"
+	CodeConnectionTokenUnavailable      Code = "CHN009"
+	CodeConnectionAccountUnknown        Code = "CHN010"
 
 	CodeApprovalPending        Code = "APR001"
 	CodeApprovalNotFound       Code = "APR002"
@@ -298,6 +302,10 @@ var kinds = map[Code]Kind{
 	CodeConnectionSecretsUnavailable:    KindFailedPrecondition,
 	CodeConnectionProviderUnavailable:   KindFailedPrecondition,
 	CodeConnectionWebhookURLUnavailable: KindFailedPrecondition,
+	CodeConnectionReconnectNeeded:       KindFailedPrecondition,
+	CodeConnectionManagerRequired:       KindFailedPrecondition,
+	CodeConnectionTokenUnavailable:      KindFailedPrecondition,
+	CodeConnectionAccountUnknown:        KindFailedPrecondition,
 
 	CodeApprovalPending:        KindFailedPrecondition,
 	CodeApprovalNotFound:       KindNotFound,

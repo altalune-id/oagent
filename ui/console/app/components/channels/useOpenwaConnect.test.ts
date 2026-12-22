@@ -2,7 +2,7 @@ import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { effectScope, nextTick } from 'vue';
-import { connectionPB, fakeChannelClient } from '~~/test/fixtures/channels';
+import { channelDefaults, connectionPB, fakeChannelClient } from '~~/test/fixtures/channels';
 import { useToast } from '#base/components/ui/toast';
 import { ConnectionStatus } from '#gen/channel/v1/channel_pb';
 import { connectError, setKnownKeys } from '#test/nuxt-globals';
@@ -252,5 +252,60 @@ describe('useReplaceSecret', () => {
     expect(client.updateConnection).toHaveBeenLastCalledWith({ id: 'Ch8fK2pQ7mXr9Lt4WvN3c', deviceKey: 'owk_new' });
     expect([replace.kind.value, replace.value.value]).toEqual([null, '']);
     expect(await useReplaceSecret(() => undefined).save()).toBe(false);
+  });
+  describe('method step', () => {
+    it('starts at the key steps when sign-in is off', async () => {
+      fakeChannelClient();
+      await useChannelsStore().load(projectId, agentId);
+      const form = useOpenwaConnect(projectId, agentId);
+      form.show();
+      expect([form.step.value, form.method.value, form.hasMethod.value]).toEqual([1, 'key', false]);
+    });
+
+    it('asks first when sign-in is on, and a key choice runs the key steps unchanged', async () => {
+      const { client } = fakeChannelClient();
+      client.getChannelSettings.mockResolvedValue({ ...channelDefaults, tokenConnect: true });
+      await useChannelsStore().load(projectId, agentId);
+      const form = useOpenwaConnect(projectId, agentId);
+      form.show();
+      expect([form.step.value, form.method.value, form.hasMethod.value]).toEqual([0, 'token', true]);
+      form.method.value = 'key';
+      await form.next();
+      expect(form.step.value).toBe(1);
+      form.back();
+      expect(form.step.value).toBe(0);
+    });
+
+    it('signs in on the token path: base URL only, then createToken, then the sign-in step', async () => {
+      const { client } = fakeChannelClient();
+      client.getChannelSettings.mockResolvedValue({ ...channelDefaults, tokenConnect: true });
+      await useChannelsStore().load(projectId, agentId);
+      const form = useOpenwaConnect(projectId, agentId);
+      form.show();
+      await form.next();
+      expect(form.step.value).toBe(2);
+      form.baseUrl.value = 'openwa.altalune.id';
+      await nextTick();
+      await form.next();
+      expect(form.errors.value).toEqual({ baseUrl: 'openwa.base_url_format' });
+      expect(client.createTokenConnection).not.toHaveBeenCalled();
+      form.baseUrl.value = 'https://openwa.altalune.id';
+      await form.next();
+      expect(client.createTokenConnection).toHaveBeenCalledWith(expect.objectContaining({ projectId, agentId, baseUrl: 'https://openwa.altalune.id' }));
+      expect(client.createConnection).not.toHaveBeenCalled();
+      expect([form.step.value, form.isToken.value]).toEqual([3, true]);
+    });
+
+    it('names a refused base URL on the field on the token path', async () => {
+      const { client } = fakeChannelClient();
+      client.getChannelSettings.mockResolvedValue({ ...channelDefaults, tokenConnect: true });
+      await useChannelsStore().load(projectId, agentId);
+      client.createTokenConnection.mockRejectedValueOnce(connectError('CHN002', { field: 'base_url' }));
+      const form = useOpenwaConnect(projectId, agentId);
+      form.show();
+      await form.next();
+      await form.next();
+      expect([form.errors.value.baseUrl, form.formError.value, form.step.value]).toEqual(['openwa.base_url_refused', null, 2]);
+    });
   });
 });

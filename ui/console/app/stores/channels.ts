@@ -4,7 +4,7 @@ import type { Connection } from '#gen/channel/v1/channel_pb';
 import type { ChannelTiming, ReplyTexts } from '~/components/channels/replies';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import { useErrorMessage } from '#base/composables/useErrorMessage';
-import { ConnectionStatus } from '#gen/channel/v1/channel_pb';
+import { ConnectionStatus, CredentialKind } from '#gen/channel/v1/channel_pb';
 
 export type WhatsAppStatus = 'waiting' | 'connected' | 'device_mismatch' | 'key_refused';
 
@@ -30,6 +30,12 @@ export interface WhatsAppConnection {
   webhookUrl: string;
   secretSet: boolean;
   secondarySet: boolean;
+  credentialKind: 'key' | 'token';
+  needsDevice: boolean;
+  grantStatus: string;
+  grantReason: string;
+  connectedAs: string;
+  connectedById: string;
   quietMs: number;
   quietMaxMs: number;
   replies: ReplyTexts;
@@ -40,7 +46,34 @@ export interface WhatsAppConnection {
 export interface ChannelSettings {
   defaultOpenwaBaseUrl: string;
   defaultReplies: ReplyTexts;
+  tokenConnect: boolean;
   timing: ChannelTiming;
+}
+
+export interface OpenwaOrgItem {
+  id: string;
+  slug: string;
+  name: string;
+  manager: boolean;
+}
+
+export interface OpenwaProjectItem {
+  id: string;
+  slug: string;
+  name: string;
+}
+
+export interface OpenwaDeviceItem {
+  id: string;
+  name: string;
+  phone: string;
+  state: string;
+}
+
+export interface OpenwaBindInput {
+  org: string;
+  project: string;
+  device: string;
 }
 
 export interface OpenwaInput {
@@ -89,6 +122,12 @@ export function toConnection(c: Connection): WhatsAppConnection {
     webhookUrl: c.webhookUrl,
     secretSet: c.secretSet,
     secondarySet: c.secondarySet,
+    credentialKind: c.credentialKind === CredentialKind.TOKEN ? 'token' : 'key',
+    needsDevice: c.needsDevice,
+    grantStatus: c.grantStatus,
+    grantReason: c.grantReason,
+    connectedAs: c.connectedAs,
+    connectedById: c.connectedById,
     quietMs: c.quietWindowMs,
     quietMaxMs: c.quietMaxMs,
     replies: { failure: c.replyFailure, voice: c.replyVoice, photo: c.replyPhotoUnreadable, approvalPrompt: c.approvalPrompt, approvalExpired: c.approvalExpired },
@@ -117,7 +156,7 @@ export function patchRequest(id: string, patch: ConnectionPatch) {
 export const useChannelsStore = defineStore('channels', () => {
   const { $channelClient: client } = useNuxtApp();
   const byAgent = ref<Record<string, WhatsAppConnection[]>>({});
-  const settings = ref<ChannelSettings>({ defaultOpenwaBaseUrl: '', defaultReplies: { failure: '', voice: '', photo: '', approvalPrompt: '', approvalExpired: '' }, timing: { quietMs: 0, quietMaxMs: 0, maxMessageAgeMinutes: 0, maxQuietMs: 0 } });
+  const settings = ref<ChannelSettings>({ defaultOpenwaBaseUrl: '', defaultReplies: { failure: '', voice: '', photo: '', approvalPrompt: '', approvalExpired: '' }, tokenConnect: false, timing: { quietMs: 0, quietMaxMs: 0, maxMessageAgeMinutes: 0, maxQuietMs: 0 } });
   const loading = ref(false);
   const error = ref<ShownError | null>(null);
   const errorMessage = useErrorMessage();
@@ -138,6 +177,7 @@ export const useChannelsStore = defineStore('channels', () => {
       settings.value = {
         defaultOpenwaBaseUrl: s.defaultOpenwaBaseUrl,
         defaultReplies: { failure: s.replyFailure, voice: s.replyVoice, photo: s.replyPhotoUnreadable, approvalPrompt: s.approvalPrompt, approvalExpired: s.approvalExpired },
+        tokenConnect: s.tokenConnect,
         timing: { quietMs: s.quietWindowMs, quietMaxMs: s.quietMaxMs, maxMessageAgeMinutes: s.maxMessageAgeMinutes, maxQuietMs: s.maxQuietMs },
       };
       loadedFor = agentId;
@@ -195,6 +235,36 @@ export const useChannelsStore = defineStore('channels', () => {
     return put(toConnection(res.connection!));
   }
 
+  async function createToken(input: { projectId: string, agentId: string, baseUrl: string }) {
+    const res = await client.createTokenConnection({
+      projectId: input.projectId,
+      agentId: input.agentId,
+      baseUrl: input.baseUrl.trim(),
+      quietWindowMs: settings.value.timing.quietMs,
+      quietMaxMs: settings.value.timing.quietMaxMs,
+      replyFailure: settings.value.defaultReplies.failure,
+      replyVoice: settings.value.defaultReplies.voice,
+      replyPhotoUnreadable: settings.value.defaultReplies.photo,
+    });
+    return put(toConnection(res.connection!));
+  }
+
+  async function listOrgs(id: string): Promise<OpenwaOrgItem[]> {
+    return (await client.listOpenwaOrgs({ id })).orgs.map(o => ({ id: o.id, slug: o.slug, name: o.name, manager: o.manager }));
+  }
+
+  async function listProjects(id: string, org: string): Promise<OpenwaProjectItem[]> {
+    return (await client.listOpenwaProjects({ id, org })).projects.map(p => ({ id: p.id, slug: p.slug, name: p.name }));
+  }
+
+  async function listDevices(id: string, project: string): Promise<OpenwaDeviceItem[]> {
+    return (await client.listOpenwaDevices({ id, project })).devices.map(d => ({ id: d.id, name: d.name, phone: d.phone, state: d.state }));
+  }
+
+  async function bind(id: string, input: OpenwaBindInput) {
+    return put(toConnection((await client.bindConnection({ id, openwaOrg: input.org, openwaProject: input.project, deviceId: input.device })).connection!));
+  }
+
   async function update(id: string, patch: ConnectionPatch) {
     return put(toConnection((await client.updateConnection(patchRequest(id, patch))).connection!));
   }
@@ -212,5 +282,5 @@ export const useChannelsStore = defineStore('channels', () => {
     byAgent.value = Object.fromEntries(Object.entries(byAgent.value).map(([agent, list]) => [agent, list.filter(c => c.id !== id)]));
   }
 
-  return { byAgent, settings, loading, error, load, ensureLoaded, loadProject, list, connection, replies, create, update, setSecret, refresh, remove };
+  return { byAgent, settings, loading, error, load, ensureLoaded, loadProject, list, connection, replies, create, createToken, listOrgs, listProjects, listDevices, bind, update, setSecret, refresh, remove };
 });

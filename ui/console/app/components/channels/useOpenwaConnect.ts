@@ -1,6 +1,6 @@
 import type { ShownError } from '#base/lib/apperror/message';
 import type { WhatsAppStatus } from '~/stores/channels';
-import { onScopeDispose } from 'vue';
+import { computed, onScopeDispose, ref, watch } from 'vue';
 import { useErrorMessage } from '#base/composables/useErrorMessage';
 import { errorCode, errorMeta } from '#base/lib/apperror/message';
 import { isWebUrl } from '~/lib/url/url';
@@ -29,6 +29,7 @@ export function useOpenwaConnect(projectId: string, agentId: string) {
 
   const open = ref(false);
   const step = ref(1);
+  const method = ref<'token' | 'key'>('key');
   const baseUrl = ref('');
   const openwaOrg = ref('');
   const openwaProject = ref('');
@@ -44,6 +45,9 @@ export function useOpenwaConnect(projectId: string, agentId: string) {
   const webhookUrl = computed(() => saved.value?.webhookUrl ?? '');
   const needsKey = computed(() => !saved.value || saved.value.baseUrl !== baseUrl.value.trim() || saved.value.deviceId !== deviceId.value.trim());
   const keyNote = computed(() => (!saved.value ? '' : needsKey.value ? 'openwa.key_reenter' : 'openwa.key_keep'));
+  const hasMethod = computed(() => channels.settings.tokenConnect && !saved.value);
+  const isToken = computed(() => (saved.value ? saved.value.credentialKind === 'token' : hasMethod.value && method.value === 'token'));
+  const connectionId = computed(() => saved.value?.id ?? '');
   const secretSet = computed(() => !!saved.value?.secretSet);
   let run = 0;
 
@@ -71,7 +75,8 @@ export function useOpenwaConnect(projectId: string, agentId: string) {
     result.value = null;
     formError.value = null;
     errors.value = {};
-    step.value = resume && c ? 3 : 1;
+    method.value = channels.settings.tokenConnect ? 'token' : 'key';
+    step.value = resume && c ? 3 : hasMethod.value ? 0 : 1;
     open.value = true;
   }
 
@@ -87,6 +92,10 @@ export function useOpenwaConnect(projectId: string, agentId: string) {
     const next: OpenwaErrors = {};
     if (!isWebUrl(baseUrl.value.trim())) {
       next.baseUrl = t('openwa.base_url_format');
+    }
+    if (isToken.value) {
+      errors.value = next;
+      return Object.keys(next).length === 0;
     }
     if (!openwaOrg.value.trim()) {
       next.openwaOrg = t('openwa.org_required');
@@ -105,10 +114,18 @@ export function useOpenwaConnect(projectId: string, agentId: string) {
   }
 
   function back() {
-    step.value = Math.max(1, step.value - 1);
+    if (step.value === 2 && isToken.value) {
+      step.value = 0;
+      return;
+    }
+    step.value = Math.max(hasMethod.value ? 0 : 1, step.value - 1);
   }
 
   async function next() {
+    if (step.value === 0) {
+      step.value = isToken.value ? 2 : 1;
+      return;
+    }
     if (step.value === 1) {
       step.value = 2;
       return;
@@ -126,7 +143,11 @@ export function useOpenwaConnect(projectId: string, agentId: string) {
     formError.value = null;
     try {
       const c = saved.value;
-      if (!c) {
+      if (isToken.value) {
+        if (!c) {
+          await channels.createToken({ projectId, agentId, baseUrl: baseUrl.value });
+        }
+      } else if (!c) {
         await channels.create(projectId, agentId, { baseUrl: baseUrl.value, openwaOrg: openwaOrg.value, openwaProject: openwaProject.value, deviceId: deviceId.value, deviceKey: deviceKey.value });
       } else {
         await channels.update(c.id, { baseUrl: baseUrl.value, openwaOrg: openwaOrg.value, openwaProject: openwaProject.value, deviceId: deviceId.value, deviceKey: deviceKey.value });
@@ -205,5 +226,5 @@ export function useOpenwaConnect(projectId: string, agentId: string) {
     }
   }
 
-  return { open, step, baseUrl, openwaOrg, openwaProject, deviceId, secret, deviceKey, errors, formError, saving, checking, result, webhookUrl, needsKey, keyNote, secretSet, show, hide, next, back, save, saveSecret, check };
+  return { open, step, method, hasMethod, isToken, connectionId, baseUrl, openwaOrg, openwaProject, deviceId, secret, deviceKey, errors, formError, saving, checking, result, webhookUrl, needsKey, keyNote, secretSet, show, hide, next, back, save, saveSecret, check };
 }

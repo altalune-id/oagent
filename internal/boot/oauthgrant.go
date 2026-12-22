@@ -10,6 +10,7 @@ import (
 	"altalune.id/oagent/apperror"
 	"altalune.id/oagent/config"
 	"altalune.id/oagent/httpclient"
+	"altalune.id/oagent/internal/channel"
 	"altalune.id/oagent/internal/integration"
 	"altalune.id/oagent/internal/kernel"
 	"altalune.id/oagent/internal/kernel/db"
@@ -73,13 +74,19 @@ func buildIntegrations(cfg config.Config, svcs *Services, uow db.Transactor, une
 }
 
 // NOTE: nothing is set without a grant service, so every port keeps an untyped nil.
-func wireGrants(g *oauthgrant.Service, servers *mcpserver.Service, roles *role.Service, integrations *integration.Service) {
+func wireGrants(
+	g *oauthgrant.Service, servers *mcpserver.Service, roles *role.Service, integrations *integration.Service,
+	channels *channel.Service, channelStore channel.Store, registrar channel.Registrar,
+) {
 	if g == nil {
 		return
 	}
 	servers.WithGrants(g)
 	roles.WithGrants(g)
+	channels.WithGrants(g)
 	g.WithFinisher(oauthgrant.TargetMCPServer, integrations)
+	g.WithFinisher(oauthgrant.TargetChannelConnection, channels)
+	g.WithReleaser(oauthgrant.TargetChannelConnection, channel.NewReleaser(channelStore, registrar))
 }
 
 type grantAccess struct{ members *member.Service }

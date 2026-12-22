@@ -1,6 +1,7 @@
 package channel
 
 import (
+	"net"
 	"net/url"
 	"regexp"
 	"strings"
@@ -19,6 +20,15 @@ const (
 	StatusActive   = "active"
 	StatusDisabled = "disabled"
 )
+
+// The credential kinds: a sealed device key, or an Othra grant.
+const (
+	CredentialKey   = "key"
+	CredentialToken = "token"
+)
+
+// StatusSetup marks a token connection that has no device yet.
+const StatusSetup = "setup"
 
 // The verified outcomes a connection reports; a bad signature is never one of them.
 const (
@@ -48,6 +58,7 @@ type Connection struct {
 	LastResult                                     string
 	LastResultAt, LastBadSignatureAt               *time.Time
 	CreatedAt, UpdatedAt                           time.Time
+	CredentialKind, WebhookEndpointID              string
 }
 
 // Input is a connection's editable settings; a nil duration or approval text, or an empty reply or status, keeps the value.
@@ -58,6 +69,30 @@ type Input struct {
 	ApprovalPrompt, ApprovalExpired                *string
 	Status                                         string
 }
+
+// APIResource is the GOpenWA control plane a token connection's grant is for.
+func APIResource(baseURL string) string { return strings.TrimRight(baseURL, "/") + "/api" }
+
+// BindInput is the device a token connection is bound to, from the person's own GOpenWA lists.
+type BindInput struct {
+	OpenWAOrg, OpenWAProject, DeviceID string
+	WebhookURL                         string
+}
+
+// ProviderOrg is one of the person's GOpenWA orgs, as the picker shows it.
+type ProviderOrg struct {
+	ID, Slug, Name string
+	Manager        bool
+}
+
+// ProviderProject is one of the person's GOpenWA projects, as the picker shows it.
+type ProviderProject struct{ ID, Slug, Name string }
+
+// ProviderDevice is one of the person's GOpenWA devices, as the picker shows it.
+type ProviderDevice struct{ ID, Name, Phone, State string }
+
+// Endpoint is the webhook registered on GOpenWA for a token connection.
+type Endpoint struct{ ID, Secret string }
 
 // Ref is what a connection public id resolves to before any tenant is bound.
 type Ref struct {
@@ -89,8 +124,25 @@ func New(orgID, projectID, agentID uuid.UUID, in Input, now time.Time, opts ...O
 		Provider: ProviderOpenWA, Status: StatusActive, QuietWindow: DefaultQuietWindow, QuietMax: DefaultQuietMax,
 		ReplyFailure: DefaultReplyFailure, ReplyVoice: DefaultReplyVoice, ReplyPhotoUnreadable: DefaultReplyPhotoUnreadable,
 		ApprovalPrompt: DefaultApprovalPrompt, ApprovalExpired: DefaultApprovalExpired,
-		CreatedAt: now, UpdatedAt: now,
+		CreatedAt: now, UpdatedAt: now, CredentialKind: CredentialKey,
 	}
+	if err := c.apply(in, now, opts...); err != nil {
+		return nil, err
+	}
+	return c, nil
+}
+
+// NewToken returns a token connection in StatusSetup: base URL and settings only, no org, project or device.
+func NewToken(orgID, projectID, agentID uuid.UUID, in Input, now time.Time, opts ...Option) (*Connection, error) {
+	now = now.UTC()
+	c := &Connection{
+		ID: uuid.Must(uuid.NewV7()), PublicID: nanoid.MustNew(publicIDLen), OrgID: orgID, ProjectID: projectID, AgentID: agentID,
+		Provider: ProviderOpenWA, Status: StatusSetup, QuietWindow: DefaultQuietWindow, QuietMax: DefaultQuietMax,
+		ReplyFailure: DefaultReplyFailure, ReplyVoice: DefaultReplyVoice, ReplyPhotoUnreadable: DefaultReplyPhotoUnreadable,
+		ApprovalPrompt: DefaultApprovalPrompt, ApprovalExpired: DefaultApprovalExpired,
+		CreatedAt: now, UpdatedAt: now, CredentialKind: CredentialToken,
+	}
+	in.OpenWAOrg, in.OpenWAProject, in.DeviceID = "", "", ""
 	if err := c.apply(in, now, opts...); err != nil {
 		return nil, err
 	}
@@ -131,6 +183,9 @@ func (c *Connection) apply(in Input, now time.Time, opts ...Option) error {
 		next.ApprovalExpired = strings.TrimSpace(*in.ApprovalExpired)
 	}
 	if in.Status != "" {
+		if in.Status == StatusSetup || c.Status == StatusSetup {
+			return &InvalidError{Field: "status"}
+		}
 		next.Status = in.Status
 	}
 	if err := next.validate(o); err != nil {
@@ -145,12 +200,13 @@ func (c *Connection) validate(o options) error {
 	if err := validBaseURL(c.BaseURL, o.allowPrivate); err != nil {
 		return err
 	}
+	pinned := c.Status != StatusSetup
 	switch {
-	case !deviceIDPattern.MatchString(c.DeviceID):
+	case pinned && !deviceIDPattern.MatchString(c.DeviceID):
 		return &InvalidError{Field: "device_id"}
-	case c.OpenWAOrg == "" || len(c.OpenWAOrg) > 128:
+	case pinned && (c.OpenWAOrg == "" || len(c.OpenWAOrg) > 128):
 		return &InvalidError{Field: "openwa_org"}
-	case c.OpenWAProject == "" || len(c.OpenWAProject) > 128:
+	case pinned && (c.OpenWAProject == "" || len(c.OpenWAProject) > 128):
 		return &InvalidError{Field: "openwa_project"}
 	case c.QuietWindow < 0 || c.QuietWindow > MaxQuiet:
 		return &InvalidError{Field: "quiet_window_ms"}
@@ -166,7 +222,7 @@ func (c *Connection) validate(o options) error {
 		return &InvalidError{Field: "approval_prompt"}
 	case c.ApprovalExpired == "" || len([]rune(c.ApprovalExpired)) > maxSetReply:
 		return &InvalidError{Field: "approval_expired"}
-	case c.Status != StatusActive && c.Status != StatusDisabled:
+	case c.Status != StatusActive && c.Status != StatusDisabled && c.Status != StatusSetup:
 		return &InvalidError{Field: "status"}
 	}
 	return nil
@@ -185,6 +241,19 @@ func validBaseURL(raw string, allowPrivate bool) error {
 		return &InvalidError{Field: "base_url"}
 	}
 	return nil
+}
+
+// tokenSchemeAllowed reports whether a token connection's base URL may be fetched for its RFC 9728 document: https, or loopback http.
+func tokenSchemeAllowed(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	if u.Scheme == "https" {
+		return true
+	}
+	ip := net.ParseIP(u.Hostname())
+	return u.Scheme == "http" && ip != nil && ip.IsLoopback()
 }
 
 // ReportedStatus is the status the console and events show: the last verified outcome, or waiting before the first.

@@ -17,6 +17,10 @@ describe('siblingURL', () => {
   it('finds logout too', () => {
     expect(siblingURL('/app/api', '/logout')).toBe('/app/logout');
   });
+
+  it('finds a channel connect start', () => {
+    expect(siblingURL('/app/api', '/channels/Ch1/connect')).toBe('/app/channels/Ch1/connect');
+  });
 });
 
 describe('loginURL', () => {

@@ -39,6 +39,7 @@ type Service struct {
 	identity   Identity
 	outbox     Enqueuer
 	finishers  map[TargetKind]Finisher
+	releasers  map[TargetKind]Releaser
 	log        *slog.Logger
 	now        func() time.Time
 
@@ -51,7 +52,8 @@ type Service struct {
 func NewService(store Store, uow db.Transactor, unexpected apperror.UnexpectedFunc, cfg Config) *Service {
 	s := &Service{
 		store: store, uow: uow, unexpected: unexpected, cfg: cfg, sealer: sealer.Disabled(),
-		finishers: map[TargetKind]Finisher{}, log: slog.Default(), now: time.Now, providers: map[string]provider{},
+		finishers: map[TargetKind]Finisher{}, releasers: map[TargetKind]Releaser{},
+		log: slog.Default(), now: time.Now, providers: map[string]provider{},
 	}
 	s.newProvider = s.buildProvider
 	return s
@@ -84,6 +86,12 @@ func (s *Service) WithOutbox(e Enqueuer) *Service {
 // WithFinisher registers the finisher of kind.
 func (s *Service) WithFinisher(kind TargetKind, f Finisher) *Service {
 	s.finishers[kind] = f
+	return s
+}
+
+// WithReleaser registers the releaser of kind.
+func (s *Service) WithReleaser(kind TargetKind, r Releaser) *Service {
+	s.releasers[kind] = r
 	return s
 }
 
@@ -340,7 +348,7 @@ func (s *Service) save(ctx context.Context, p *Pending, set *oidcrp.TokenSet, ta
 	id := uuid.Must(uuid.NewV7())
 	if old != nil {
 		id = old.ID
-		if err := s.queueRevokeOf(ctx, old); err != nil {
+		if err := s.queueRevokeOf(ctx, old, false); err != nil {
 			return err
 		}
 	}
@@ -536,7 +544,7 @@ func (s *Service) Delete(ctx context.Context, t Target) error {
 		if g == nil {
 			return nil
 		}
-		if err := s.queueRevokeOf(ctx, g); err != nil {
+		if err := s.queueRevokeOf(ctx, g, true); err != nil {
 			return err
 		}
 		return s.store.Delete(ctx, g.ID)
@@ -577,7 +585,7 @@ func (s *Service) RevokeLostAccess(ctx context.Context, orgID, userID uuid.UUID)
 
 func (s *Service) end(ctx context.Context, g *Grant, r Reason, revoke bool) error {
 	if revoke {
-		if err := s.queueRevokeOf(ctx, g); err != nil {
+		if err := s.queueRevokeOf(ctx, g, revoke); err != nil {
 			return err
 		}
 	}
@@ -590,7 +598,14 @@ func (s *Service) end(ctx context.Context, g *Grant, r Reason, revoke bool) erro
 	return nil
 }
 
-func (s *Service) queueRevokeOf(ctx context.Context, g *Grant) error {
+type releaseSpec struct {
+	Kind     TargetKind
+	Resource string
+	Scopes   []string
+	Data     json.RawMessage
+}
+
+func (s *Service) queueRevokeOf(ctx context.Context, g *Grant, release bool) error {
 	if len(g.RefreshSealed) == 0 {
 		return nil
 	}
@@ -599,16 +614,30 @@ func (s *Service) queueRevokeOf(ctx context.Context, g *Grant) error {
 		s.log.WarnContext(ctx, "oauthgrant: refresh token is not revoked: it does not open", slog.String("reason", "unopenable"))
 		return nil //nolint:nilerr // a token that does not open cannot be revoked; the caller still ends or deletes the grant
 	}
-	return s.queueRevoke(ctx, g.OrgID, g.ProjectID, g.Issuer, token)
+	var rel *releaseSpec
+	if r, ok := s.releasers[g.Target.Kind]; ok && release {
+		data, err := r.Snapshot(ctx, g.Target)
+		if err != nil {
+			s.log.WarnContext(ctx, "oauthgrant: release snapshot failed",
+				slog.String("kind", string(g.Target.Kind)), slog.String("reason", "snapshot"))
+		} else if data != nil {
+			rel = &releaseSpec{Kind: g.Target.Kind, Resource: g.Resource, Scopes: g.Scopes, Data: data}
+		}
+	}
+	return s.queueRevoke(ctx, g.OrgID, g.ProjectID, g.Issuer, token, rel)
 }
 
-func (s *Service) queueRevoke(ctx context.Context, orgID, projectID uuid.UUID, issuer, refreshToken string) error {
+func (s *Service) queueRevoke(ctx context.Context, orgID, projectID uuid.UUID, issuer, refreshToken string, rel *releaseSpec) error {
 	entryID := uuid.Must(uuid.NewV7())
 	sealed, err := sealRevoke(s.sealer, orgID, entryID, refreshToken)
 	if err != nil {
 		return fmt.Errorf("oauthgrant: queue revoke: %w", err)
 	}
-	payload, err := json.Marshal(revokePayload{Issuer: issuer, Token: base64.RawURLEncoding.EncodeToString(sealed)})
+	body := revokePayload{Issuer: issuer, Token: base64.RawURLEncoding.EncodeToString(sealed)}
+	if rel != nil {
+		body.Kind, body.Resource, body.Scopes, body.Release = string(rel.Kind), rel.Resource, rel.Scopes, rel.Data
+	}
+	payload, err := json.Marshal(body)
 	if err != nil {
 		return fmt.Errorf("oauthgrant: queue revoke: %w", err)
 	}

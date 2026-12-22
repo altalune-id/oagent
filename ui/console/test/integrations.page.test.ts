@@ -72,7 +72,7 @@ describe('integrations page', () => {
     const reason = w.get('[role="status"]');
     expect(reason.text()).toContain('apperror.MCS010_invalid_grant');
     expect(reason.classes()).not.toContain('text-warning-content');
-    expect(w.findAll('p').find(p => p.text().includes('integrations.connected_as'))!.classes()).toContain('break-words');
+    expect(w.findAll('p').find(p => p.text().includes('integrations.connected_as'))!.classes()).toContain('wrap-anywhere');
   });
 
   it('toasts the outcome of a connect and drops it from the query', async () => {

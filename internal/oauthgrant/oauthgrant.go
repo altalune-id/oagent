@@ -11,7 +11,10 @@ import (
 type TargetKind string
 
 // The target kinds.
-const TargetMCPServer TargetKind = "mcp_server"
+const (
+	TargetMCPServer         TargetKind = "mcp_server"
+	TargetChannelConnection TargetKind = "channel_connection"
+)
 
 // Target is the one row a grant belongs to.
 type Target struct {

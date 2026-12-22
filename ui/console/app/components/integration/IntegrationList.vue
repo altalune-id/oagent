@@ -34,13 +34,13 @@ const badges = { connected: 'badge-success', reconnect_needed: 'badge-warning', 
       <template #actions>
         <span class="badge badge-sm" :class="badges[item.status]">{{ labels.status[item.status] }}</span>
       </template>
-      <p v-if="item.status !== 'not_connected' && item.account" class="text-ui break-words">
+      <p v-if="item.status !== 'not_connected' && item.account" class="text-ui wrap-anywhere">
         {{ labels.connectedAs(item) }}
       </p>
       <p v-if="item.status === 'connected'" class="text-xs text-base-content/70">
         {{ labels.actsAs }}
       </p>
-      <div v-if="item.status === 'reconnect_needed' && item.reason" role="status" class="alert alert-warning alert-soft text-base-content text-ui break-words">
+      <div v-if="item.status === 'reconnect_needed' && item.reason" role="status" class="alert alert-warning alert-soft text-base-content text-ui wrap-anywhere">
         {{ labels.reason(item) }}
       </div>
       <p v-if="item.status === 'not_connected' && canWrite" class="text-xs text-base-content/70">
