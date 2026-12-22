@@ -2,6 +2,7 @@
 import AppButton from '#base/components/ui/AppButton.vue';
 import ConfirmModal from '#base/components/ui/ConfirmModal.vue';
 import EmptyState from '#base/components/ui/EmptyState.vue';
+import ErrorText from '#base/components/ui/ErrorText.vue';
 import KeyValue from '#base/components/ui/KeyValue.vue';
 import LoadError from '#base/components/ui/LoadError.vue';
 import StatusLabel from '#base/components/ui/StatusLabel.vue';
@@ -13,6 +14,7 @@ import { shownName } from '~/components/enduser/forget';
 import { runStatusTone } from '~/components/thread/conversation';
 import ChatTranscript from '~/components/try/ChatTranscript.vue';
 import { useCan } from '~/composables/useCan';
+import { useStickToBottom } from '~/composables/useStickToBottom';
 import { useUnits } from '~/composables/useUnits';
 import { useAuthStore } from '~/stores/auth';
 import { useThreadsStore } from '~/stores/threads';
@@ -27,9 +29,9 @@ const canEdit = useCan('agent:write');
 const { agent, base, usesSample } = await useAgentPage();
 const store = useThreadsStore();
 const auth = useAuthStore();
+onBeforeUnmount(() => store.stopPolling());
 await store.ensureLoaded(agent.value.id, usesSample.value);
 await store.open(route.params.thread as string);
-onBeforeUnmount(() => store.stopPolling());
 
 const thread = computed(() => store.byId(route.params.thread as string));
 if (!thread.value && !store.error) {
@@ -37,6 +39,25 @@ if (!thread.value && !store.error) {
 }
 
 const project = `/o/${route.params.org}/projects/${route.params.project}`;
+const older = computed(() => !!thread.value && !!store.olderSeq[thread.value.id]);
+const { keepPosition } = useStickToBottom(() => {
+  const last = thread.value?.items.at(-1);
+  return `${thread.value?.items.length ?? 0}:${last && 'text' in last ? last.text.length : 0}`;
+});
+function loadOlder() {
+  if (thread.value && older.value && !store.olderLoading) {
+    void keepPosition(() => store.loadOlder(thread.value!.id));
+  }
+}
+const top = ref<HTMLElement | null>(null);
+let watcher: IntersectionObserver | undefined;
+onMounted(() => {
+  if (top.value && typeof IntersectionObserver !== 'undefined') {
+    watcher = new IntersectionObserver(entries => entries.some(e => e.isIntersecting) && loadOlder());
+    watcher.observe(top.value);
+  }
+});
+onBeforeUnmount(() => watcher?.disconnect());
 const runningRun = computed(() => {
   const last = [...(thread.value?.items ?? [])].reverse().find(i => i.kind === 'run');
   return last?.kind === 'run' && last.run.status === 'running' ? last.run : null;
@@ -117,7 +138,13 @@ useHead({ title: () => `${title.value} · ${t('threads.title')} · OAgent` });
     </div>
 
     <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
-      <section class="min-w-0 p-4 lg:p-6" :aria-label="t('thread.transcript')">
+      <section class="flex min-w-0 flex-col gap-3 p-4 lg:p-6" :aria-label="t('thread.transcript')">
+        <div ref="top" class="flex flex-col items-center gap-1">
+          <AppButton v-if="older" variant="outline" size="sm" :busy="store.olderLoading" @click="loadOlder()">
+            {{ t('thread.load_earlier') }}
+          </AppButton>
+          <ErrorText :error="store.olderError" />
+        </div>
         <ChatTranscript viewer="agent" :items="thread.items" :agent-name="agent.name" :you-name="t('try.you')" :run-base="`${base}/runs`" read-only />
       </section>
       <aside class="min-w-0 border-t border-base-300 bg-base-200 lg:border-s lg:border-t-0" :aria-label="t('thread.facts')">

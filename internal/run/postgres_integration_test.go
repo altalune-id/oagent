@@ -928,6 +928,19 @@ func TestStore_ThreadMessagesPageBySeq(t *testing.T) {
 	page, err = f.store.ThreadMessages(in(f.seed(t).org), thread, 0, 10)
 	require.NoError(t, err)
 	assert.Empty(t, page, "another tenant sees nothing")
+	page, err = f.store.ThreadMessagesBefore(ctx, thread, 4, 2)
+	require.NoError(t, err)
+	assert.Equal(t, []int64{2, 3}, []int64{page[0].Seq, page[1].Seq}, "the newest before 4, oldest first")
+	page, err = f.store.ThreadMessagesBefore(ctx, thread, 2, 10)
+	require.NoError(t, err)
+	require.Len(t, page, 1)
+	assert.Equal(t, int64(1), page[0].Seq)
+	page, err = f.store.ThreadMessagesBefore(in(f.seed(t).org), thread, 4, 10)
+	require.NoError(t, err)
+	assert.Empty(t, page, "another tenant sees nothing")
+	sum, err := f.store.ThreadSummary(ctx, thread)
+	require.NoError(t, err)
+	assert.Equal(t, int64(3), sum.LastSeq)
 }
 
 func TestStore_RunByID(t *testing.T) {

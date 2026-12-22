@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Column } from '#base/components/ui/types';
 import type { RunStatus, RunSummary } from '~/stores/threads';
+import AppButton from '#base/components/ui/AppButton.vue';
 import DataTable from '#base/components/ui/DataTable.vue';
 import EmptyState from '#base/components/ui/EmptyState.vue';
 import LoadError from '#base/components/ui/LoadError.vue';
@@ -96,6 +97,9 @@ useHead({ title: () => `${agent.value?.name ?? ''} · ${t('agent.runs')} · OAge
           <span v-if="row.unpriced">{{ t('thread.unpriced') }}</span><span v-else :title="costTitle(row.costCents)">{{ cost(row.costCents) }}</span>
         </template>
       </DataTable>
+      <AppButton v-if="store.runsCursor" variant="outline" size="sm" class="self-start" :busy="store.runsLoading" @click="store.loadMoreRuns(agent.id)">
+        {{ t('approvals.load_more') }}
+      </AppButton>
     </template>
   </div>
 </template>

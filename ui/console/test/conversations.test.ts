@@ -39,6 +39,20 @@ afterEach(() => {
 });
 
 describe('threads page', () => {
+  it('loads more threads from the button while a next page exists', async () => {
+    seed('/agents/tagihan/threads', { agent: 'tagihan' });
+    const th = (id: string) => create(ThreadSchema, { id, projectId, agentId: other.id, kind: 'api', endUserLabel: id });
+    const listThreads = vi.fn().mockResolvedValueOnce({ threads: [th('Th1aaaaaaaaaaaaaaaaaa')], nextPageToken: 'p2' }).mockResolvedValue({ threads: [th('Th2bbbbbbbbbbbbbbbbbb')], nextPageToken: '' });
+    setClient('$threadClient', { listThreads });
+    const w = await mountPage(ThreadsPage);
+    await flushPromises();
+    await button(w, 'approvals.load_more').trigger('click');
+    await flushPromises();
+    expect(listThreads).toHaveBeenLastCalledWith(expect.objectContaining({ pageToken: 'p2' }));
+    expect(w.findAll('tbody tr')).toHaveLength(2);
+    expect(w.findAll('button').some(b => b.text() === 'approvals.load_more')).toBe(false);
+  });
+
   it('lists the sample conversations and filters by channel, status and words', async () => {
     seed('/agents/yasaku-keuangan/threads', { agent: 'yasaku-keuangan' });
     const w = await mountPage(ThreadsPage);
@@ -88,8 +102,32 @@ describe('threads page', () => {
 });
 
 describe('thread view', () => {
+  it('opens on the newest messages and loads earlier ones from the button', async () => {
+    const threadId = 'Th3kP9wQ2mXr7LtV5nBcZ';
+    const thread = create(ThreadSchema, { id: threadId, projectId, agentId: other.id, kind: 'api', endUserLabel: 'API user ·…a91f', runCount: 0n, lastSeq: 60n });
+    const said = (from: number, n: number) => Array.from({ length: n }, (_, i) => create(ThreadMessageSchema, { seq: BigInt(from + i), role: 'user', message: { content: `m${from + i}` } }));
+    const client = {
+      listThreads: vi.fn().mockResolvedValue({ threads: [thread], nextPageToken: '' }),
+      getThread: vi.fn().mockResolvedValue({ thread }),
+      listRuns: vi.fn().mockResolvedValue({ runs: [], nextPageToken: '' }),
+      listThreadMessages: vi.fn().mockResolvedValueOnce({ messages: said(11, 50) }).mockResolvedValue({ messages: said(1, 10) }),
+    };
+    setClient('$threadClient', client);
+    seed(`/agents/tagihan/threads/${threadId}`, { agent: 'tagihan', thread: threadId });
+    const w = await mountPage(ThreadPage);
+    expect(client.listThreadMessages).toHaveBeenCalledWith({ threadId, beforeSeq: 61n, limit: 50 });
+    expect(w.text()).not.toContain('m10');
+    await button(w, 'thread.load_earlier').trigger('click');
+    await flushPromises();
+    expect(client.listThreadMessages).toHaveBeenLastCalledWith({ threadId, beforeSeq: 11n, limit: 50 });
+    expect(w.text()).toContain('m10');
+    expect(w.findAll('button').some(b => b.text().includes('thread.load_earlier'))).toBe(false);
+    useThreadsStore().stopPolling();
+    w.unmount();
+  });
+
   it('shows Cancelling and hides Cancel run after a cancel until the run settles, still polling', async () => {
-    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const threadId = 'Th3kP9wQ2mXr7LtV5nBcZ';
     const runId = 'Rn2wQ8mX4vL9tB3nC7kPq';
     const running = create(RunSchema, { id: runId, threadId, status: RunStatus.RUNNING, usage: {} });
@@ -97,9 +135,8 @@ describe('thread view', () => {
     const client = {
       listThreads: vi.fn().mockResolvedValue({ threads: [thread], nextPageToken: '' }),
       getThread: vi.fn().mockResolvedValue({ thread }),
-      listRuns: vi.fn().mockResolvedValue({ runs: [running], nextPageToken: '' }),
+      listRuns: vi.fn().mockResolvedValueOnce({ runs: [running], nextPageToken: '' }).mockResolvedValueOnce({ runs: [running], nextPageToken: '' }).mockResolvedValue({ runs: [create(RunSchema, { id: runId, threadId, status: RunStatus.CANCELLED, usage: {} })], nextPageToken: '' }),
       listThreadMessages: vi.fn().mockResolvedValueOnce({ messages: [create(ThreadMessageSchema, { seq: 1n, role: 'user', runId, message: { content: 'hi' } })] }).mockResolvedValue({ messages: [] }),
-      getRun: vi.fn().mockResolvedValueOnce({ run: running }).mockResolvedValue({ run: create(RunSchema, { id: runId, threadId, status: RunStatus.CANCELLED, usage: {} }) }),
       cancelRun: vi.fn().mockResolvedValue({ run: running }),
     };
     setClient('$threadClient', client);
@@ -117,7 +154,7 @@ describe('thread view', () => {
     await vi.advanceTimersByTimeAsync(2_000);
     expect(w.text()).toContain('thread.cancelling');
     await vi.advanceTimersByTimeAsync(2_000);
-    expect(client.getRun).toHaveBeenCalledTimes(2);
+    expect(client.listRuns).toHaveBeenCalledTimes(3);
     expect(w.text()).toContain('runstatus.cancelled');
     expect(w.text()).not.toContain('thread.cancelling');
     w.unmount();
@@ -126,7 +163,7 @@ describe('thread view', () => {
   it('says Unpriced for an unpriced run instead of $0.00, and names a failed run\'s reason with a fix link', async () => {
     setKnownKeys('apperror.AGT006');
     const threadId = 'Th8uK3pQ9mXr4StV8nBcW';
-    const thread = create(ThreadSchema, { id: threadId, projectId, agentId: other.id, kind: 'dm', endUserLabel: 'Sari', runCount: 2n });
+    const thread = create(ThreadSchema, { id: threadId, projectId, agentId: other.id, kind: 'dm', endUserLabel: 'Sari', runCount: 2n, unpricedRunCount: 2n });
     const runOf = (id: string, over: Record<string, unknown>) => create(RunSchema, { id, threadId, status: RunStatus.COMPLETED, usage: { inputTokens: 800n, outputTokens: 76n }, startedAt: { seconds: 1n }, ...over });
     const said = (seq: bigint, runId: string) => create(ThreadMessageSchema, { seq, role: 'user', status: 'consumed', runId, message: { content: 'halo' } });
     setClient('$threadClient', {

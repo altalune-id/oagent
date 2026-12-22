@@ -210,12 +210,44 @@ type EndUserActivity struct {
 	Threads  int64
 }
 
-// ThreadSummary is a thread with its last activity and open run status, empty when none; only ThreadSummary counts Messages and Runs.
+// ThreadSummary is a thread with its last activity and open run status; only ThreadSummary fills Messages, Runs, LastSeq and Totals.
 type ThreadSummary struct {
 	Thread
 	LastActivityAt time.Time
 	OpenRun        Status
 	Messages, Runs int64
+	LastSeq        int64
+	Totals         Totals
+}
+
+// Totals add up a thread's runs: Usage sums every run, CostMicros the priced ones, and Unpriced counts the rest.
+type Totals struct {
+	Usage      Usage
+	CostMicros int64
+	Unpriced   int64
+}
+
+// Add folds one run into the totals, priced the way Cost prices it alone.
+func (t *Totals) Add(r *Run) {
+	u := &t.Usage
+	u.InputTokens += r.Usage.InputTokens
+	u.OutputTokens += r.Usage.OutputTokens
+	u.CacheReadTokens += r.Usage.CacheReadTokens
+	u.CacheWriteTokens += r.Usage.CacheWriteTokens
+	u.EmbeddingTokens += r.Usage.EmbeddingTokens
+	u.HelperInputTokens += r.Usage.HelperInputTokens
+	u.HelperOutputTokens += r.Usage.HelperOutputTokens
+	u.HelperCacheReadTokens += r.Usage.HelperCacheReadTokens
+	u.HelperCacheWriteTokens += r.Usage.HelperCacheWriteTokens
+	u.TranscriptionSeconds += r.Usage.TranscriptionSeconds
+	u.WebSearchCalls += r.Usage.WebSearchCalls
+	u.Estimated = u.Estimated || r.Usage.Estimated
+	cost, priced := Cost(r.Usage, r.Prices)
+	if !priced {
+		t.Unpriced++
+		return
+	}
+	t.CostMicros = addSat(t.CostMicros, cost)
 }
 
 // QuotedID is the provider id of the message this channel message quoted, empty when none.

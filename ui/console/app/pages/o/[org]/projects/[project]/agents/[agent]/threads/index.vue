@@ -139,6 +139,9 @@ useHead({ title: () => `${agent.value?.name ?? ''} · ${t('threads.title')} · O
           <time :datetime="row.updatedAt.toISOString()" class="tabular-nums">{{ when(row.updatedAt) }}</time>
         </template>
       </DataTable>
+      <AppButton v-if="store.cursor" variant="outline" size="sm" class="self-start" :busy="store.loading" @click="store.loadMore(agent.id)">
+        {{ t('approvals.load_more') }}
+      </AppButton>
     </template>
   </div>
 </template>

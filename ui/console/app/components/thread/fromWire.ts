@@ -54,9 +54,10 @@ export function runStatus(s: RunStatusPB): RunStatus | undefined {
   return statuses[s];
 }
 
-// toThread maps a ThreadService thread onto the console's thread shape; the transcript arrives later through ListThreadMessages.
+// toThread maps a ThreadService thread onto the console's thread shape; the totals come from GetThread only, and the transcript arrives later through ListThreadMessages.
 export function toThread(th: ThreadPB, t: Translate): ThreadDetail {
   const at = th.lastActivityAt ? timestampDate(th.lastActivityAt) : new Date(0);
+  const u = th.usage;
   const label = wireLabel({ displayName: th.endUserDisplayName, identityKind: th.endUserIdentityKind, identityHint: th.endUserIdentityHint }, th.endUserLabel, t);
   return {
     id: th.id,
@@ -69,8 +70,9 @@ export function toThread(th: ThreadPB, t: Translate): ThreadDetail {
     createdAt: at,
     updatedAt: at,
     runs: Number(th.runCount),
-    tokens: 0,
-    costCents: 0,
+    tokens: u ? Number(u.inputTokens + u.outputTokens + u.cacheReadTokens + u.cacheWriteTokens) : 0,
+    costCents: Number(th.costMicros) / 10_000,
+    unpricedRuns: Number(th.unpricedRunCount),
     items: [],
   };
 }
@@ -186,15 +188,15 @@ function calls(body: JsonObject): WireCall[] {
   });
 }
 
-// toItems builds the transcript oldest first: tool results fold under their call, and each run's card follows its last message.
+// toItems builds the transcript oldest first: tool results fold under their call, and each run's card follows its last message. Item ids derive from the message seq, so they stay put when older messages are prepended.
 export function toItems(messages: MessagePB[], runs: RunSummary[], t: Translate): TranscriptItem[] {
   const sorted = [...messages].sort((a, b) => Number(a.seq - b.seq));
   const results = new Map(sorted.filter(m => m.role === 'tool').map(m => [m.toolCallId, text(m.message?.content)]));
   const lastOfRun = new Map(sorted.filter(m => m.runId).map(m => [m.runId, m.seq]));
   const byId = new Map(runs.map(r => [r.id, r]));
   const out: TranscriptItem[] = [];
-  let id = 0;
   for (const m of sorted) {
+    let id = Number(m.seq) * 100;
     const body = m.message ?? {};
     const at = m.createdAt ? timestampDate(m.createdAt) : new Date(0);
     if (m.role === 'user') {

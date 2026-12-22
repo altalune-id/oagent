@@ -8,7 +8,10 @@ import { sampleRuns, sampleThreads } from '~/preview/samples';
 import { useAgentsStore } from './agents';
 
 export const pollIntervalMs = 2_000;
+export const idlePollIntervalMs = 10_000;
+export const messagePageSize = 50;
 const pageSize = 200;
+const runsPageSize = 50;
 
 export type RunStatus = 'running' | 'awaiting_approval' | 'completed' | 'failed' | 'cancelled' | 'interrupted' | 'limit_reached' | 'expired';
 
@@ -107,12 +110,17 @@ export const useThreadsStore = defineStore('threads', () => {
   const t = (key: string, params?: Record<string, unknown>) => $i18n.t(key, params ?? {});
   let loadedFor = '';
   let sampled = false;
-  let timer: ReturnType<typeof setInterval> | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let polled = '';
   const cancelAsked = ref<string[]>([]);
   const runView = ref<RunView | null>(null);
   const hasThreads = ref<Record<string, boolean>>({});
   const runsLoading = ref(false);
   const runsError = ref<ShownError | null>(null);
+  const runsCursor = ref('');
+  const olderSeq = ref<Record<string, bigint>>({});
+  const olderLoading = ref(false);
+  const olderError = ref<ShownError | null>(null);
   const runLoading = ref(false);
   const runError = ref<ShownError | null>(null);
   const lastSeq = new Map<string, bigint>();
@@ -135,6 +143,7 @@ export const useThreadsStore = defineStore('threads', () => {
     stopPolling();
     try {
       sampled = sample;
+      runsCursor.value = '';
       if (sample) {
         threads.value = sampleThreads();
         runs.value = sampleRuns();
@@ -186,22 +195,65 @@ export const useThreadsStore = defineStore('threads', () => {
     }
     const sorted = [...threadRuns].sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime());
     const open = sorted.find(r => r.status === 'running' || r.status === 'awaiting_approval');
-    put({ ...thread, items: toItems(wireMessages.get(threadId) ?? [], sorted, t), status: open?.status ?? sorted.at(-1)?.status, runs: sorted.length, tokens: sorted.reduce((n, r) => n + r.tokens, 0), costCents: sorted.reduce((n, r) => n + r.costCents, 0), unpricedRuns: sorted.filter(r => r.unpriced).length });
+    put({ ...thread, items: toItems(wireMessages.get(threadId) ?? [], sorted, t), status: open?.status ?? sorted.at(-1)?.status });
   }
 
+  // totals copies the server's run count, token and cost totals onto a loaded thread.
+  function totals(threadId: string, th: ThreadDetail) {
+    const thread = byId(threadId);
+    if (thread) {
+      put({ ...thread, runs: th.runs, tokens: th.tokens, costCents: th.costCents, unpricedRuns: th.unpricedRuns });
+    }
+  }
+
+  // messagesAfter appends the messages newer than the last one loaded and returns how many arrived.
   async function messagesAfter(threadId: string) {
-    const all = wireMessages.get(threadId) ?? [];
-    let after = lastSeq.get(threadId) ?? 0n;
+    const fresh: Awaited<ReturnType<typeof client.listThreadMessages>>['messages'] = [];
+    const from = lastSeq.get(threadId) ?? 0n;
+    let after = from;
     for (;;) {
       const res = await client.listThreadMessages({ threadId, afterSeq: after, limit: pageSize });
-      all.push(...res.messages);
+      fresh.push(...res.messages);
       after = res.messages.at(-1)?.seq ?? after;
       if (res.messages.length < pageSize) {
         break;
       }
     }
-    wireMessages.set(threadId, all);
+    wireMessages.set(threadId, [...(wireMessages.get(threadId) ?? []), ...fresh]);
     lastSeq.set(threadId, after);
+    return after > from;
+  }
+
+  // newest loads the newest page of a thread's messages, and remembers where older ones start.
+  async function newest(threadId: string, last: bigint) {
+    const res = await client.listThreadMessages({ threadId, beforeSeq: last + 1n, limit: messagePageSize });
+    wireMessages.set(threadId, res.messages);
+    lastSeq.set(threadId, res.messages.at(-1)?.seq ?? last);
+    setOlder(threadId, res.messages);
+  }
+
+  function setOlder(threadId: string, page: { seq: bigint }[]) {
+    olderSeq.value = { ...olderSeq.value, [threadId]: page.length === messagePageSize ? page[0]!.seq : 0n };
+  }
+
+  // loadOlder prepends the page of messages before the oldest one loaded.
+  async function loadOlder(threadId: string) {
+    const before = olderSeq.value[threadId];
+    if (!before || olderLoading.value || sampled) {
+      return;
+    }
+    olderLoading.value = true;
+    olderError.value = null;
+    try {
+      const res = await client.listThreadMessages({ threadId, beforeSeq: before, limit: messagePageSize });
+      wireMessages.set(threadId, [...res.messages, ...(wireMessages.get(threadId) ?? [])]);
+      setOlder(threadId, res.messages);
+      rebuild(threadId, threadRuns(threadId));
+    } catch (e) {
+      olderError.value = errorMessage(e, 'error.load_thread');
+    } finally {
+      olderLoading.value = false;
+    }
   }
 
   function threadRuns(threadId: string) {
@@ -209,53 +261,67 @@ export const useThreadsStore = defineStore('threads', () => {
   }
 
   function stopPolling() {
-    clearInterval(timer);
+    clearTimeout(timer);
     timer = undefined;
+    polled = '';
   }
 
-  async function poll(threadId: string) {
-    const live = threadRuns(threadId).find(r => r.status === 'running');
-    if (!live) {
-      stopPolling();
+  function live(threadId: string) {
+    return threadRuns(threadId).some(r => r.status === 'running' || r.status === 'awaiting_approval');
+  }
+
+  // schedule queues the next poll only while threadId is still the thread being polled.
+  function schedule(threadId: string) {
+    if (polled !== threadId) {
       return;
     }
+    clearTimeout(timer);
+    timer = setTimeout(() => void poll(threadId), threadRuns(threadId).some(r => r.status === 'running') ? pollIntervalMs : idlePollIntervalMs);
+  }
+
+  // poll appends new messages; when some arrived or a run is open, it rereads the newest runs, and the totals once messages arrived or a run ended.
+  async function poll(threadId: string) {
     try {
-      const [got] = await Promise.all([client.getRun({ runId: live.id }), messagesAfter(threadId)]);
-      if (got.run) {
-        const run = toRunSummary(got.run, byId(threadId)?.title ?? '');
-        runs.value = runs.value.map(r => (r.id === run.id ? run : r));
+      const open = live(threadId);
+      const arrived = await messagesAfter(threadId);
+      if (arrived || open) {
+        const listed = await client.listRuns({ threadId, pageSize: runsPageSize });
+        const title = byId(threadId)?.title ?? '';
+        const fresh = new Map(listed.runs.map(r => [r.id, toRunSummary(r, title)]));
+        runs.value = [...runs.value.filter(r => !fresh.has(r.id)), ...fresh.values()];
+        if (arrived || !live(threadId)) {
+          const got = await client.getThread({ threadId });
+          if (got.thread) {
+            totals(threadId, toThread(got.thread, t));
+          }
+        }
       }
       rebuild(threadId, threadRuns(threadId));
     } catch (e) {
       error.value = errorMessage(e, 'error.load_thread');
     }
-    if (!threadRuns(threadId).some(r => r.status === 'running')) {
-      stopPolling();
-    }
+    schedule(threadId);
   }
 
-  // open reads one thread's messages and runs, then polls every 2 s while a run is running.
+  // open reads a thread's newest messages and runs, then polls: every 2 s while a run is running, else every 10 s for new messages.
   async function open(threadId: string) {
     stopPolling();
     if (sampled) {
       return;
     }
+    polled = threadId;
     error.value = null;
     try {
       const got = await client.getThread({ threadId });
       if (!got.thread) {
         return;
       }
-      put({ ...toThread(got.thread, t), runs: Number(got.thread.runCount) });
-      wireMessages.delete(threadId);
-      lastSeq.delete(threadId);
-      const [listed] = await Promise.all([client.listRuns({ threadId, pageSize }), messagesAfter(threadId)]);
+      put(toThread(got.thread, t));
+      const [listed] = await Promise.all([client.listRuns({ threadId, pageSize }), newest(threadId, got.thread.lastSeq)]);
       const mine = listed.runs.map(r => toRunSummary(r, byId(threadId)?.title ?? ''));
       runs.value = [...runs.value.filter(r => r.threadId !== threadId), ...mine];
       rebuild(threadId, mine);
-      if (mine.some(r => r.status === 'running')) {
-        timer = setInterval(() => void poll(threadId), pollIntervalMs);
-      }
+      schedule(threadId);
     } catch (e) {
       error.value = errorMessage(e, 'error.load_thread');
     }
@@ -269,9 +335,6 @@ export const useThreadsStore = defineStore('threads', () => {
         const run = toRunSummary(res.run, byId(threadId)?.title ?? '');
         runs.value = runs.value.map(r => (r.id === run.id ? run : r));
         rebuild(threadId, threadRuns(threadId));
-      }
-      if (!threadRuns(threadId).some(r => r.status === 'running')) {
-        stopPolling();
       }
       return;
     }
@@ -319,9 +382,28 @@ export const useThreadsStore = defineStore('threads', () => {
     runsLoading.value = true;
     runsError.value = null;
     try {
-      // shortcut: the newest page only (200, the API maximum); add paging when an agent's list outgrows it.
-      const listed = await client.listRuns({ projectId: projectOf(agentId), agentId, pageSize });
+      const listed = await client.listRuns({ projectId: projectOf(agentId), agentId, pageSize: runsPageSize });
       runs.value = listed.runs.map(r => toRunSummary(r, byId(r.threadId)?.title ?? ''));
+      runsCursor.value = listed.nextPageToken;
+    } catch (e) {
+      runsError.value = errorMessage(e, 'error.load_runs');
+    } finally {
+      runsLoading.value = false;
+    }
+  }
+
+  // loadMoreRuns appends the agent's next page of runs.
+  async function loadMoreRuns(agentId: string) {
+    if (!runsCursor.value || sampled) {
+      return;
+    }
+    runsLoading.value = true;
+    runsError.value = null;
+    try {
+      const listed = await client.listRuns({ projectId: projectOf(agentId), agentId, pageSize: runsPageSize, pageToken: runsCursor.value });
+      const seen = new Set(runs.value.map(r => r.id));
+      runs.value = [...runs.value, ...listed.runs.filter(r => !seen.has(r.id)).map(r => toRunSummary(r, byId(r.threadId)?.title ?? ''))];
+      runsCursor.value = listed.nextPageToken;
     } catch (e) {
       runsError.value = errorMessage(e, 'error.load_runs');
     } finally {
@@ -358,5 +440,5 @@ export const useThreadsStore = defineStore('threads', () => {
     }
   }
 
-  return { threads, runs, loading, error, cursor, load, loadMore, ensureLoaded, byId, open, cancelRun, cancelling: (runId: string) => cancelAsked.value.includes(runId), stopPolling, polling: () => !!timer, hasThreads, checkHasThreads, runsLoading, runsError, loadAgentRuns, runView, runLoading, runError, loadRun };
+  return { threads, runs, loading, error, cursor, load, loadMore, ensureLoaded, byId, open, cancelRun, cancelling: (runId: string) => cancelAsked.value.includes(runId), stopPolling, polling: () => !!timer, hasThreads, checkHasThreads, runsLoading, runsError, runsCursor, loadAgentRuns, loadMoreRuns, olderSeq, olderLoading, olderError, loadOlder, runView, runLoading, runError, loadRun };
 });

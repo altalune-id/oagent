@@ -591,10 +591,20 @@ components:
           maximum: 200
           minimum: 0
           format: int32
+        beforeSeq:
+          type:
+            - integer
+            - string
+          title: before_seq
+          minimum: 0
+          format: int64
       title: ListThreadMessagesRequest
       required:
         - threadId
       additionalProperties: false
+      description: |
+        ListThreadMessagesRequest pages forward with after_seq, or backward with before_seq (the newest messages with a lower seq, still oldest first); the two are mutually exclusive, and 0 leaves either unset.
+        thread.list_thread_messages.after_or_before
     thread.v1.ListThreadMessagesResponse:
       type: object
       properties:
@@ -796,9 +806,33 @@ components:
         endUserIdentityHint:
           type: string
           title: end_user_identity_hint
+        lastSeq:
+          type:
+            - integer
+            - string
+          title: last_seq
+          format: int64
+          description: last_seq is the seq of the thread's newest message, 0 when it has none.
+        usage:
+          title: usage
+          description: usage sums the usage of every run on the thread; estimated is true when any run's usage was.
+          $ref: '#/components/schemas/thread.v1.Usage'
+        costMicros:
+          type:
+            - integer
+            - string
+          title: cost_micros
+          format: int64
+          description: cost_micros sums the cost of the thread's priced runs; unpriced_run_count counts the runs with no cost.
+        unpricedRunCount:
+          type:
+            - integer
+            - string
+          title: unpriced_run_count
+          format: int64
       title: Thread
       additionalProperties: false
-      description: Thread is one conversation with an agent; open_run_status is unspecified when no run is open, and the counts are set by GetThread only.
+      description: Thread is one conversation with an agent; open_run_status is unspecified when no run is open, and the counts, last_seq and totals are set by GetThread only.
     thread.v1.ThreadMessage:
       type: object
       properties:

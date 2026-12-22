@@ -118,7 +118,7 @@ func (s *ThreadService) GetThread(
 	return connect.NewResponse(&threadv1.GetThreadResponse{Thread: th}), nil
 }
 
-// ListThreadMessages lists a thread's messages after after_seq, oldest first.
+// ListThreadMessages lists a thread's messages after after_seq, or its newest before before_seq, oldest first.
 func (s *ThreadService) ListThreadMessages(
 	ctx context.Context,
 	req *connect.Request[threadv1.ListThreadMessagesRequest],
@@ -128,7 +128,12 @@ func (s *ThreadService) ListThreadMessages(
 	if err != nil {
 		return nil, err
 	}
-	msgs, err := s.runs.ThreadMessages(ctx, ref.ID, m.GetAfterSeq(), pageSize(m.GetLimit()))
+	list := s.runs.ThreadMessages
+	seq := m.GetAfterSeq()
+	if m.GetBeforeSeq() > 0 {
+		list, seq = s.runs.ThreadMessagesBefore, m.GetBeforeSeq()
+	}
+	msgs, err := list(ctx, ref.ID, seq, pageSize(m.GetLimit()))
 	if err != nil {
 		return nil, err
 	}
@@ -319,7 +324,8 @@ func (s *ThreadService) threadProto(ctx context.Context, sum *ThreadSummary, pro
 	}
 	out := &threadv1.Thread{
 		Id: sum.PublicID, ProjectId: projectPub, AgentId: agentPub, Kind: sum.Kind,
-		OpenRunStatus: statusToProto(sum.OpenRun), MessageCount: sum.Messages, RunCount: sum.Runs,
+		OpenRunStatus: statusToProto(sum.OpenRun), MessageCount: sum.Messages, RunCount: sum.Runs, LastSeq: sum.LastSeq,
+		Usage: usageProto(sum.Totals.Usage), CostMicros: sum.Totals.CostMicros, UnpricedRunCount: sum.Totals.Unpriced,
 	}
 	if !sum.LastActivityAt.IsZero() {
 		out.LastActivityAt = timestamppb.New(sum.LastActivityAt)
@@ -353,14 +359,7 @@ func (s *ThreadService) runProto(ctx context.Context, r *Run, threadPub string) 
 	}
 	out := &threadv1.Run{
 		Id: r.PublicID, ThreadId: threadPub, Status: statusToProto(r.Status), Attempt: r.Attempt, AgentVersion: version, AgentVersionKind: kind,
-		Usage: &threadv1.Usage{
-			InputTokens: r.Usage.InputTokens, OutputTokens: r.Usage.OutputTokens,
-			CacheReadTokens: r.Usage.CacheReadTokens, CacheWriteTokens: r.Usage.CacheWriteTokens, Estimated: r.Usage.Estimated,
-			EmbeddingTokens:   r.Usage.EmbeddingTokens,
-			HelperInputTokens: r.Usage.HelperInputTokens, HelperOutputTokens: r.Usage.HelperOutputTokens,
-			HelperCacheReadTokens: r.Usage.HelperCacheReadTokens, HelperCacheWriteTokens: r.Usage.HelperCacheWriteTokens,
-			TranscriptionSeconds: r.Usage.TranscriptionSeconds, WebSearchCalls: r.Usage.WebSearchCalls,
-		},
+		Usage:     usageProto(r.Usage),
 		ErrorCode: r.ErrorCode, NoReplyReason: r.NoReplyReason, StartedAt: timestamppb.New(r.StartedAt),
 		KnowledgeRetrieveCalls: r.KnowledgeRetrieveCalls, KnowledgeRetrieveMs: r.KnowledgeRetrieveMs,
 		KnowledgePassages: r.KnowledgePassages,
@@ -373,6 +372,17 @@ func (s *ThreadService) runProto(ctx context.Context, r *Run, threadPub string) 
 		out.LatencyMs = new(r.EndedAt.Sub(r.StartedAt).Milliseconds())
 	}
 	return out, nil
+}
+
+func usageProto(u Usage) *threadv1.Usage {
+	return &threadv1.Usage{
+		InputTokens: u.InputTokens, OutputTokens: u.OutputTokens,
+		CacheReadTokens: u.CacheReadTokens, CacheWriteTokens: u.CacheWriteTokens, Estimated: u.Estimated,
+		EmbeddingTokens:   u.EmbeddingTokens,
+		HelperInputTokens: u.HelperInputTokens, HelperOutputTokens: u.HelperOutputTokens,
+		HelperCacheReadTokens: u.HelperCacheReadTokens, HelperCacheWriteTokens: u.HelperCacheWriteTokens,
+		TranscriptionSeconds: u.TranscriptionSeconds, WebSearchCalls: u.WebSearchCalls,
+	}
 }
 
 func (s *ThreadService) runPublicID(ctx context.Context, seen map[uuid.UUID]string, id uuid.UUID) (string, error) {

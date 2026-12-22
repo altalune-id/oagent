@@ -35,6 +35,8 @@ type Reader interface {
 	RunByPublicID(ctx context.Context, publicID string) (*Run, error)
 	RunByID(ctx context.Context, id uuid.UUID) (*Run, error)
 	ThreadMessages(ctx context.Context, threadID uuid.UUID, afterSeq int64, limit int) ([]Message, error)
+	// ThreadMessagesBefore returns up to limit of the thread's newest messages before beforeSeq, oldest first.
+	ThreadMessagesBefore(ctx context.Context, threadID uuid.UUID, beforeSeq int64, limit int) ([]Message, error)
 	ResolveThread(ctx context.Context, publicID string) (Ref, error)
 	ResolveRun(ctx context.Context, publicID string) (Ref, error)
 	ListThreads(ctx context.Context, projectID uuid.UUID, filter ThreadFilter, after Cursor, limit int) ([]ThreadSummary, error)
