@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { modelSummary, timeoutText } from './providers';
+import { authKinds, modelSummary, timeoutText } from './providers';
 
 describe('provider helpers', () => {
   it('shows micro-USD prices as USD and leaves odd values as they are', () => {
@@ -14,5 +14,11 @@ describe('provider helpers', () => {
   it('shows a timeout in seconds', () => {
     expect(timeoutText(1500)).toBe('1.5 s');
     expect(timeoutText(undefined)).toBe('0 s');
+  });
+});
+
+describe('authKinds', () => {
+  it('labels an OAuth server', () => {
+    expect(authKinds.MCP_SERVER_AUTH_KIND_OAUTH).toEqual({ label: 'OAuth, managed in Integrations', tone: 'neutral' });
   });
 });

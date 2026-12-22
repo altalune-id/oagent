@@ -61,6 +61,9 @@ function authLabel(s: McpServer) {
   if (s.auth === 'header') {
     return t('mcpservers.auth_header_named', { name: s.headerName });
   }
+  if (s.auth === 'oauth') {
+    return t('mcpservers.auth_oauth');
+  }
   return s.auth === 'bearer' ? t('mcpservers.auth_bearer') : t('mcpservers.auth_none');
 }
 

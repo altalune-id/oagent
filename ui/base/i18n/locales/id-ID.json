@@ -487,6 +487,7 @@
   "mcp.auth_none": "Tidak ada",
   "mcp.auth_bearer": "Token bearer",
   "mcp.auth_header": "Header khusus",
+  "mcp.auth_oauth": "OAuth, dikelola di Integrasi",
   "mcp.auth_header_name": "Nama header",
   "mcp.auth_set": "Kredensial tersimpan",
   "mcp.timeout": "Batas waktu",

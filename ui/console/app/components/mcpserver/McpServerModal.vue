@@ -49,7 +49,13 @@ const saved = computed(() => servers.items.find(s => s.id === editing.value?.id)
           <span>{{ t('mcpservers.url_changed_secret') }}</span>
         </div>
         <div class="grid gap-3 sm:grid-cols-2">
-          <label class="flex flex-col gap-1">
+          <div v-if="auth === 'oauth'" class="flex flex-col gap-1">
+            <span class="label text-ui font-semibold text-base-content">{{ t('mcpservers.auth') }}</span>
+            <p class="text-ui text-base-content/70">
+              {{ t('mcpservers.auth_oauth') }}
+            </p>
+          </div>
+          <label v-else class="flex flex-col gap-1">
             <span class="label text-ui font-semibold text-base-content">{{ t('mcpservers.auth') }}</span>
             <select v-model="auth" class="select select-sm w-full text-ui">
               <option value="none">

@@ -33,4 +33,5 @@ export const authKinds = {
   MCP_SERVER_AUTH_KIND_NONE: { label: t('mcp.auth_none'), tone: 'ghost' },
   MCP_SERVER_AUTH_KIND_BEARER: { label: t('mcp.auth_bearer'), tone: 'neutral' },
   MCP_SERVER_AUTH_KIND_HEADER: { label: t('mcp.auth_header'), tone: 'neutral' },
+  MCP_SERVER_AUTH_KIND_OAUTH: { label: t('mcp.auth_oauth'), tone: 'neutral' },
 } as const;

@@ -487,6 +487,7 @@
   "mcp.auth_none": "None",
   "mcp.auth_bearer": "Bearer token",
   "mcp.auth_header": "Custom header",
+  "mcp.auth_oauth": "OAuth, managed in Integrations",
   "mcp.auth_header_name": "Header name",
   "mcp.auth_set": "Credential set",
   "mcp.timeout": "Timeout",
