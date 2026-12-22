@@ -2,6 +2,7 @@ package integration_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -23,10 +24,14 @@ type fakeServers struct {
 	servers    []*mcpserver.Server
 	connected  []mcpserver.CatalogInput
 	connectErr error
+	listErr    error
 	next       *mcpserver.Server
 }
 
 func (f *fakeServers) List(context.Context, uuid.UUID) ([]*mcpserver.Server, error) {
+	if f.listErr != nil {
+		return nil, f.listErr
+	}
 	return f.servers, nil
 }
 
@@ -36,19 +41,26 @@ func (f *fakeServers) ConnectCatalog(_ context.Context, _ uuid.UUID, in mcpserve
 }
 
 type fakeGrants struct {
-	views   map[uuid.UUID]*oauthgrant.View
-	begun   []oauthgrant.BeginInput
-	revoked []oauthgrant.Target
-	reasons []oauthgrant.Reason
-	onRev   func(t oauthgrant.Target)
+	views             map[uuid.UUID]*oauthgrant.View
+	begun             []oauthgrant.BeginInput
+	revoked           []oauthgrant.Target
+	reasons           []oauthgrant.Reason
+	onRev             func(t oauthgrant.Target)
+	beginErr, findErr error
 }
 
 func (f *fakeGrants) Begin(_ context.Context, in oauthgrant.BeginInput) (string, error) {
 	f.begun = append(f.begun, in)
+	if f.beginErr != nil {
+		return "", f.beginErr
+	}
 	return "https://idp.example.com/authorize", nil
 }
 
 func (f *fakeGrants) Find(_ context.Context, t oauthgrant.Target) (*oauthgrant.View, error) {
+	if f.findErr != nil {
+		return nil, f.findErr
+	}
 	return f.views[t.ID], nil
 }
 
@@ -200,4 +212,57 @@ func TestDisconnect_RevokesGrant(t *testing.T) {
 
 	_, err = newService(&fakeServers{}, grants, yasakuURLs).Disconnect(t.Context(), project, "yasaku")
 	assert.True(t, mcpserver.IsNotFoundError(err), "got %v", err)
+}
+
+func TestService_UnexpectedErrorsAreReportedExpectedPass(t *testing.T) {
+	project := uuid.New()
+	boom := errors.New("db down")
+	var reported []string
+	unexpected := func(_ context.Context, msg string, err error, _ ...any) *apperror.AppError {
+		reported = append(reported, msg)
+		return apperror.New(apperror.CodeIntegrationNotFound, msg).WithCause(err)
+	}
+	build := func(servers *fakeServers, grants *fakeGrants) *integration.Service {
+		return integration.NewService(integration.NewStaticCatalog(yasakuURLs), servers, grants, fakes.Transactor{}, unexpected)
+	}
+
+	_, err := build(&fakeServers{listErr: boom}, &fakeGrants{}).List(t.Context(), project)
+	require.ErrorIs(t, err, boom)
+	assert.Equal(t, []string{"integration: list servers"}, reported)
+
+	srv := yasakuServer(t, project, listingURL)
+	_, err = build(&fakeServers{servers: []*mcpserver.Server{srv}}, &fakeGrants{findErr: boom}).List(t.Context(), project)
+	require.ErrorIs(t, err, boom)
+	assert.Equal(t, "integration: list", reported[1])
+
+	_, err = build(&fakeServers{listErr: boom}, &fakeGrants{}).Disconnect(t.Context(), project, "yasaku")
+	require.ErrorIs(t, err, boom)
+	assert.Equal(t, "integration: disconnect", reported[2])
+
+	n := len(reported)
+	_, err = build(&fakeServers{}, &fakeGrants{}).Disconnect(t.Context(), project, "yasaku")
+	assert.True(t, mcpserver.IsNotFoundError(err), "got %v", err)
+	assert.Len(t, reported, n, "expected domain errors are not reported")
+}
+
+func TestService_StartAndFinishPassUnexpectedErrorsThrough(t *testing.T) {
+	boom := errors.New("boom")
+	_, err := newService(&fakeServers{listErr: boom}, &fakeGrants{}, yasakuURLs).Start(t.Context(), integration.StartInput{CatalogID: "yasaku"})
+	require.ErrorIs(t, err, boom)
+
+	_, err = newService(&fakeServers{}, &fakeGrants{beginErr: boom}, yasakuURLs).Start(t.Context(), integration.StartInput{CatalogID: "yasaku"})
+	require.ErrorIs(t, err, boom)
+
+	_, err = newService(&fakeServers{connectErr: boom}, &fakeGrants{}, yasakuURLs).Finish(t.Context(),
+		oauthgrant.Connection{Target: oauthgrant.PendingTarget{Ref: "yasaku"}, Resource: listingURL})
+	require.ErrorIs(t, err, boom)
+	_, isRefusal := errorsAsRefused(err)
+	assert.False(t, isRefusal)
+}
+
+func TestNotFoundError_MapsToItsCode(t *testing.T) {
+	appErr := (&integration.NotFoundError{}).ToAppError()
+	assert.Equal(t, apperror.CodeIntegrationNotFound, appErr.Code())
+	assert.True(t, integration.IsExpectedError(&integration.NotFoundError{}))
+	assert.False(t, integration.IsExpectedError(errors.New("boom")))
 }

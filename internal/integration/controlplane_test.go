@@ -2,6 +2,7 @@ package integration_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -19,10 +20,16 @@ import (
 	"altalune.id/oagent/internal/testutil/fakes"
 )
 
-type fakePeople struct{}
+type fakePeople struct {
+	name string
+	err  error
+}
 
 func (f fakePeople) Person(_ context.Context, id uuid.UUID) (publicID, name, email string, err error) {
-	return "usr-" + id.String()[:6], "", "ada@example.com", nil
+	if f.err != nil {
+		return "", "", "", f.err
+	}
+	return "usr-" + id.String()[:6], f.name, "ada@example.com", nil
 }
 
 type cpFixture struct {
@@ -33,12 +40,13 @@ type cpFixture struct {
 	projectID  uuid.UUID
 	projectPub string
 	server     *mcpserver.Server
+	refs       *fakes.PublicIDs
 }
 
 func newCPFixture(t *testing.T) *cpFixture {
 	t.Helper()
 	refs := fakes.NewPublicIDs()
-	f := &cpFixture{orgID: uuid.New(), projectID: uuid.New()}
+	f := &cpFixture{orgID: uuid.New(), projectID: uuid.New(), refs: refs}
 	refs.Org(f.orgID)
 	f.projectPub = refs.Project(f.projectID, f.orgID)
 	f.server = yasakuServer(t, f.projectID, listingURL)
@@ -100,5 +108,66 @@ func TestControlPlane_UnreachedProjectIsNotFound(t *testing.T) {
 	}
 	_, err := f.cp.ListIntegrations(f.ctx(), connect.NewRequest(&integrationv1.ListIntegrationsRequest{ProjectId: "unknown"}))
 	assert.True(t, integration.IsNotFoundError(err), "unknown project: %v", err)
+	assert.Empty(t, f.grants.revoked)
+}
+
+func (f *cpFixture) withPeople(p fakePeople) *integration.IntegrationService {
+	return integration.NewControlPlane(newService(f.servers, f.grants, yasakuURLs), f.refs, p)
+}
+
+func TestControlPlane_ReconnectNeededCarriesReason(t *testing.T) {
+	f := newCPFixture(t)
+	f.grants.views[f.server.ID] = &oauthgrant.View{
+		Status: oauthgrant.StatusReconnectNeeded, LastError: oauthgrant.ReasonInvalidGrant, Subject: "sub-9",
+		Issuer: "https://othra.example.com/p/apps", ConnectedBy: uuid.New(), CreatedAt: time.Now(),
+	}
+	res, err := f.cp.ListIntegrations(f.ctx(), connect.NewRequest(&integrationv1.ListIntegrationsRequest{ProjectId: f.projectPub}))
+	require.NoError(t, err)
+	got := res.Msg.GetIntegrations()[0]
+	assert.Equal(t, integrationv1.IntegrationStatus_INTEGRATION_STATUS_RECONNECT_NEEDED, got.GetStatus())
+	assert.Equal(t, string(oauthgrant.ReasonInvalidGrant), got.GetReason())
+	assert.Equal(t, "sub-9", got.GetAccount(), "account falls back to the subject")
+}
+
+func TestControlPlane_ConnectedByShowsNameThenEmail(t *testing.T) {
+	f := newCPFixture(t)
+	cp := f.withPeople(fakePeople{name: "Ada Lovelace"})
+	res, err := cp.ListIntegrations(f.ctx(), connect.NewRequest(&integrationv1.ListIntegrationsRequest{ProjectId: f.projectPub}))
+	require.NoError(t, err)
+	assert.Equal(t, "Ada Lovelace", res.Msg.GetIntegrations()[0].GetConnectedByName())
+}
+
+func TestControlPlane_PropagatesLookupFailures(t *testing.T) {
+	boom := errors.New("boom")
+	f := newCPFixture(t)
+	req := connect.NewRequest(&integrationv1.ListIntegrationsRequest{ProjectId: f.projectPub})
+
+	_, err := f.withPeople(fakePeople{err: boom}).ListIntegrations(f.ctx(), req)
+	require.ErrorIs(t, err, boom)
+
+	f.servers.listErr = boom
+	_, err = f.cp.ListIntegrations(f.ctx(), req)
+	require.Error(t, err)
+
+	f = newCPFixture(t)
+	_, err = f.withPeople(fakePeople{err: boom}).DisconnectIntegration(f.ctx(),
+		connect.NewRequest(&integrationv1.DisconnectIntegrationRequest{ProjectId: f.projectPub, CatalogId: "yasaku"}))
+	require.ErrorIs(t, err, boom)
+
+	revoked := len(f.grants.revoked)
+	_, err = f.cp.DisconnectIntegration(f.ctx(), connect.NewRequest(&integrationv1.DisconnectIntegrationRequest{ProjectId: f.projectPub, CatalogId: "nope"}))
+	assert.True(t, integration.IsNotFoundError(err))
+	assert.Len(t, f.grants.revoked, revoked)
+}
+
+func TestControlPlane_ScopedKeyListsButCannotDisconnect(t *testing.T) {
+	f := newCPFixture(t)
+	ctx := session.PrincipalInto(context.Background(), session.Principal{
+		Source: session.SourceOIDC, UserID: uuid.New(), ActiveOrgID: f.orgID, ResourceIDs: []uuid.UUID{uuid.New()},
+	})
+	_, err := f.cp.ListIntegrations(ctx, connect.NewRequest(&integrationv1.ListIntegrationsRequest{ProjectId: f.projectPub}))
+	require.NoError(t, err)
+	_, err = f.cp.DisconnectIntegration(ctx, connect.NewRequest(&integrationv1.DisconnectIntegrationRequest{ProjectId: f.projectPub, CatalogId: "yasaku"}))
+	assert.True(t, integration.IsNotFoundError(err), "got %v", err)
 	assert.Empty(t, f.grants.revoked)
 }
