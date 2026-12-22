@@ -65,7 +65,7 @@ func liveHint(ctx context.Context, src *oidcrp.KeySource, hint string) string {
 	if err != nil {
 		return ""
 	}
-	jws, err := jose.ParseSigned(hint, meta.SigningAlgorithms())
+	jws, err := jose.ParseSignedCompact(hint, meta.SigningAlgorithms())
 	if err != nil || len(jws.Signatures) != 1 {
 		return ""
 	}

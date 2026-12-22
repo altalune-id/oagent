@@ -9,15 +9,15 @@ require (
 	connectrpc.com/otelconnect v0.12.0
 	github.com/DATA-DOG/go-sqlmock v1.5.2
 	github.com/a-h/templ v0.3.1070
-	github.com/altalune-id/oauthrs v0.0.0-20261030070826-6e5063f3b6ca
-	github.com/altalune-id/oidcrp v0.0.0-20261108123405-e90a01e13de7
+	github.com/altalune-id/oauthrs v0.1.0
+	github.com/altalune-id/oidcrp v0.1.0
 	github.com/aws/aws-sdk-go-v2 v1.47.4
 	github.com/aws/aws-sdk-go-v2/credentials v1.20.10
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.114.5
 	github.com/aws/smithy-go v1.28.6
 	github.com/exaring/otelpgx v0.13.0
 	github.com/go-jet/jet/v2 v2.16.1
-	github.com/go-jose/go-jose/v4 v4.1.6
+	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/go-playground/validator/v10 v10.30.5
 	github.com/go-viper/mapstructure/v2 v2.5.0
 	github.com/google/jsonschema-go v0.4.3
