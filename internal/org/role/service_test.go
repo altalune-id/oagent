@@ -253,3 +253,28 @@ func codeOf(t *testing.T, err error) apperror.Code {
 	require.True(t, ok, "not typed: %v", err)
 	return ae.Code()
 }
+
+type grantCalls struct{ calls [][2]uuid.UUID }
+
+func (g *grantCalls) RevokeLostAccess(_ context.Context, orgID, userID uuid.UUID) error {
+	g.calls = append(g.calls, [2]uuid.UUID{orgID, userID})
+	return nil
+}
+
+func TestUpdate_DroppedPermissionRechecksGrants(t *testing.T) {
+	f := newFixture(t, true)
+	g := &grantCalls{}
+	f.svc.WithGrants(g)
+	in := viewer()
+	in.Permissions = []string{scope.AgentRead, scope.McpserverWrite}
+	r, err := f.svc.Create(t.Context(), f.owner, f.org, in)
+	require.NoError(t, err)
+
+	_, err = f.svc.Update(t.Context(), f.owner, f.org, r.ID, role.Input{Name: "Viewer", Permissions: []string{scope.AgentRead, scope.McpserverWrite, scope.ProjectRead}})
+	require.NoError(t, err)
+	assert.Empty(t, g.calls, "a permission only added")
+
+	_, err = f.svc.Update(t.Context(), f.owner, f.org, r.ID, role.Input{Name: "Viewer", Permissions: []string{scope.AgentRead}})
+	require.NoError(t, err)
+	assert.Equal(t, [][2]uuid.UUID{{f.org, uuid.Nil}}, g.calls)
+}

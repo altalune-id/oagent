@@ -24,6 +24,7 @@ import (
 	"altalune.id/oagent/internal/auth"
 	"altalune.id/oagent/internal/controlplane"
 	"altalune.id/oagent/internal/install"
+	"altalune.id/oagent/internal/integration"
 	"altalune.id/oagent/internal/kernel/authn"
 	"altalune.id/oagent/internal/kernel/session"
 	"altalune.id/oagent/internal/kernel/tokens"
@@ -85,6 +86,10 @@ func buildAPIHandler(
 	if cfg.OpenAPI.RequireBasicAuth {
 		opts.OpenAPIBasicAuth = &controlplane.BasicAuth{User: cfg.OpenAPI.BasicAuthUser, Password: cfg.OpenAPI.BasicAuthPassword}
 	}
+	var integrations *integration.IntegrationService
+	if svcs.Integrations != nil {
+		integrations = integration.NewControlPlane(svcs.Integrations, newPublicIDs(svcs), integrationPeople{users: svcs.Users})
+	}
 	h := controlplane.New(controlplane.Services{
 		Orgs:           svcs.Orgs,
 		Projects:       svcs.Projects,
@@ -94,6 +99,7 @@ func buildAPIHandler(
 		ModelProviders: svcs.ModelProviders,
 		WebTools:       svcs.WebTools,
 		MCPServers:     svcs.MCPServers,
+		Integrations:   integrations,
 		Knowledge:      svcs.Knowledge,
 		Channels:       svcs.Channels,
 		ChannelOptions: svcs.ChannelOptions,
@@ -265,7 +271,7 @@ func buildRoutes(cfg config.Config, svcs *Services, log *slog.Logger, unexpected
 	legalOpts.Service = svcs.Legal
 	legalOpts.Sessions = sessions
 	legalOpts.RequireAcceptance = cfg.Compliance.RequireAcceptance
-	return []web.Registrar{
+	routes := []web.Registrar{
 		legal.NewWeb(legalOpts),
 		consoleWeb(cfg, svcs, kit, sessions, limits),
 		install.NewWeb(install.WebOpts{
@@ -298,6 +304,11 @@ func buildRoutes(cfg config.Config, svcs *Services, log *slog.Logger, unexpected
 			Limits:       limits,
 		}),
 	}
+	if svcs.OAuthGrants != nil {
+		connect := integration.NewWeb(integration.WebOpts{Kit: kit, Service: svcs.Integrations, Refs: newPublicIDs(svcs)})
+		routes = append(routes, svcs.OAuthGrants.Web(kit), connect)
+	}
+	return routes
 }
 
 func authLimits(cfg config.Config, svcs *Services) auth.Limits {

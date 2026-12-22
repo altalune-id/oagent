@@ -19,6 +19,7 @@ import (
 	"altalune.id/oagent/internal/kernel/db"
 	"altalune.id/oagent/internal/kernel/outbox"
 	"altalune.id/oagent/internal/kernel/tenant"
+	"altalune.id/oagent/internal/oauthgrant"
 	"altalune.id/oagent/internal/org"
 	"altalune.id/oagent/internal/testutil/fakes"
 	"altalune.id/oagent/internal/webhook"
@@ -146,4 +147,30 @@ func TestWebhookClientPrivateHosts(t *testing.T) {
 			assert.Equal(t, http.StatusOK, resp.StatusCode)
 		})
 	}
+}
+
+type recordedDeliveries struct{ got []outbox.Entry }
+
+func (r *recordedDeliveries) Deliver(_ context.Context, e outbox.Entry) error {
+	r.got = append(r.got, e)
+	return nil
+}
+
+func TestOutboxRouter_RoutesRevokes(t *testing.T) {
+	hook, grants := &recordedDeliveries{}, &recordedDeliveries{}
+	r := outboxRouter{webhook: hook, grants: grants, log: nil}
+
+	require.NoError(t, r.Deliver(context.Background(), outbox.Entry{Target: oauthgrant.RevokeTarget}))
+	require.NoError(t, r.Deliver(context.Background(), outbox.Entry{Target: uuid.NewString()}))
+
+	assert.Len(t, grants.got, 1)
+	assert.Equal(t, oauthgrant.RevokeTarget, grants.got[0].Target)
+	assert.Len(t, hook.got, 1)
+}
+
+func TestOutboxRouter_NilGrantsDropsRevokes(t *testing.T) {
+	hook := &recordedDeliveries{}
+	r := outboxRouter{webhook: hook}
+	require.NoError(t, r.Deliver(context.Background(), outbox.Entry{Target: oauthgrant.RevokeTarget}))
+	assert.Empty(t, hook.got, "a revoke never reaches the webhook deliverer")
 }

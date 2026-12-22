@@ -10,6 +10,7 @@ import (
 	"altalune.id/oagent/httpclient"
 	"altalune.id/oagent/internal/kernel/outbox"
 	"altalune.id/oagent/internal/kernel/tenant"
+	"altalune.id/oagent/internal/oauthgrant"
 	"altalune.id/oagent/internal/org"
 	"altalune.id/oagent/internal/webhook"
 )
@@ -17,10 +18,32 @@ import (
 const webhookDeliveryTimeout = 10 * time.Second
 
 func buildOutboxWorker(svcs *Services, cfg config.Config, log *slog.Logger) *outbox.Worker {
-	deliverer := webhook.NewDeliverer(svcs.WebhookStore, svcs.Sealer, webhookClient(cfg), log)
+	var grants outbox.Deliverer
+	if svcs.OAuthGrants != nil {
+		grants = svcs.OAuthGrants.RevokeDeliverer()
+	}
+	deliverer := outboxRouter{webhook: webhook.NewDeliverer(svcs.WebhookStore, svcs.Sealer, webhookClient(cfg), log), grants: grants, log: log}
 	w := outbox.NewWorker(svcs.Outbox, deliverer, outboxTenants{orgs: svcs.Orgs}, log, outbox.WorkerOpts{IdlePoll: cfg.Outbox.IdlePoll})
 	wakeOnEnqueue(svcs.Outbox, w.Wake)
 	return w
+}
+
+type outboxRouter struct {
+	webhook outbox.Deliverer
+	grants  outbox.Deliverer
+	log     *slog.Logger
+}
+
+// Deliver sends an entry targeting oauthgrant.RevokeTarget to the grant deliverer and every other entry to the webhook deliverer.
+func (r outboxRouter) Deliver(ctx context.Context, e outbox.Entry) error {
+	if e.Target != oauthgrant.RevokeTarget {
+		return r.webhook.Deliver(ctx, e)
+	}
+	if r.grants == nil {
+		orDiscard(r.log).WarnContext(ctx, "boot: oauth revoke entry dropped, no grant service", slog.String("entry", e.ID.String()))
+		return nil
+	}
+	return r.grants.Deliver(ctx, e)
 }
 
 // SECURITY: a redirect or a private address would let any org read internal services through the stored delivery response.

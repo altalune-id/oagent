@@ -3,6 +3,7 @@ package role
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/google/uuid"
@@ -25,6 +26,7 @@ type Service struct {
 	actors     Actors
 	limits     Limits
 	auditor    Auditor
+	grants     Grants
 	systemOrg  SystemOrg
 	cloud      bool
 }
@@ -49,6 +51,12 @@ func (s *Service) WithLimits(l Limits) *Service {
 // WithAuditor records every role change.
 func (s *Service) WithAuditor(a Auditor) *Service {
 	s.auditor = a
+	return s
+}
+
+// WithGrants rechecks the org's OAuth grants when an update drops a permission.
+func (s *Service) WithGrants(g Grants) *Service {
+	s.grants = g
 	return s
 }
 
@@ -106,6 +114,11 @@ func (s *Service) Update(ctx context.Context, r member.Requester, orgID, id uuid
 			return err
 		}
 		out = role
+		if s.grants != nil && !scope.Covers(role.Permissions, from) {
+			if err := s.grants.RevokeLostAccess(ctx, orgID, uuid.Nil); err != nil {
+				return fmt.Errorf("role: revoke grants: %w", err)
+			}
+		}
 		return s.audit(ctx, role, "role.updated", map[string]string{"from_permissions": strings.Join(from, ",")})
 	})
 	if err != nil {

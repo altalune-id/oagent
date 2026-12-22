@@ -361,7 +361,10 @@ func (s *Service) Leave(ctx context.Context, orgID, userID uuid.UUID) error {
 			if err := s.auditRole(ctx, orgID, userID, "member.left", m.Role, m.RoleID, nil); err != nil {
 				return err
 			}
-			return s.revokeKeys(ctx, orgID, userID)
+			if err := s.revokeKeys(ctx, orgID, userID); err != nil {
+				return err
+			}
+			return s.revokeGrants(ctx, orgID, userID)
 		})
 	if err != nil {
 		return s.errOrReport(ctx, "member: leave", err)
@@ -570,6 +573,9 @@ func (s *Service) removed(ctx context.Context, orgID, userID uuid.UUID) error {
 	if err := s.revokeKeys(ctx, orgID, userID); err != nil {
 		return err
 	}
+	if err := s.revokeGrants(ctx, orgID, userID); err != nil {
+		return err
+	}
 	return s.notify(ctx, orgID, userID, func(org string) mailer.Message {
 		var html strings.Builder
 		_ = views.RemovedHTML(org).Render(ctx, &html)
@@ -584,6 +590,9 @@ func (s *Service) roleChanged(ctx context.Context, orgID, userID uuid.UUID, role
 	if demoted {
 		if err := s.effects.Sessions.DeleteByUser(ctx, userID); err != nil {
 			return fmt.Errorf("member: end sessions: %w", err)
+		}
+		if err := s.revokeGrants(ctx, orgID, userID); err != nil {
+			return err
 		}
 	}
 	console := strings.TrimSuffix(s.effects.BaseURL, "/") + "/console/"
@@ -602,6 +611,16 @@ func (s *Service) revokeKeys(ctx context.Context, orgID, userID uuid.UUID) error
 	}
 	if _, err := s.effects.Keys.RevokePersonalOf(ctx, orgID, userID); err != nil {
 		return fmt.Errorf("member: revoke personal keys: %w", err)
+	}
+	return nil
+}
+
+func (s *Service) revokeGrants(ctx context.Context, orgID, userID uuid.UUID) error {
+	if s.effects == nil || s.effects.Grants == nil {
+		return nil
+	}
+	if err := s.effects.Grants.RevokeLostAccess(ctx, orgID, userID); err != nil {
+		return fmt.Errorf("member: revoke grants: %w", err)
 	}
 	return nil
 }

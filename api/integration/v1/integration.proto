@@ -1,0 +1,63 @@
+syntax = "proto3";
+
+package integration.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "oagent/v1/rules.proto";
+
+option go_package = "altalune.id/oagent/gen/go/integration/v1;integrationv1";
+
+// IntegrationService lists the catalog integrations of a project and disconnects them. Every id is a public id; a token is never returned.
+service IntegrationService {
+  rpc ListIntegrations(ListIntegrationsRequest) returns (ListIntegrationsResponse);
+  rpc DisconnectIntegration(DisconnectIntegrationRequest) returns (DisconnectIntegrationResponse);
+}
+
+enum IntegrationStatus {
+  INTEGRATION_STATUS_UNSPECIFIED = 0;
+  INTEGRATION_STATUS_NOT_CONNECTED = 1;
+  INTEGRATION_STATUS_CONNECTED = 2;
+  INTEGRATION_STATUS_RECONNECT_NEEDED = 3;
+}
+
+message Integration {
+  string catalog_id = 1;
+  string name = 2;
+  string description = 3;
+  string tool_prefix = 4;
+  IntegrationStatus status = 5;
+  string reason = 6;
+  string mcp_server_id = 7;
+  string account = 8;
+  string issuer_host = 9;
+  string connected_by_id = 10;
+  string connected_by_name = 11;
+  google.protobuf.Timestamp connected_at = 12;
+}
+
+message ListIntegrationsRequest {
+  string project_id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.public_id) = true
+  ];
+}
+
+message ListIntegrationsResponse {
+  repeated Integration integrations = 1;
+}
+
+message DisconnectIntegrationRequest {
+  string project_id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.public_id) = true
+  ];
+  string catalog_id = 2 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.pattern = "^[a-z0-9][a-z0-9-]{0,31}$"
+  ];
+}
+
+message DisconnectIntegrationResponse {
+  Integration integration = 1;
+}

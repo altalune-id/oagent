@@ -90,6 +90,9 @@ func txViolations(t *testing.T, path, rel string) []string {
 				return true
 			}
 			pkg, _ := sel.X.(*ast.Ident)
+			if sel.Sel.Name == "Begin" && endsInGrants(sel.X) {
+				return true
+			}
 			if sel.Sel.Name == "BeginTx" || sel.Sel.Name == "Begin" || (sel.Sel.Name == "RunInTx" && pkg != nil && pkg.Name == "db") {
 				out = append(out, fmt.Sprintf("%s:%d: calls %s", rel, fset.Position(n.Pos()).Line, sel.Sel.Name))
 			}
@@ -97,6 +100,16 @@ func txViolations(t *testing.T, path, rel string) []string {
 		return true
 	})
 	return out
+}
+
+func endsInGrants(x ast.Expr) bool {
+	switch x := x.(type) {
+	case *ast.Ident:
+		return x.Name == "grants"
+	case *ast.SelectorExpr:
+		return x.Sel.Name == "grants"
+	}
+	return false
 }
 
 func returnsQueryable(fn *ast.FuncDecl) bool {

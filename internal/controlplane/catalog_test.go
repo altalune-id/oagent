@@ -32,6 +32,7 @@ import (
 	"altalune.id/oagent/internal/channel"
 	"altalune.id/oagent/internal/enduser"
 	"altalune.id/oagent/internal/install"
+	"altalune.id/oagent/internal/integration"
 	"altalune.id/oagent/internal/kernel/authn"
 	"altalune.id/oagent/internal/kernel/authz"
 	"altalune.id/oagent/internal/kernel/events"
@@ -55,6 +56,10 @@ import (
 )
 
 func errOf[T any](_ T, err error) error { return err }
+
+func connectRefused(reason string) error {
+	return apperror.New(apperror.CodeMcpServerConnectRefused, "connect refused").WithMeta(map[string]string{"reason": reason})
+}
 
 func samples() []error {
 	nobody := uuid.New()
@@ -234,6 +239,10 @@ func samples() []error {
 		&mcpserver.ReconnectNeededError{Reason: "url_changed"},
 		&mcpserver.ReconnectNeededError{Reason: "issuer_changed"},
 		&mcpserver.TokenUnavailableError{},
+		&integration.NotFoundError{},
+		connectRefused("expired"), connectRefused("failed"), connectRefused("forbidden"), connectRefused("iss_unsupported"),
+		connectRefused("pkce_unsupported"), connectRefused("resource_mismatch"), connectRefused("no_refresh_token"),
+		connectRefused("narrower_scopes"), connectRefused("identity_mismatch"), connectRefused("target_conflict"),
 		&enduser.NotFoundError{ID: "eu"},
 		&enduser.InvalidIdentityError{Reason: enduser.IdentityValue},
 		&enduser.InvalidIdentityError{Reason: enduser.IdentityKind},

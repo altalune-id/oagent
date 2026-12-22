@@ -19,6 +19,7 @@ import (
 	"altalune.id/oagent/internal/enduser"
 	"altalune.id/oagent/internal/ingest"
 	"altalune.id/oagent/internal/install"
+	"altalune.id/oagent/internal/integration"
 	"altalune.id/oagent/internal/kernel"
 	"altalune.id/oagent/internal/kernel/audit"
 	"altalune.id/oagent/internal/kernel/capabilities"
@@ -37,6 +38,7 @@ import (
 	"altalune.id/oagent/internal/mcpserver"
 	"altalune.id/oagent/internal/memory"
 	"altalune.id/oagent/internal/modelprovider"
+	"altalune.id/oagent/internal/oauthgrant"
 	"altalune.id/oagent/internal/org"
 	"altalune.id/oagent/internal/org/invite"
 	"altalune.id/oagent/internal/org/member"
@@ -75,6 +77,9 @@ type Services struct {
 	ModelProviderStore modelprovider.Store
 	WebTools           *webtool.Service
 	MCPServers         *mcpserver.Service
+	// OAuthGrants is nil without oidc.issuer.
+	OAuthGrants        *oauthgrant.Service
+	Integrations       *integration.Service
 	Knowledge          *knowledge.Service
 	KnowledgeRetriever knowledge.Retriever
 	MemoryDrivers      map[memory.Backend]memory.Facts
@@ -302,6 +307,9 @@ func buildServices(k kernel.Kernel, cfg config.Config) *Services {
 	svcs.Approvals = approval.NewService(approval.NewStore(k.Pool, cfg.Postgres.Schema, cfg.Postgres.TablePrefix), uow,
 		approvalRefs{publicIDs: newPublicIDs(svcs), svcs: svcs}, k.Reporter.Unexpected).
 		WithPublisher(webhooks).WithKicker(approvalKicker{svcs: svcs})
+	svcs.OAuthGrants = buildOAuthGrants(k, cfg, svcs)
+	svcs.Integrations = buildIntegrations(cfg, svcs, uow, k.Reporter.Unexpected)
+	wireGrants(svcs.OAuthGrants, servers, roles, svcs.Integrations)
 	members.WithEffects(memberEffects(cfg, svcs)).WithDirectory(memberDirectory{users: users, orgs: orgs})
 	installer.WithTerms(svcs.Legal)
 	svcs.Memory = memoryService(svcs, cfg, uow, k.Reporter.Unexpected)
@@ -337,7 +345,7 @@ func buildLegal(k kernel.Kernel, cfg config.Config, users *user.Service) *legal.
 }
 
 func memberEffects(cfg config.Config, s *Services) member.Effects {
-	return member.Effects{
+	e := member.Effects{
 		Sessions: s.Sessions,
 		Keys:     s.APIKeys,
 		People:   memberPeople{users: s.Users},
@@ -346,6 +354,10 @@ func memberEffects(cfg config.Config, s *Services) member.Effects {
 		From:     cfg.Mail.From,
 		BaseURL:  publicBase(cfg.HTTP),
 	}
+	if s.OAuthGrants != nil {
+		e.Grants = s.OAuthGrants
+	}
+	return e
 }
 
 type memberPeople struct{ users *user.Service }
