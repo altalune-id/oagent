@@ -235,7 +235,7 @@ func (s runServers) Open(ctx context.Context, id uuid.UUID) (run.OpenedServer, e
 		return run.OpenedServer{}, err
 	}
 	return run.OpenedServer{
-		Name: srv.Name, URL: srv.URL, AuthKind: string(srv.AuthKind), AuthHeader: srv.AuthHeader, AuthValue: value,
+		Name: srv.Name, URL: srv.URL, AuthKind: string(srv.AuthKind.Wire()), AuthHeader: srv.AuthHeader, AuthValue: value,
 		TimeoutMS: srv.TimeoutMS,
 	}, nil
 }

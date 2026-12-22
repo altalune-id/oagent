@@ -8,7 +8,7 @@ import { CreateMcpServerRequestSchema, McpServerAuthKind, UpdateMcpServerRequest
 
 export const secretRefusedCode = 'MCS008';
 
-export type McpAuth = 'none' | 'bearer' | 'header';
+export type McpAuth = 'none' | 'bearer' | 'header' | 'oauth';
 
 export interface TimeoutDefaults {
   timeoutMs: number;
@@ -60,11 +60,15 @@ const authKinds: Record<McpAuth, McpServerAuthKind> = {
   none: McpServerAuthKind.NONE,
   bearer: McpServerAuthKind.BEARER,
   header: McpServerAuthKind.HEADER,
+  oauth: McpServerAuthKind.OAUTH,
 };
 
 function toAuth(kind: McpServerAuthKind): McpAuth {
   if (kind === McpServerAuthKind.HEADER) {
     return 'header';
+  }
+  if (kind === McpServerAuthKind.OAUTH) {
+    return 'oauth';
   }
   return kind === McpServerAuthKind.BEARER ? 'bearer' : 'none';
 }
@@ -102,12 +106,12 @@ function authFields(input: ServerInput) {
 
 // createRequest builds the create call for a server; the secret is trimmed and sent only for bearer or header auth.
 export function createRequest(orgId: string, projectId: string, input: ServerInput): CreateMcpServerRequest {
-  return create(CreateMcpServerRequestSchema, { orgId, projectId, name: input.name.trim(), ...authFields(input), authValue: input.auth === 'none' ? '' : input.secret.trim() });
+  return create(CreateMcpServerRequestSchema, { orgId, projectId, name: input.name.trim(), ...authFields(input), authValue: input.auth === 'none' || input.auth === 'oauth' ? '' : input.secret.trim() });
 }
 
 // updateRequest builds the update call for a server; the name never changes and an empty secret keeps the stored one.
 export function updateRequest(id: string, input: ServerInput): UpdateMcpServerRequest {
-  const authValue = input.auth === 'none' ? '' : input.secret.trim();
+  const authValue = input.auth === 'none' || input.auth === 'oauth' ? '' : input.secret.trim();
   return create(UpdateMcpServerRequestSchema, { id, ...authFields(input), ...(authValue ? { authValue } : {}) });
 }
 

@@ -27,6 +27,14 @@ func TestIsUniqueViolation(t *testing.T) {
 	assert.False(t, IsUniqueViolation(nil))
 }
 
+func TestIsLockNotAvailable(t *testing.T) {
+	assert.True(t, IsLockNotAvailable(&pgconn.PgError{Code: "55P03"}))
+	assert.True(t, IsLockNotAvailable(fmt.Errorf("lock: %w", &pgconn.PgError{Code: "55P03"})))
+	assert.False(t, IsLockNotAvailable(&pgconn.PgError{Code: "23505"}))
+	assert.False(t, IsLockNotAvailable(errors.New("boom")))
+	assert.False(t, IsLockNotAvailable(nil))
+}
+
 func TestIsRowSecurityViolation(t *testing.T) {
 	using := `new row violates row-level security policy (USING expression) for table "webhook_endpoints"`
 	for name, tc := range map[string]struct {

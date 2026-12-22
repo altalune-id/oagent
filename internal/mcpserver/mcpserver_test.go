@@ -185,3 +185,65 @@ func TestUpdate_HeaderNameDroppedForBearer(t *testing.T) {
 	assert.Empty(t, s.AuthHeader)
 	assert.Equal(t, []byte{1}, s.AuthSealed, "bearer keeps its secret")
 }
+
+func TestAuthKind_Wire(t *testing.T) {
+	assert.Equal(t, AuthBearer, AuthOAuth.Wire())
+	for _, k := range []AuthKind{AuthNone, AuthBearer, AuthHeader} {
+		assert.Equal(t, k, k.Wire())
+	}
+}
+
+func TestCreate_RefusesOAuth(t *testing.T) {
+	in := validInput()
+	in.AuthKind = AuthOAuth
+	s, err := New(uuid.New(), uuid.New(), in, time.Now())
+	assert.Nil(t, s)
+	e, ok := errors.AsType[*SecretRequiredError](err)
+	require.True(t, ok, "%v", err)
+	assert.Equal(t, SecretOAuthConnect, e.Reason)
+}
+
+func TestUpdate_RefusesSwitchToOAuth(t *testing.T) {
+	s, err := New(uuid.New(), uuid.New(), validInput(), time.Now())
+	require.NoError(t, err)
+	in := validInput()
+	in.AuthKind = AuthOAuth
+	_, err = s.Update(in, time.Now())
+	e, ok := errors.AsType[*SecretRequiredError](err)
+	require.True(t, ok, "%v", err)
+	assert.Equal(t, SecretOAuthConnect, e.Reason)
+	assert.Equal(t, AuthBearer, s.AuthKind)
+}
+
+func TestNewCatalog(t *testing.T) {
+	orgID, projectID := uuid.New(), uuid.New()
+	now := time.Date(2026, 11, 5, 10, 0, 0, 0, time.UTC)
+	s, err := NewCatalog(orgID, projectID, CatalogInput{CatalogID: "yasaku", Name: " yasaku ", URL: "https://yasaku.example.com/mcp"}, now)
+	require.NoError(t, err)
+	assert.Equal(t, AuthOAuth, s.AuthKind)
+	assert.Equal(t, "yasaku", s.CatalogID)
+	assert.Equal(t, "yasaku", s.Name)
+	assert.Equal(t, int32(RecommendedTimeoutMS), s.TimeoutMS)
+	assert.False(t, s.Trusted)
+	assert.Empty(t, s.AuthSealed)
+	assert.Equal(t, orgID, s.OrgID)
+	assert.Equal(t, projectID, s.ProjectID)
+
+	_, err = NewCatalog(orgID, projectID, CatalogInput{CatalogID: "yasaku", Name: "yasaku", URL: "http://yasaku.example.com/mcp"}, now)
+	assert.True(t, IsInvalidURLError(err), "%v", err)
+}
+
+func TestUpdate_OAuthKindTransitions(t *testing.T) {
+	s, err := NewCatalog(uuid.New(), uuid.New(), CatalogInput{CatalogID: "yasaku", Name: "yasaku", URL: "https://yasaku.example.com/mcp"}, time.Now())
+	require.NoError(t, err)
+	in := Input{Name: "yasaku", URL: "https://yasaku.example.com/mcp", AuthKind: AuthOAuth}
+	_, err = s.Update(in, time.Now())
+	require.NoError(t, err)
+	assert.Equal(t, "yasaku", s.CatalogID, "an OAuth server stays a catalog server")
+	assert.Empty(t, s.AuthSealed)
+
+	in.AuthKind = AuthNone
+	_, err = s.Update(in, time.Now())
+	require.NoError(t, err)
+	assert.Empty(t, s.CatalogID, "leaving OAuth ends the catalog link")
+}

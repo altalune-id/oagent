@@ -9,6 +9,7 @@ import { ApprovalService } from '#gen/approval/v1/approval_pb';
 import { AuthService } from '#gen/auth/v1/auth_pb';
 import { ChannelService } from '#gen/channel/v1/channel_pb';
 import { EndUserService } from '#gen/enduser/v1/enduser_pb';
+import { IntegrationService } from '#gen/integration/v1/integration_pb';
 import { InviteService } from '#gen/invite/v1/invite_pb';
 import { KnowledgeService } from '#gen/knowledge/v1/knowledge_pb';
 import { McpServerService } from '#gen/mcpserver/v1/mcpserver_pb';
@@ -54,6 +55,7 @@ export default defineNuxtPlugin({
         projectClient: createClient(ProjectService, transport),
         agentClient: createClient(AgentService, transport),
         modelProviderClient: createClient(ModelProviderService, transport),
+        integrationClient: createClient(IntegrationService, transport),
         mcpServerClient: createClient(McpServerService, transport),
         channelClient: createClient(ChannelService, transport),
         endUserClient: createClient(EndUserService, transport),

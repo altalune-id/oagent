@@ -40,7 +40,7 @@ export function useMcpServerForm(orgId: string, projectId: string) {
   const busy = ref(false);
 
   const urlChanged = computed(() => !!editing.value && url.value.trim() !== editing.value.url);
-  const needsSecret = computed(() => auth.value !== 'none');
+  const needsSecret = computed(() => auth.value === 'bearer' || auth.value === 'header');
   const secretRequired = computed(() => {
     const was = editing.value;
     return needsSecret.value && (!was || !was.secretSet || was.auth !== auth.value || urlChanged.value);

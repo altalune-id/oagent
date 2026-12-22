@@ -6,6 +6,7 @@ import type { ApprovalService } from '#gen/approval/v1/approval_pb';
 import type { AuthService } from '#gen/auth/v1/auth_pb';
 import type { ChannelService } from '#gen/channel/v1/channel_pb';
 import type { EndUserService } from '#gen/enduser/v1/enduser_pb';
+import type { IntegrationService } from '#gen/integration/v1/integration_pb';
 import type { InviteService } from '#gen/invite/v1/invite_pb';
 import type { KnowledgeService } from '#gen/knowledge/v1/knowledge_pb';
 import type { McpServerService } from '#gen/mcpserver/v1/mcpserver_pb';
@@ -25,6 +26,7 @@ declare module '#app' {
     $projectClient: Client<typeof ProjectService>;
     $agentClient: Client<typeof AgentService>;
     $modelProviderClient: Client<typeof ModelProviderService>;
+    $integrationClient: Client<typeof IntegrationService>;
     $mcpServerClient: Client<typeof McpServerService>;
     $channelClient: Client<typeof ChannelService>;
     $endUserClient: Client<typeof EndUserService>;

@@ -43,10 +43,16 @@ type Mail interface {
 	Enqueue(ctx context.Context, m mailer.Message) (uuid.UUID, error)
 }
 
+// Grants ends the OAuth grants a person can no longer hold in an org.
+type Grants interface {
+	RevokeLostAccess(ctx context.Context, orgID, userID uuid.UUID) error
+}
+
 // Effects are what a removal or role change does besides the membership row, inside the same transaction.
 type Effects struct {
 	Sessions Sessions
 	Keys     PersonalKeys
+	Grants   Grants
 	People   People
 	Orgs     Orgs
 	Mail     Mail

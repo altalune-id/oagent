@@ -17,6 +17,7 @@ import (
 	authv1connect "altalune.id/oagent/gen/go/auth/v1/authv1connect"
 	channelv1connect "altalune.id/oagent/gen/go/channel/v1/channelv1connect"
 	enduserv1connect "altalune.id/oagent/gen/go/enduser/v1/enduserv1connect"
+	integrationv1connect "altalune.id/oagent/gen/go/integration/v1/integrationv1connect"
 	invitev1connect "altalune.id/oagent/gen/go/invite/v1/invitev1connect"
 	"altalune.id/oagent/gen/go/knowledge/v1/knowledgev1connect"
 	mcpserverv1connect "altalune.id/oagent/gen/go/mcpserver/v1/mcpserverv1connect"
@@ -36,6 +37,7 @@ import (
 	"altalune.id/oagent/internal/auth"
 	"altalune.id/oagent/internal/channel"
 	"altalune.id/oagent/internal/enduser"
+	"altalune.id/oagent/internal/integration"
 	"altalune.id/oagent/internal/kernel/authn"
 	"altalune.id/oagent/internal/knowledge"
 	"altalune.id/oagent/internal/mcpserver"
@@ -74,8 +76,10 @@ type Services struct {
 	ModelProviders *modelprovider.Service
 	WebTools       *webtool.Service
 	MCPServers     *mcpserver.Service
-	Knowledge      *knowledge.Service
-	Channels       *channel.Service
+	// Integrations is the Integrations handler, or nil when the deployment has none.
+	Integrations *integration.IntegrationService
+	Knowledge    *knowledge.Service
+	Channels     *channel.Service
 	// ChannelOptions are the server settings the channel API reports.
 	ChannelOptions channel.ControlPlaneOptions
 	Runs           *run.Service
@@ -140,6 +144,7 @@ type Server struct {
 	ModelProviderSvc *modelprovider.ModelProviderService
 	WebToolSvc       *webtool.WebToolService
 	MCPServerSvc     *mcpserver.McpServerService
+	IntegrationSvc   *integration.IntegrationService
 	KnowledgeSvc     *knowledge.KnowledgeService
 	ChannelSvc       *channel.ChannelService
 	EndUserSvc       *enduser.EndUserService
@@ -196,6 +201,7 @@ func New(svcs Services, unexpected apperror.UnexpectedFunc, opts Options) *Serve
 	if svcs.MCPServers != nil {
 		s.MCPServerSvc = mcpserver.NewControlPlane(svcs.MCPServers, svcs.Refs)
 	}
+	s.IntegrationSvc = svcs.Integrations
 	if svcs.Knowledge != nil {
 		s.KnowledgeSvc = knowledge.NewControlPlane(svcs.Knowledge, svcs.Refs)
 	}
@@ -260,6 +266,10 @@ func (s *Server) Handler(basePath string) http.Handler {
 	if s.MCPServerSvc != nil {
 		mcpPath, mcpHandler := mcpserverv1connect.NewMcpServerServiceHandler(s.MCPServerSvc, s.handlerOptions()...)
 		inner.Handle(mcpPath, mcpHandler)
+	}
+	if s.IntegrationSvc != nil {
+		integrationPath, integrationHandler := integrationv1connect.NewIntegrationServiceHandler(s.IntegrationSvc, s.handlerOptions()...)
+		inner.Handle(integrationPath, integrationHandler)
 	}
 	if s.KnowledgeSvc != nil {
 		knowledgePath, knowledgeHandler := knowledgev1connect.NewKnowledgeServiceHandler(s.KnowledgeSvc, s.handlerOptions()...)

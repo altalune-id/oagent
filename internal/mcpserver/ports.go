@@ -4,7 +4,16 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+
+	"altalune.id/oagent/internal/oauthgrant"
 )
+
+// Grants keeps the OAuth grants of servers with AuthOAuth; *oauthgrant.Service is one.
+type Grants interface {
+	AccessToken(ctx context.Context, t oauthgrant.Target, resource string) (string, error)
+	Revoke(ctx context.Context, t oauthgrant.Target, r oauthgrant.Reason) error
+	Delete(ctx context.Context, t oauthgrant.Target) error
+}
 
 // Usage reports whether published agent versions grant tools of a server.
 type Usage interface {

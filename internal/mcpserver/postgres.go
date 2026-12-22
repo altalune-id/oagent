@@ -41,6 +41,7 @@ type serverRow struct {
 	AuthSealed []byte    `alias:"mcp_servers.auth_sealed"`
 	TimeoutMS  int32     `alias:"mcp_servers.timeout_ms"`
 	Trusted    bool      `alias:"mcp_servers.trusted"`
+	CatalogID  *string   `alias:"mcp_servers.catalog_id"`
 	CreatedAt  time.Time `alias:"mcp_servers.created_at"`
 	UpdatedAt  time.Time `alias:"mcp_servers.updated_at"`
 }
@@ -62,6 +63,9 @@ func (r *serverRow) toServer() *Server {
 	}
 	if r.AuthHeader != nil {
 		s.AuthHeader = *r.AuthHeader
+	}
+	if r.CatalogID != nil {
+		s.CatalogID = *r.CatalogID
 	}
 	return s
 }

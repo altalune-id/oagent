@@ -56,6 +56,7 @@ enum McpServerAuthKind {
   MCP_SERVER_AUTH_KIND_NONE = 1;
   MCP_SERVER_AUTH_KIND_BEARER = 2;
   MCP_SERVER_AUTH_KIND_HEADER = 3;
+  MCP_SERVER_AUTH_KIND_OAUTH = 4;
 }
 
 // McpServer is a remote MCP endpoint of a project; its name is the tool prefix and never changes, and auth_set says whether a credential is stored, which is never returned.
@@ -74,6 +75,8 @@ message McpServer {
   bool trusted = 10;
   google.protobuf.Timestamp created_at = 11;
   google.protobuf.Timestamp updated_at = 12;
+  // catalog_id is the Integrations listing the server was connected from, empty for a server added by hand.
+  string catalog_id = 13;
 }
 
 // McpServerTool is one tool a server offers; require_approval is the suggested default, the inverse of read_only.

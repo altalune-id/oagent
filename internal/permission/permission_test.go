@@ -17,6 +17,7 @@ import (
 	"altalune.id/oagent/gen/go/auth/v1/authv1connect"
 	channelv1 "altalune.id/oagent/gen/go/channel/v1"
 	enduserv1 "altalune.id/oagent/gen/go/enduser/v1"
+	integrationv1 "altalune.id/oagent/gen/go/integration/v1"
 	invitev1 "altalune.id/oagent/gen/go/invite/v1"
 	"altalune.id/oagent/gen/go/invite/v1/invitev1connect"
 	knowledgev1 "altalune.id/oagent/gen/go/knowledge/v1"
@@ -47,6 +48,7 @@ func allProcedures() []string {
 		channelv1.File_channel_v1_channel_proto,
 		enduserv1.File_enduser_v1_enduser_proto,
 		approvalv1.File_approval_v1_approval_proto,
+		integrationv1.File_integration_v1_integration_proto,
 		invitev1.File_invite_v1_invite_proto,
 		knowledgev1.File_knowledge_v1_knowledge_proto,
 		memoryv1.File_memory_v1_memory_proto,
@@ -73,7 +75,7 @@ func allProcedures() []string {
 
 func TestEveryRPCHasAPermission(t *testing.T) {
 	procs := allProcedures()
-	require.Len(t, procs, 123, "Org 5, Project 5, Agent 8, APIKey 3, Webhook 11, Auth 8, Member 4, Role 4, Invite 7, ModelProvider 5, McpServer 6, Thread 6, Channel 7, EndUser 3, Approval 3, Knowledge 13, Memory 7, WebTool 6, Admin 12")
+	require.Len(t, procs, 125, "Org 5, Project 5, Agent 8, APIKey 3, Webhook 11, Auth 8, Member 4, Role 4, Invite 7, ModelProvider 5, McpServer 6, Thread 6, Channel 7, EndUser 3, Approval 3, Knowledge 13, Memory 7, WebTool 6, Admin 12, Integration 2")
 	table := Table()
 	for _, proc := range procs {
 		perms := table[proc]

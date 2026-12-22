@@ -22,6 +22,20 @@ describe('useMcpServerForm', () => {
     await useMcpServersStore().load(projectId);
   });
 
+  it('keeps an OAuth server on OAUTH with no auth value and no secret field', async () => {
+    const oauthPB = create(McpServerSchema, { ...localPB, authKind: McpServerAuthKind.OAUTH, authSet: false });
+    clients.server.updateMcpServer.mockResolvedValue({ mcpServer: oauthPB });
+    const form = useMcpServerForm(orgId, projectId);
+    form.show({ id: oauthPB.id, orgId, projectId, name: 'local-yasaku', url: oauthPB.url, auth: 'oauth', headerName: '', secretSet: false, trusted: false, timeoutMs: 10_000, tools: [] });
+    expect(form.auth.value).toBe('oauth');
+    expect(form.needsSecret.value).toBe(false);
+    expect(form.secretRequired.value).toBe(false);
+    expect(await form.submit()).toBe(true);
+    const req = clients.server.updateMcpServer.mock.calls[0]![0];
+    expect(req.authKind).toBe(McpServerAuthKind.OAUTH);
+    expect(req.authValue).toBeUndefined();
+  });
+
   it('adds a server with a trimmed secret and the server\'s default timeout, then lists its tools', async () => {
     clients.server.createMcpServer.mockResolvedValue({ mcpServer: localPB });
     const form = useMcpServerForm(orgId, projectId);

@@ -141,7 +141,7 @@ func (s *Service) probe(ctx context.Context, srv *Server, value string) ([]Tool,
 	}
 	client := *s.prober.client
 	auth := &authTransport{
-		probe: ctx, base: client.Transport, origin: origin, kind: srv.AuthKind, header: srv.AuthHeader, value: value,
+		probe: ctx, base: client.Transport, origin: origin, kind: srv.AuthKind.Wire(), header: srv.AuthHeader, value: value,
 	}
 	client.Transport = auth
 	tools, err := s.listTools(ctx, srv, &client)

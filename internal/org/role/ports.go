@@ -29,3 +29,8 @@ type SystemOrg interface {
 type Auditor interface {
 	Record(ctx context.Context, e audit.Event) error
 }
+
+// Grants rechecks the OAuth grants of an org; userID uuid.Nil rechecks every connected grant.
+type Grants interface {
+	RevokeLostAccess(ctx context.Context, orgID, userID uuid.UUID) error
+}

@@ -47,6 +47,7 @@ func lookups() map[string]lookup {
 		"admin_list_orgs()":                             {"admin_list_orgs()", []string{"public_id", "slug", "name", "plan", "is_system", "created_at", "member_count", "project_count", "last_active_at"}},
 		"admin_list_users()":                            {"admin_list_users()", []string{"public_id", "email", "name", "created_at", "last_sign_in_at", "suspended_at", "org_count", "staff"}},
 		"list_pending_invites_for_email(text)":          {"list_pending_invites_for_email('x')", []string{"public_id", "org_public_id", "org_name", "role", "role_name", "inviter_name", "expires_at", "created_at"}},
+		"resolve_oauth_pending_by_state(bytea)":         {"resolve_oauth_pending_by_state('\\x00'::bytea)", []string{"id", "org_id", "return_path"}},
 		"resolve_api_key_by_secret_hash(bytea)":         {"resolve_api_key_by_secret_hash('\\x00'::bytea)", []string{"id", "org_id", "project_id", "kind", "all_projects", "project_ids", "name", "secret_hint", "scopes", "resource_ids", "created_by", "created_at", "expires_at", "revoked_at", "last_used_at"}},
 	}
 }

@@ -18,3 +18,15 @@ func LockInTx(ctx context.Context, name string) error {
 	}
 	return nil
 }
+
+// SetLockTimeoutInTx bounds how long a lock wait in the unit of work on ctx lasts; Postgres resets it at commit or rollback.
+func SetLockTimeoutInTx(ctx context.Context, timeout string) error {
+	tx, ok := CurrentTx(ctx)
+	if !ok {
+		return fmt.Errorf("db: lock timeout %q: no transaction in context", timeout)
+	}
+	if _, err := tx.ExecContext(ctx, "SELECT set_config('lock_timeout', $1, true)", timeout); err != nil {
+		return fmt.Errorf("db: lock timeout %q: %w", timeout, err)
+	}
+	return nil
+}

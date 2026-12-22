@@ -198,6 +198,9 @@ func TestValidate_EveryRule(t *testing.T) {
 			mcpOAuthOn(c)
 			c.MCP.Audience, c.MCP.AudienceOverride = "https://proxy.example.com/mcp", true
 		}, valid},
+		{"integrations.yasaku.url https", func(c *Config) { c.Integrations.Yasaku.URL = "https://yasaku.example.com/mcp" }, valid},
+		{"integrations.yasaku.url fragment", func(c *Config) { c.Integrations.Yasaku.URL = "https://yasaku.example.com/mcp#x" }, invalidSetting("integrations.yasaku.url")},
+		{"integrations.yasaku.url http in production", func(c *Config) { c.Integrations.Yasaku.URL = "http://yasaku.example.com/mcp" }, invalidSetting("integrations.yasaku.url")},
 		{"mcp.audience relative", func(c *Config) { mcpOAuthOn(c); c.MCP.Audience, c.MCP.AudienceOverride = "/mcp", true }, invalidSetting("mcp.audience")},
 		{"mcp.audience not http", func(c *Config) { mcpOAuthOn(c); c.MCP.Audience, c.MCP.AudienceOverride = "urn:oagent:mcp", true }, invalidSetting("mcp.audience")},
 		{"mcp.audience with a fragment", func(c *Config) {

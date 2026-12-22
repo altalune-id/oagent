@@ -26,7 +26,10 @@ func (f *MCPServerStore) Save(_ context.Context, p *mcpserver.Server) error {
 		return f.Err
 	}
 	for _, other := range f.Servers {
-		if other.ID != p.ID && other.ProjectID == p.ProjectID && other.Name == p.Name {
+		if other.ID == p.ID || other.ProjectID != p.ProjectID {
+			continue
+		}
+		if other.Name == p.Name || (p.CatalogID != "" && other.CatalogID == p.CatalogID) {
 			return &mcpserver.AlreadyExistsError{Name: p.Name}
 		}
 	}
@@ -124,4 +127,22 @@ func (f *MCPServerStore) LockShared(ctx context.Context, ids []uuid.UUID) error 
 		f.Locks = append(f.Locks, "share:"+id.String())
 	}
 	return nil
+}
+
+// LockByCatalog implements mcpserver.Store; it records the lock and returns nil when none; outside a unit of work it fails.
+func (f *MCPServerStore) LockByCatalog(ctx context.Context, projectID uuid.UUID, catalogID string) (*mcpserver.Server, error) {
+	if !InTx(ctx) {
+		return nil, errLockOutsideTx
+	}
+	if f.Err != nil {
+		return nil, f.Err
+	}
+	for _, p := range f.Servers {
+		if p.ProjectID == projectID && p.CatalogID == catalogID {
+			out := *p
+			f.Locks = append(f.Locks, "catalog:"+catalogID)
+			return &out, nil
+		}
+	}
+	return nil, nil
 }

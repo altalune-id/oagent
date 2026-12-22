@@ -322,3 +322,49 @@ func TestStore_LockSharedBlocksLockForUpdate(t *testing.T) {
 		t.Fatal("LockForUpdate never got the lock after the share lock ended")
 	}
 }
+
+func (f *pgFixture) catalogService() *mcpserver.Service {
+	return mcpserver.NewService(f.store, db.NewTransactor(f.pool), testUnexpected())
+}
+
+func TestConnectCatalog_CreatesThenRepoints(t *testing.T) {
+	f := newPgFixture(t)
+	orgID, projectID := f.seedScope(t)
+	ctx := in(orgID)
+	svc := f.catalogService()
+	catalog := mcpserver.CatalogInput{CatalogID: "yasaku", Name: "yasaku", URL: "https://yasaku.example.com/mcp"}
+
+	first, err := svc.ConnectCatalog(ctx, projectID, catalog)
+	require.NoError(t, err)
+	got, err := f.store.ByID(ctx, first.ID)
+	require.NoError(t, err)
+	assert.Equal(t, mcpserver.AuthOAuth, got.AuthKind)
+	assert.Equal(t, "yasaku", got.CatalogID)
+	assert.Empty(t, got.AuthSealed)
+
+	catalog.URL = "https://yasaku.example.org/mcp"
+	second, err := svc.ConnectCatalog(ctx, projectID, catalog)
+	require.NoError(t, err)
+	assert.Equal(t, first.ID, second.ID, "a reconnect repoints the one server")
+	got, err = f.store.ByID(ctx, first.ID)
+	require.NoError(t, err)
+	assert.Equal(t, catalog.URL, got.URL)
+	list, err := f.store.List(ctx, projectID)
+	require.NoError(t, err)
+	assert.Len(t, list, 1)
+
+	require.NoError(t, svc.Delete(ctx, first.ID))
+	list, err = f.store.List(ctx, projectID)
+	require.NoError(t, err)
+	assert.Empty(t, list)
+}
+
+func TestConnectCatalog_NameTaken(t *testing.T) {
+	f := newPgFixture(t)
+	orgID, projectID := f.seedScope(t)
+	ctx := in(orgID)
+	require.NoError(t, f.store.Save(ctx, newServer(t, orgID, projectID, "yasaku", mcpserver.AuthBearer, time.Now())))
+
+	_, err := f.catalogService().ConnectCatalog(ctx, projectID, mcpserver.CatalogInput{CatalogID: "yasaku", Name: "yasaku", URL: "https://yasaku.example.com/mcp"})
+	assert.True(t, mcpserver.IsAlreadyExistsError(err), "%v", err)
+}

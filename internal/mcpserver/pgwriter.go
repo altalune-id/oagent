@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/go-jet/jet/v2/postgres"
 	"github.com/go-jet/jet/v2/qrm"
@@ -28,12 +29,12 @@ func (s *postgresStore) Save(ctx context.Context, sv *Server) error {
 		// SECURITY: without RLS in force, a fresh row naming another org would otherwise land in it.
 		return &NotFoundError{ID: sv.ID.String()}
 	}
-	header, sealed := nullableText(sv.AuthHeader), nullableBytea(sv.AuthSealed)
+	header, sealed, catalog := nullableText(sv.AuthHeader), nullableBytea(sv.AuthSealed), nullableText(sv.CatalogID)
 	t := s.servers
 	stmt := t.INSERT(t.AllColumns).
 		VALUES(
 			sv.ID, sv.PublicID, sv.OrgID, sv.ProjectID, sv.Name, sv.URL, string(sv.AuthKind), header, sealed,
-			sv.TimeoutMS, sv.Trusted, sv.CreatedAt.UTC(), sv.UpdatedAt.UTC(),
+			sv.TimeoutMS, sv.Trusted, sv.CreatedAt.UTC(), sv.UpdatedAt.UTC(), catalog,
 		).
 		ON_CONFLICT(t.ID).
 		// SECURITY: the conflict clause is guarded by org, or an upsert carrying another tenant's row id would rewrite that row.
@@ -45,6 +46,7 @@ func (s *postgresStore) Save(ctx context.Context, sv *Server) error {
 				t.AuthSealed.SET(sealed),
 				t.TimeoutMS.SET(postgres.Int32(sv.TimeoutMS)),
 				t.Trusted.SET(postgres.Bool(sv.Trusted)),
+				t.CatalogID.SET(catalog),
 				t.UpdatedAt.SET(postgres.TimestampzT(sv.UpdatedAt.UTC())),
 			).WHERE(t.OrgID.EQ(postgres.UUID(tc.OrgID))),
 		)
@@ -54,7 +56,7 @@ func (s *postgresStore) Save(ctx context.Context, sv *Server) error {
 		return err
 	})
 	if err != nil {
-		if db.IsUniqueViolation(err) {
+		if db.IsUniqueViolation(err) && nameOrCatalogTaken(err) {
 			return &AlreadyExistsError{Name: sv.Name}
 		}
 		if db.IsRowSecurityViolation(err) {
@@ -67,6 +69,11 @@ func (s *postgresStore) Save(ctx context.Context, sv *Server) error {
 		return &NotFoundError{ID: sv.ID.String()}
 	}
 	return nil
+}
+
+func nameOrCatalogTaken(err error) bool {
+	name, ok := db.ViolatedConstraint(err)
+	return ok && (strings.HasSuffix(name, "mcp_servers_project_name_key") || strings.HasSuffix(name, "mcp_servers_project_catalog_key"))
 }
 
 func nullableText(v string) postgres.StringExpression {
@@ -126,6 +133,31 @@ func (s *postgresStore) LockForUpdate(ctx context.Context, id uuid.UUID) (*Serve
 			return nil, &NotFoundError{ID: id.String()}
 		}
 		return nil, fmt.Errorf("mcpserver.postgres: LockForUpdate: %w", err)
+	}
+	return row.toServer(), nil
+}
+
+// LockByCatalog loads the project's server of a catalog listing FOR UPDATE; absent is nil, nil.
+func (s *postgresStore) LockByCatalog(ctx context.Context, projectID uuid.UUID, catalogID string) (*Server, error) {
+	tc, err := tenant.From(ctx)
+	if err != nil {
+		return nil, err
+	}
+	tx, ok := db.CurrentTx(ctx)
+	if !ok {
+		return nil, errLockOutsideTx
+	}
+	t := s.servers
+	stmt := postgres.SELECT(t.AllColumns).
+		FROM(t).
+		WHERE(t.ProjectID.EQ(postgres.UUID(projectID)).AND(t.CatalogID.EQ(postgres.String(catalogID))).AND(t.OrgID.EQ(postgres.UUID(tc.OrgID)))).
+		FOR(postgres.UPDATE())
+	var row serverRow
+	if err := stmt.QueryContext(ctx, tx, &row); err != nil {
+		if db.IsNoRows(err) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("mcpserver.postgres: LockByCatalog: %w", err)
 	}
 	return row.toServer(), nil
 }

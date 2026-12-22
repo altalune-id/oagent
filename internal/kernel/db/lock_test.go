@@ -30,3 +30,22 @@ func TestLockInTx(t *testing.T) {
 func TestLockInTx_NoTx(t *testing.T) {
 	assert.Error(t, LockInTx(context.Background(), "install"))
 }
+
+func TestSetLockTimeoutInTx(t *testing.T) {
+	sqlDB, mock, err := sqlmock.New()
+	require.NoError(t, err)
+	mock.ExpectBegin()
+	expectScope(mock, tenant.Context{})
+	mock.ExpectExec("SELECT set_config").WithArgs("15s").WillReturnResult(sqlmock.NewResult(0, 0))
+	mock.ExpectCommit()
+
+	err = RunInTx(context.Background(), Pool{W: sqlDB, R: sqlDB}, func(ctx context.Context) error {
+		return SetLockTimeoutInTx(ctx, "15s")
+	})
+	require.NoError(t, err)
+	assert.NoError(t, mock.ExpectationsWereMet())
+}
+
+func TestSetLockTimeoutInTx_NoTx(t *testing.T) {
+	assert.Error(t, SetLockTimeoutInTx(context.Background(), "15s"))
+}

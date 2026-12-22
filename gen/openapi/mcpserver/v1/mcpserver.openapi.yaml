@@ -639,6 +639,10 @@ components:
         updatedAt:
           title: updated_at
           $ref: '#/components/schemas/google.protobuf.Timestamp'
+        catalogId:
+          type: string
+          title: catalog_id
+          description: catalog_id is the Integrations listing the server was connected from, empty for a server added by hand.
       title: McpServer
       additionalProperties: false
       description: McpServer is a remote MCP endpoint of a project; its name is the tool prefix and never changes, and auth_set says whether a credential is stored, which is never returned.
@@ -650,6 +654,7 @@ components:
         - MCP_SERVER_AUTH_KIND_NONE
         - MCP_SERVER_AUTH_KIND_BEARER
         - MCP_SERVER_AUTH_KIND_HEADER
+        - MCP_SERVER_AUTH_KIND_OAUTH
       description: McpServerAuthKind says how oagent authenticates to a server.
     mcpserver.v1.McpServerDefaults:
       type: object

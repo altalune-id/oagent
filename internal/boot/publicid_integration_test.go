@@ -87,7 +87,7 @@ var probeStrings = map[protoreflect.Name]string{
 	"signing_secret": "whsec_probe", "device_key": "owk_probe",
 	"email": "probe@example.com", "role": "member", "kind": "org",
 	"seed_url": "https://example.com/docs", "filename": "probe.pdf", "content_type": "application/pdf", "model": "m", "query": "probe",
-	"host": "api.example.com", "header": "x-probe", "value": "probe",
+	"host": "api.example.com", "header": "x-probe", "value": "probe", "catalog_id": "yasaku",
 }
 
 func (f *apiFixture) callForResponse(

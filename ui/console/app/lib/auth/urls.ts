@@ -1,5 +1,5 @@
 // apiUrl is runtimeConfig.public.apiUrl ('' in dev means '/api'); Go rebases it per http.basePath, so its parent is the server root.
-export function siblingURL(apiUrl: string, path: '/login' | '/logout' | '/mcp' | `/static/${string}`): string {
+export function siblingURL(apiUrl: string, path: '/login' | '/logout' | '/mcp' | `/static/${string}` | `/integrations/${string}`): string {
   const api = (apiUrl || '/api').replace(/\/+$/, '');
   return api.replace(/\/api$/, '') + path;
 }

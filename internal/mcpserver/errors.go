@@ -113,14 +113,18 @@ type SecretReason string
 const (
 	SecretValueRequired SecretReason = "secret_required"
 	SecretHeaderName    SecretReason = "header_name"
+	SecretOAuthConnect  SecretReason = "oauth_connect" //nolint:gosec // a reason code, not a credential.
 )
 
 // SecretRequiredError reports a missing credential, or a header name that is empty, not a token or reserved.
 type SecretRequiredError struct{ Reason SecretReason }
 
 func (e *SecretRequiredError) Error() string {
-	if e.Reason == SecretHeaderName {
+	switch e.Reason {
+	case SecretHeaderName:
 		return "mcpserver: invalid auth header name"
+	case SecretOAuthConnect:
+		return "mcpserver: oauth servers are connected from integrations"
 	}
 	return "mcpserver: auth value required"
 }
@@ -150,10 +154,45 @@ func IsSecretsUnavailableError(err error) bool {
 	return ok
 }
 
+// ReconnectNeededError reports an OAuth server whose grant holds no usable token until a member connects it again.
+type ReconnectNeededError struct {
+	Reason string
+	Cause  error
+}
+
+func (e *ReconnectNeededError) Error() string { return "mcpserver: reconnect needed: " + e.Reason }
+
+func (e *ReconnectNeededError) Unwrap() error { return e.Cause }
+
+// IsReconnectNeededError reports whether err's tree contains a *ReconnectNeededError.
+func IsReconnectNeededError(err error) bool {
+	_, ok := errors.AsType[*ReconnectNeededError](err)
+	return ok
+}
+
+// TokenUnavailableError reports that a fresh access token could not be had right now; the cause stays server-side.
+type TokenUnavailableError struct{ Cause error }
+
+func (e *TokenUnavailableError) Error() string {
+	if e.Cause == nil {
+		return "mcpserver: token unavailable"
+	}
+	return "mcpserver: token unavailable: " + e.Cause.Error()
+}
+
+func (e *TokenUnavailableError) Unwrap() error { return e.Cause }
+
+// IsTokenUnavailableError reports whether err's tree contains a *TokenUnavailableError.
+func IsTokenUnavailableError(err error) bool {
+	_, ok := errors.AsType[*TokenUnavailableError](err)
+	return ok
+}
+
 // IsExpectedError reports whether err is a typed domain error a service returns as-is.
 func IsExpectedError(err error) bool {
 	return IsNotFoundError(err) || IsAlreadyExistsError(err) || IsInvalidURLError(err) || IsInUseError(err) ||
-		IsUnreachableError(err) || IsAuthRefusedError(err) || IsSecretRequiredError(err) || IsSecretsUnavailableError(err)
+		IsUnreachableError(err) || IsAuthRefusedError(err) || IsSecretRequiredError(err) || IsSecretsUnavailableError(err) ||
+		IsReconnectNeededError(err) || IsTokenUnavailableError(err)
 }
 
 // ToAppError maps NotFoundError to its own code.
@@ -191,8 +230,11 @@ func (e *AuthRefusedError) ToAppError() *apperror.AppError {
 // ToAppError maps SecretRequiredError to its own code with the reason.
 func (e *SecretRequiredError) ToAppError() *apperror.AppError {
 	msg := "MCP server auth value is required"
-	if e.Reason == SecretHeaderName {
+	switch e.Reason {
+	case SecretHeaderName:
 		msg = "MCP server auth header name is invalid"
+	case SecretOAuthConnect:
+		msg = "OAuth servers are connected from Integrations"
 	}
 	return apperror.New(apperror.CodeMcpServerSecretRequired, msg).
 		WithMeta(map[string]string{"reason": string(e.Reason)}).WithCause(e)
@@ -201,4 +243,15 @@ func (e *SecretRequiredError) ToAppError() *apperror.AppError {
 // ToAppError maps SecretsUnavailableError to its own code.
 func (e *SecretsUnavailableError) ToAppError() *apperror.AppError {
 	return apperror.New(apperror.CodeMcpServerSecretsUnavailable, "MCP server secrets are unavailable").WithCause(e)
+}
+
+// ToAppError maps ReconnectNeededError to its own code with the reason.
+func (e *ReconnectNeededError) ToAppError() *apperror.AppError {
+	return apperror.New(apperror.CodeMcpServerReconnectNeeded, "Reconnect this MCP server in Integrations").
+		WithMeta(map[string]string{"reason": e.Reason}).WithCause(e)
+}
+
+// ToAppError maps TokenUnavailableError to its own code; the cause stays server-side.
+func (e *TokenUnavailableError) ToAppError() *apperror.AppError {
+	return apperror.New(apperror.CodeMcpServerTokenUnavailable, "Could not get a fresh token from the sign-in server").WithCause(e)
 }

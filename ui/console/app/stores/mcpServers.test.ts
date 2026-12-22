@@ -46,6 +46,17 @@ describe('mcp server mapping', () => {
   });
 });
 
+describe('maps OAUTH', () => {
+  it('reads OAUTH as oauth and sends OAUTH, never NONE, with no secret', () => {
+    expect(toMcpServer(create(McpServerSchema, { ...serverPB, authKind: McpServerAuthKind.OAUTH })).auth).toBe('oauth');
+    const update = updateRequest(server.id, { ...input, auth: 'oauth', secret: 'ignored' });
+    expect(update.authKind).toBe(McpServerAuthKind.OAUTH);
+    expect(update.authValue).toBeUndefined();
+    expect(update.authHeader).toBe('');
+    expect(createRequest(orgId, projectId, { ...input, auth: 'oauth' })).toMatchObject({ authKind: McpServerAuthKind.OAUTH, authValue: '' });
+  });
+});
+
 describe('useMcpServersStore', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
