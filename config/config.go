@@ -89,7 +89,9 @@ type HTTPConfig struct {
 
 // APIConfig configures the Connect-RPC controlplane.
 type APIConfig struct {
-	OpenAPI OpenAPIConfig `yaml:"openapi" mapstructure:"openapi"`
+	OpenAPI          OpenAPIConfig `yaml:"openapi"          mapstructure:"openapi"`
+	Audience         string        `yaml:"audience"         mapstructure:"audience"`
+	AudienceOverride bool          `yaml:"audienceOverride" mapstructure:"audienceOverride"`
 }
 
 // OpenAPIConfig configures the OpenAPI documentation endpoints.
@@ -169,6 +171,7 @@ func (c *Config) Validate() error {
 		c.validatePostgres,
 		c.validateOIDC,
 		c.validateMCP,
+		c.validateAPI,
 		c.validateAuth,
 		c.validateCompliance,
 		c.validateMail,

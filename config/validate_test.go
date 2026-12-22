@@ -211,6 +211,22 @@ func TestValidate_EveryRule(t *testing.T) {
 		}, valid},
 		{"mcp.clockSkew zero", func(c *Config) { c.MCP.ClockSkew = 0 }, valid},
 		{"mcp.clockSkew negative", func(c *Config) { c.MCP.ClockSkew = -time.Second }, invalidSetting("mcp.clockSkew")},
+		{"api.audience matching the mounted url", func(c *Config) { oidcOn(c); c.API.Audience = "https://oagent.example.com/api" }, valid},
+		{"api.audience typo", func(c *Config) { oidcOn(c); c.API.Audience = "https://oagent.exmple.com/api" }, invalidSetting("api.audience")},
+		{"api.audience another url with the override", func(c *Config) {
+			oidcOn(c)
+			c.API.Audience, c.API.AudienceOverride = "https://proxy.example.com/api", true
+		}, valid},
+		{"api.audience relative", func(c *Config) { oidcOn(c); c.API.Audience, c.API.AudienceOverride = "/api", true }, invalidSetting("api.audience")},
+		{"api.audience with a fragment", func(c *Config) {
+			oidcOn(c)
+			c.API.Audience, c.API.AudienceOverride = "https://proxy.example.com/api#x", true
+		}, invalidSetting("api.audience")},
+		{"api.audience equal to mcp.audience", func(c *Config) {
+			oidcOn(c)
+			c.API.Audience, c.API.AudienceOverride = "https://oagent.example.com/mcp", true
+		}, invalidSetting("api.audience")},
+		{"api off ignores api.audience", func(c *Config) { c.API.Audience = "nope" }, valid},
 		{"mcp off ignores mcp.audience", func(c *Config) { oidcOn(c); c.MCP.Audience = "nope" }, valid},
 		{"auth.password.enabled off with oidc", func(c *Config) { oidcOn(c); c.Auth.Password.Enabled = new(false) }, valid},
 		{"auth.password.enabled off without oidc", func(c *Config) { c.Auth.Password.Enabled = new(false) }, invalidSetting("auth.password.enabled")},
