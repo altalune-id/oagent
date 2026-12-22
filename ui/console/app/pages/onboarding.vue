@@ -67,8 +67,8 @@ useHead({ title: () => `${t('onboarding.title')} · OAgent` });
             </AppButton>
           </li>
         </ul>
-        <ErrorText :error="acceptError" />
       </section>
+      <ErrorText :error="acceptError" />
       <form v-if="auth.me?.orgCreation === true" novalidate class="flex flex-col gap-4 rounded-box border border-base-300 bg-base-100 p-6" @submit.prevent="submit()">
         <div class="flex flex-col gap-3">
           <h2 v-if="items.length > 0" class="text-lg font-semibold">

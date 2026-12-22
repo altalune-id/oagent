@@ -3,6 +3,7 @@ import type { MyInvite } from '#gen/auth/v1/auth_pb';
 import { useErrorMessage } from '#base/composables/useErrorMessage';
 import { errorCode } from '#base/lib/apperror/message';
 import { useLanding } from '~/components/layout/useLanding';
+import { useAuthStore } from '~/stores/auth';
 import { useOrgsStore } from '~/stores/orgs';
 
 // useMyInvites lists the live invites addressed to the signed-in person and joins one, landing on its org.
@@ -11,6 +12,7 @@ export function useMyInvites() {
   const { $authClient: auth } = useNuxtApp();
   const showError = useErrorMessage();
   const orgs = useOrgsStore();
+  const authStore = useAuthStore();
   const landing = useLanding();
 
   const items = ref<MyInvite[]>([]);
@@ -46,6 +48,9 @@ export function useMyInvites() {
       acceptError.value = showError(e, 'error.accept_invite');
       if (errorCode(e) === 'INV001') {
         await load();
+        if (!error.value && items.value.length === 0 && authStore.me?.orgCreation !== true) {
+          await navigateTo('/orgs', { replace: true });
+        }
       }
     } finally {
       accepting.value = '';

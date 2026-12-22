@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { WhoamiResponseSchema } from '#gen/auth/v1/auth_pb';
 import { mountPage } from '#test/mount-page';
-import { navigateTo, setClient, setRoute } from '#test/nuxt-globals';
+import { connectError, navigateTo, setClient, setKnownKeys, setRoute } from '#test/nuxt-globals';
 import Onboarding from '~/pages/onboarding.vue';
 import { useOrgsStore } from '~/stores/orgs';
 
@@ -98,5 +98,31 @@ describe('onboarding', () => {
     await w.findAll('button').find(b => b.text() === 'common.retry')!.trigger('click');
     await flushPromises();
     expect(listMyInvites).toHaveBeenCalledTimes(2);
+  });
+
+  describe('accept of a dead invite', () => {
+    async function acceptDead(orgCreation: boolean) {
+      setKnownKeys('apperror.INV001');
+      const listMyInvites = vi.fn().mockResolvedValueOnce({ invites: [invite] }).mockResolvedValue({ invites: [] });
+      useAuth({ orgCreation, listMyInvites, acceptMyInvite: vi.fn().mockRejectedValue(connectError('INV001')) });
+      useOrgsStore().loaded = true;
+      const w = await mountPage(Onboarding);
+      navigateTo.mockClear();
+      await w.get('section button').trigger('click');
+      await flushPromises();
+      return w;
+    }
+
+    it('accept of a dead invite leaves onboarding when nothing remains and org creation is off', async () => {
+      await acceptDead(false);
+      expect(navigateTo).toHaveBeenCalledWith('/orgs', { replace: true });
+    });
+
+    it('accept of a dead invite keeps the create form and shows the error when org creation is on', async () => {
+      const w = await acceptDead(true);
+      expect(navigateTo).not.toHaveBeenCalled();
+      expect(w.find('form').exists()).toBe(true);
+      expect(w.text()).toContain('apperror.INV001');
+    });
   });
 });
