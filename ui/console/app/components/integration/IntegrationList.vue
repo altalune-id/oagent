@@ -40,7 +40,7 @@ const badges = { connected: 'badge-success', reconnect_needed: 'badge-warning', 
       <p v-if="item.status === 'connected'" class="text-xs text-base-content/70">
         {{ labels.actsAs }}
       </p>
-      <div v-if="item.status === 'reconnect_needed' && item.reason" role="status" class="alert alert-warning alert-soft text-ui break-words">
+      <div v-if="item.status === 'reconnect_needed' && item.reason" role="status" class="alert alert-warning alert-soft text-base-content text-ui break-words">
         {{ labels.reason(item) }}
       </div>
       <p v-if="item.status === 'not_connected' && canWrite" class="text-xs text-base-content/70">
