@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.1.2](https://github.com/altalune-id/oagent/compare/v0.1.1...v0.1.2) (2026-12-22)
+
+
+### Features
+
+* connect MCP servers with OAuth through an Integrations page ([8a7408a](https://github.com/altalune-id/oagent/commit/8a7408a3771cc2614b7d54668729d004115bf1bc))
+* **console:** page long threads and runs, and keep chat views at the bottom ([#166](https://github.com/altalune-id/oagent/issues/166)) ([be87552](https://github.com/altalune-id/oagent/commit/be87552ae943c40973b3279617a4fe6081405f8a))
+* invite-first cloud signup ([#165](https://github.com/altalune-id/oagent/issues/165)) ([4e586f3](https://github.com/altalune-id/oagent/commit/4e586f361b2a0a163b0b24b455027a91867a2c70))
+* sign in the CLI with OAuth on cloud and refuse tokens on identity RPCs ([7634af0](https://github.com/altalune-id/oagent/commit/7634af0c6cc52b2865fe4bce0ac2b684e6946fd5))
+
+
+### Performance Improvements
+
+* **run:** sum thread totals in SQL instead of loading every run ([#168](https://github.com/altalune-id/oagent/issues/168)) ([f283096](https://github.com/altalune-id/oagent/commit/f28309630c15de03ca885c6fdaf1452a2ba14af1))
+
 ## [0.1.1](https://github.com/altalune-id/oagent/compare/v0.1.0...v0.1.1) (2026-12-19)
 
 
