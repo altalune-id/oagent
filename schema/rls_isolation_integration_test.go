@@ -138,7 +138,7 @@ func rlsInserts() []rlsInsert {
 		}},
 		{"oauth_pending", func(s string) string {
 			return `INSERT INTO ` + s + `.oauth_pending (id, org_id, project_id, user_id, session_hash, state_hash, verifier_sealed, nonce, issuer, client_id, resource, scopes, permission, target_kind, target_ref, return_path, expires_at, created_at)
-				VALUES ($1, $2, $3, $4, sha256(convert_to($1::text, 'UTF8')), sha256(convert_to($1::text || 's', 'UTF8')), '\x01'::bytea, 'n', 'https://othra.example.com', 'c', 'https://e.com/mcp', 'a', 'mcpserver:write', 'mcp_server', 'yasaku', '/console/', $5, $5)`
+				VALUES ($1, $2, $3, $4, sha256(convert_to(($1::uuid)::text, 'UTF8')), sha256(convert_to(($1::uuid)::text || 's', 'UTF8')), '\x01'::bytea, 'n', 'https://othra.example.com', 'c', 'https://e.com/mcp', 'a', 'mcpserver:write', 'mcp_server', 'yasaku', '/console/', $5, $5)`
 		}, func(tn rlsTenant, _ string) []any {
 			return []any{uuid.New(), tn.org, tn.project, tn.user, now}
 		}},
