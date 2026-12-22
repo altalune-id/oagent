@@ -1,6 +1,8 @@
 package config
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -9,6 +11,15 @@ import (
 
 func TestLoad_IntegrationsDefaults(t *testing.T) {
 	c := validConfig(t)
+	assert.Equal(t, "https://yasaku.altalune.id/mcp", c.Integrations.Yasaku.URL)
+}
+
+func TestLoad_IntegrationsEmptyOverrideHidesTheListing(t *testing.T) {
+	setRequiredEnv(t)
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("integrations:\n  yasaku:\n    url: \"\"\n"), 0o600))
+	c, err := Load(path)
+	require.NoError(t, err)
 	assert.Empty(t, c.Integrations.Yasaku.URL)
 }
 

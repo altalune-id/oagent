@@ -2,6 +2,8 @@ package boot
 
 import (
 	"context"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -68,6 +70,24 @@ func TestBuildServices_ConfiguredWiresGrantsAndCatalog(t *testing.T) {
 	assert.True(t, memberEffects(cfg, svcs).Grants != nil)
 	require.Len(t, integrationCatalog(cfg, svcs).Listings(), 1)
 	assert.Equal(t, "https://yasaku.example.com/mcp", integrationCatalog(cfg, svcs).Listings()[0].URL)
+}
+
+func TestBuildServices_IssuerAloneOffersTheDefaultYasakuListing(t *testing.T) {
+	t.Setenv("OAGENT_POSTGRES_DSN", "postgres://localhost/db")
+	t.Setenv("OAGENT_HTTP_STATE_SECRET", strings.Repeat("a", 32))
+	t.Setenv("OAGENT_SECRETS_ENCRYPTION_KEY", strings.Repeat("00", 32))
+	t.Setenv("OAGENT_MAIL_DRIVER", "smtp")
+	t.Setenv("OAGENT_MAIL_FROM", "oagent@example.com")
+	t.Setenv("OAGENT_MAIL_SMTP_HOST", "smtp.example.com")
+	t.Setenv("OAGENT_HTTP_BASE_URL", "https://oagent.example.com")
+	loaded, err := config.Load(filepath.Join(t.TempDir(), "none.yaml"))
+	require.NoError(t, err)
+	cfg := grantsConfig()
+	cfg.Integrations = loaded.Integrations
+	svcs := buildServices(authKernel(t, nil), cfg)
+
+	require.Len(t, integrationCatalog(cfg, svcs).Listings(), 1)
+	assert.Equal(t, "https://yasaku.altalune.id/mcp", integrationCatalog(cfg, svcs).Listings()[0].URL)
 }
 
 func TestBuildServices_IssuerWithoutListingURLHasAnEmptyCatalog(t *testing.T) {

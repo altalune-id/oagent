@@ -10,7 +10,7 @@ type IntegrationsConfig struct {
 	Yasaku IntegrationConfig `yaml:"yasaku" mapstructure:"yasaku"`
 }
 
-// IntegrationConfig is one listing's MCP endpoint.
+// IntegrationConfig is one listing's MCP endpoint; the URL overrides the built-in default and an empty value hides the listing.
 type IntegrationConfig struct {
 	URL string `yaml:"url" mapstructure:"url" validate:"omitempty,http_url"`
 }

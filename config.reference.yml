@@ -109,7 +109,7 @@ install:
 integrations:
   yasaku:
     # env: OAGENT_INTEGRATIONS_YASAKU_URL
-    url: ""
+    url: "https://yasaku.altalune.id/mcp"
 
 knowledge:
   # env: OAGENT_KNOWLEDGE_ALLOW_PRIVATE_HOSTS
