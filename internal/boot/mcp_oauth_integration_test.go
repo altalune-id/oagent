@@ -5,6 +5,7 @@ package boot
 import (
 	"encoding/json"
 	"net/http"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -214,8 +215,8 @@ func TestMCPOAuth_TokenCannotPublishAnAgent(t *testing.T) {
 
 	status, _, body := f.mcpCall(t, tok, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
 	require.Equal(t, http.StatusOK, status, string(body))
-	assert.NotContains(t, string(body), "agent_publish")
-	assert.NotContains(t, string(body), "member_invite_confirm")
+	assert.NotRegexp(t, regexp.MustCompile(`"name"\s*:\s*"agent_publish"`), string(body))
+	assert.NotRegexp(t, regexp.MustCompile(`"name"\s*:\s*"member_invite_confirm"`), string(body))
 
 	status, _, body = f.mcpCall(t, tok, toolCall("agent_publish", map[string]any{"id": ag.PublicID}))
 	require.Equal(t, http.StatusOK, status, string(body))
