@@ -74,6 +74,9 @@ const pickerLabels = computed<OpenwaPickerLabels>(() => ({
   empty: t('openwa.pick_empty'),
   bind: t('openwa.bind'),
   loading: t('common.loading'),
+  chooseOrg: t('openwa.pick_choose_org'),
+  chooseProject: t('openwa.pick_choose_project'),
+  chooseDevice: t('openwa.pick_choose_device'),
 }));
 
 function openPicker() {

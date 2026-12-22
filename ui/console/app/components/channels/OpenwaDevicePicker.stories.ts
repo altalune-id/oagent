@@ -25,13 +25,16 @@ const meta = {
     devices,
     labels: {
       hint: 'You\'re signed in to GOpenWA. Pick the number oagent should answer. Its messages will arrive in this agent.',
-      org: 'Organization',
-      project: 'Project',
+      org: 'GOpenWA organization',
+      project: 'GOpenWA project',
       device: 'Device',
       notManager: 'Only an owner or admin of this GOpenWA organization can connect a number. Ask one to connect it, or pick another organization.',
-      empty: 'No devices in this project',
+      empty: 'No devices in this project. Add one in GOpenWA, then come back.',
       bind: 'Connect device',
       loading: 'Loading',
+      chooseOrg: 'Choose an organization',
+      chooseProject: 'Choose a project',
+      chooseDevice: 'Choose a device',
     },
   },
 } satisfies Meta<typeof OpenwaDevicePicker>;
@@ -56,6 +59,6 @@ export const NotManager: Story = { args: { org: orgIds[1] }, render };
 export const NoDevices: Story = { args: { org: orgIds[0], project: projectIds[0], devices: [] }, render };
 
 export const ManagerRoleError: Story = {
-  args: { org: orgIds[0], project: projectIds[0], device: 'dev_8fK2pQ7mXr9Lt4Wv', error: { message: 'Only an owner or admin of the GOpenWA org can connect a number. Ask one to connect it.', reference: '' } },
+  args: { org: orgIds[0], project: projectIds[0], device: 'dev_8fK2pQ7mXr9Lt4Wv', error: { message: 'Only an owner or admin of the GOpenWA organization can connect a number. Ask one to connect it.', reference: '' } },
   render,
 };

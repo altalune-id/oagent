@@ -233,7 +233,7 @@
   "apperror.CHN007_permission_lost": "The member who signed in can no longer manage channels. Sign in again.",
   "apperror.CHN007_url_changed": "The GOpenWA address or device changed. Sign in again.",
   "apperror.CHN007_issuer_changed": "The sign-in server changed. Sign in again.",
-  "apperror.CHN008": "Only an owner or admin of the GOpenWA org can connect a number. Ask one to connect it.",
+  "apperror.CHN008": "Only an owner or admin of the GOpenWA organization can connect a number. Ask one to connect it.",
   "apperror.CHN009": "Could not get a fresh token from the sign-in server. Try again.",
   "apperror.CHN010": "GOpenWA does not know your account yet. Sign in to GOpenWA once first, then try again.",
   "apperror.APR001": "This thread is waiting for an approval decision",
