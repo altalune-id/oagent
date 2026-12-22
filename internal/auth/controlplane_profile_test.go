@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
@@ -27,6 +28,28 @@ type recordedProfiles struct {
 	next      string
 	signedOut uuid.UUID
 	owner     uuid.UUID
+
+	invites       []PendingInvite
+	listedFor     []uuid.UUID
+	acceptedBy    uuid.UUID
+	acceptedID    string
+	acceptedOrgID uuid.UUID
+}
+
+func (r *recordedProfiles) ListMyInvites(_ context.Context, userID uuid.UUID) ([]PendingInvite, error) {
+	r.listedFor = append(r.listedFor, userID)
+	if r.err != nil {
+		return nil, r.err
+	}
+	return r.invites, nil
+}
+
+func (r *recordedProfiles) AcceptMyInvite(_ context.Context, userID uuid.UUID, publicID string) (uuid.UUID, error) {
+	if r.err != nil {
+		return uuid.Nil, r.err
+	}
+	r.acceptedBy, r.acceptedID = userID, publicID
+	return r.acceptedOrgID, nil
 }
 
 func (r *recordedProfiles) SetActiveOrg(context.Context, string, session.Principal, uuid.UUID) (session.Principal, error) {
@@ -159,4 +182,115 @@ func TestCreateOwnOrg(t *testing.T) {
 	_, err = s.CreateOwnOrg(profileCtx(session.Principal{UserID: ada, Source: session.SourceOIDC}, "sid-1"),
 		connect.NewRequest(&authv1.CreateOwnOrgRequest{Name: "Second"}))
 	assert.True(t, limits.IsReachedError(err))
+}
+
+func TestListMyInvites(t *testing.T) {
+	ada := uuid.New()
+	exp := time.Date(2026, 5, 6, 7, 8, 9, 0, time.UTC)
+	rec := &recordedProfiles{invites: []PendingInvite{{
+		ID: "inviteOnePublicId0001", OrgID: "acmeOrgPublicId000001", OrgName: "Acme", Role: "custom",
+		RoleName: "Support", InviterName: "Ivan", ExpiresAt: exp,
+	}}}
+	s := NewControlPlane(orgByID{}, projectByID{}, userByID{}).WithProfiles(rec)
+
+	got, err := s.ListMyInvites(profileCtx(session.Principal{UserID: ada, Source: session.SourceOIDC}, "sid-1"),
+		connect.NewRequest(&authv1.ListMyInvitesRequest{}))
+	require.NoError(t, err)
+	require.Len(t, got.Msg.GetInvites(), 1)
+	inv := got.Msg.GetInvites()[0]
+	assert.Equal(t, "inviteOnePublicId0001", inv.GetId())
+	assert.Equal(t, "acmeOrgPublicId000001", inv.GetOrgId())
+	assert.Equal(t, "Acme", inv.GetOrgName())
+	assert.Equal(t, "custom", inv.GetRole())
+	assert.Equal(t, "Support", inv.GetRoleName())
+	assert.Equal(t, "Ivan", inv.GetInviterName())
+	assert.True(t, exp.Equal(inv.GetExpiresAt().AsTime()))
+	assert.Equal(t, []uuid.UUID{ada}, rec.listedFor)
+
+	rec.listedFor, rec.invites = nil, nil
+	got, err = s.ListMyInvites(profileCtx(session.Principal{UserID: ada, Source: session.SourceOIDC}, ""),
+		connect.NewRequest(&authv1.ListMyInvitesRequest{}))
+	require.NoError(t, err)
+	assert.NotNil(t, got.Msg.GetInvites(), "an empty list answers an empty list")
+	assert.Empty(t, got.Msg.GetInvites())
+
+	rec.listedFor = nil
+	_, err = s.ListMyInvites(profileCtx(session.Principal{UserID: uuid.New(), Source: session.SourceAPIKey}, ""),
+		connect.NewRequest(&authv1.ListMyInvitesRequest{}))
+	assert.True(t, authz.IsForbiddenError(err), "a key never lists a person's invites")
+	assert.Empty(t, rec.listedFor)
+}
+
+func TestAcceptMyInvite(t *testing.T) {
+	ada := uuid.New()
+	acme := &org.Org{ID: uuid.New(), PublicID: "acmeOrgPublicId000001", Slug: "acme", Name: "Acme"}
+	rec := &recordedProfiles{acceptedOrgID: acme.ID}
+	s := NewControlPlane(orgByID{acme.ID: acme}, projectByID{}, userByID{}).WithProfiles(rec)
+	ctx := profileCtx(session.Principal{UserID: ada, Source: session.SourceOIDC}, "sid-1")
+
+	got, err := s.AcceptMyInvite(ctx, connect.NewRequest(&authv1.AcceptMyInviteRequest{InviteId: "inviteOnePublicId0001"}))
+	require.NoError(t, err)
+	assert.Equal(t, "acmeOrgPublicId000001", got.Msg.GetOrg().GetId())
+	assert.Equal(t, "acme", got.Msg.GetOrg().GetSlug())
+	assert.Equal(t, ada, rec.acceptedBy)
+	assert.Equal(t, "inviteOnePublicId0001", rec.acceptedID)
+
+	rec.acceptedBy = uuid.Nil
+	_, err = s.AcceptMyInvite(profileCtx(session.Principal{UserID: uuid.New(), Source: session.SourceAPIKey}, ""),
+		connect.NewRequest(&authv1.AcceptMyInviteRequest{InviteId: "inviteOnePublicId0001"}))
+	assert.True(t, authz.IsForbiddenError(err))
+	assert.Equal(t, uuid.Nil, rec.acceptedBy)
+
+	mismatch := errors.New("invite for another email")
+	rec.err = mismatch
+	_, err = s.AcceptMyInvite(ctx, connect.NewRequest(&authv1.AcceptMyInviteRequest{InviteId: "inviteOnePublicId0001"}))
+	assert.ErrorIs(t, err, mismatch, "a refusal passes through unchanged")
+}
+
+func TestWhoami_PendingInviteCount(t *testing.T) {
+	ada := &user.User{ID: uuid.New(), PublicID: "adaUserPublicId000001", Email: "ada@example.com"}
+	acme := &org.Org{ID: uuid.New(), PublicID: "acmeOrgPublicId000001", Slug: "acme"}
+	two := []PendingInvite{{ID: "inviteOnePublicId0001"}, {ID: "inviteTwoPublicId0001"}}
+	person := session.Principal{UserID: ada.ID, Email: ada.Email, Source: session.SourceOIDC}
+
+	t.Run("a person with no active org counts their invites", func(t *testing.T) {
+		rec := &recordedProfiles{invites: two}
+		svc := NewControlPlane(orgByID{acme.ID: acme}, projectByID{}, userByID{ada.ID: ada}).WithProfiles(rec)
+		got, err := whoami(t, authClient(t, svc, person))
+		require.NoError(t, err)
+		assert.EqualValues(t, 2, got.GetPendingInviteCount())
+		assert.Equal(t, []uuid.UUID{ada.ID}, rec.listedFor)
+	})
+	t.Run("a person with an active org gets zero and no lookup", func(t *testing.T) {
+		rec := &recordedProfiles{invites: two}
+		svc := NewControlPlane(orgByID{acme.ID: acme}, projectByID{}, userByID{ada.ID: ada}).WithProfiles(rec)
+		p := person
+		p.ActiveOrgID = acme.ID
+		got, err := whoami(t, authClient(t, svc, p))
+		require.NoError(t, err)
+		assert.Zero(t, got.GetPendingInviteCount())
+		assert.Empty(t, rec.listedFor)
+	})
+	t.Run("a key gets zero and no lookup", func(t *testing.T) {
+		rec := &recordedProfiles{invites: two}
+		svc := NewControlPlane(orgByID{acme.ID: acme}, projectByID{}, userByID{ada.ID: ada}).WithProfiles(rec)
+		got, err := whoami(t, authClient(t, svc, session.Principal{UserID: ada.ID, Source: session.SourceAPIKey, KeyID: uuid.New()}))
+		require.NoError(t, err)
+		assert.Zero(t, got.GetPendingInviteCount())
+		assert.Empty(t, rec.listedFor)
+	})
+	t.Run("a control plane without profiles gets zero", func(t *testing.T) {
+		svc := NewControlPlane(orgByID{acme.ID: acme}, projectByID{}, userByID{ada.ID: ada})
+		got, err := whoami(t, authClient(t, svc, person))
+		require.NoError(t, err)
+		assert.Zero(t, got.GetPendingInviteCount())
+	})
+	t.Run("a person whose user row is gone still gets a response", func(t *testing.T) {
+		rec := &recordedProfiles{invites: two}
+		svc := NewControlPlane(orgByID{acme.ID: acme}, projectByID{}, userByID{}).WithProfiles(rec)
+		got, err := whoami(t, authClient(t, svc, person))
+		require.NoError(t, err)
+		assert.Zero(t, got.GetPendingInviteCount())
+		assert.Empty(t, rec.listedFor)
+	})
 }

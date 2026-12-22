@@ -259,6 +259,20 @@ func (s *Service) CreateOwnOrg(ctx context.Context, userID uuid.UUID, name, slug
 	return s.deps.OrgCreator.Create(ctx, org.CreateRequest{Slug: slug, Name: name, CreatedBy: userID})
 }
 
+// ListMyInvites returns the live invites addressed to userID's email, oldest first.
+func (s *Service) ListMyInvites(ctx context.Context, userID uuid.UUID) ([]PendingInvite, error) {
+	u, err := s.deps.Profiles.ByID(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return s.deps.MyInvites.ForEmail(ctx, u.Email)
+}
+
+// AcceptMyInvite accepts the invite with publicID for userID and returns the id of the org it joins.
+func (s *Service) AcceptMyInvite(ctx context.Context, userID uuid.UUID, publicID string) (uuid.UUID, error) {
+	return s.deps.MyInvites.Accept(ctx, publicID, userID)
+}
+
 // UpdateProfile sets the person's name and returns them.
 func (s *Service) UpdateProfile(ctx context.Context, userID uuid.UUID, name string) (*user.User, error) {
 	return s.deps.Profiles.SetName(ctx, userID, name)

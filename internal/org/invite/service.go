@@ -363,6 +363,27 @@ func (s *Service) Accept(ctx context.Context, orgID, inviteID, userID uuid.UUID)
 	return out, nil
 }
 
+// PendingFor returns the live invites addressed to email in every org, oldest first.
+func (s *Service) PendingFor(ctx context.Context, email string) ([]Pending, error) {
+	out, err := s.store.ListPendingForEmail(ctx, email)
+	if err != nil {
+		return nil, s.errOrReport(ctx, "invite: pending for email", err)
+	}
+	return out, nil
+}
+
+// AcceptByPublicID accepts the invite publicID for userID in its org and returns that org's id; an unknown id is a *NotFoundError.
+func (s *Service) AcceptByPublicID(ctx context.Context, publicID string, userID uuid.UUID) (uuid.UUID, error) {
+	inv, err := s.store.ResolveByPublicID(ctx, publicID)
+	if err != nil {
+		return uuid.Nil, s.errOrReport(ctx, "invite: accept by public id", err)
+	}
+	if _, err := s.Accept(ctx, inv.OrgID, inv.ID, userID); err != nil {
+		return uuid.Nil, err
+	}
+	return inv.OrgID, nil
+}
+
 // Join creates the account orgID's invite inviteID names, records the terms when acceptTerms, and accepts the invite, in one transaction.
 func (s *Service) Join(ctx context.Context, orgID, inviteID uuid.UUID, name, password string, acceptTerms bool) (uuid.UUID, error) {
 	ctx = tenant.Into(ctx, tenant.Context{OrgID: orgID})

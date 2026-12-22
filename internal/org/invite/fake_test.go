@@ -147,6 +147,10 @@ func (m *memStore) ListLive(_ context.Context, orgID uuid.UUID) ([]*invite.Invit
 	return out, nil
 }
 
+func (m *memStore) ListPendingForEmail(context.Context, string) ([]invite.Pending, error) {
+	return nil, nil
+}
+
 type mailBox struct {
 	mu   sync.Mutex
 	sent []mailer.Message

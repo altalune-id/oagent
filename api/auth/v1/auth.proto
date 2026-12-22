@@ -34,6 +34,12 @@ service AuthService {
 
   // CreateOwnOrg creates an organization the signed-in person owns, with its default project; cloud signup's one org per person.
   rpc CreateOwnOrg(CreateOwnOrgRequest) returns (CreateOwnOrgResponse) {}
+
+  // ListMyInvites lists the live invites addressed to the signed-in person's email in every organization, oldest first.
+  rpc ListMyInvites(ListMyInvitesRequest) returns (ListMyInvitesResponse) {}
+
+  // AcceptMyInvite accepts one of the signed-in person's invites and joins its organization.
+  rpc AcceptMyInvite(AcceptMyInviteRequest) returns (AcceptMyInviteResponse) {}
 }
 
 message CreateOwnOrgRequest {
@@ -45,6 +51,39 @@ message CreateOwnOrgRequest {
 }
 
 message CreateOwnOrgResponse {
+  org.v1.Org org = 1;
+}
+
+message ListMyInvitesRequest {}
+
+message ListMyInvitesResponse {
+  repeated MyInvite invites = 1;
+}
+
+// MyInvite is a live invite addressed to the signed-in person; every id is a public id.
+message MyInvite {
+  string id = 1;
+  string org_id = 2;
+  string org_name = 3;
+  // owner, admin, member or custom.
+  string role = 4;
+  // The custom role's name; empty unless role is custom.
+  string role_name = 5;
+  // The inviter's name, else their email; empty when their account is gone.
+  string inviter_name = 6;
+  google.protobuf.Timestamp expires_at = 7;
+}
+
+message AcceptMyInviteRequest {
+  // Public id of a live invite addressed to the signed-in person.
+  string invite_id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.public_id) = true
+  ];
+}
+
+message AcceptMyInviteResponse {
+  // The organization joined.
   org.v1.Org org = 1;
 }
 
@@ -78,6 +117,8 @@ message WhoamiResponse {
   bool staff = 16;
   // The open support session, when staff are visiting an org.
   SupportSession support = 17;
+  // Live invites addressed to this person; counted only for a person with no active organization, else 0.
+  int32 pending_invite_count = 18;
 }
 
 // SupportSession is a staff member's time-boxed visit to one org.

@@ -146,6 +146,8 @@ func Table() map[string][]string {
 		authv1connect.AuthServiceSignOutEverywhereProcedure: {authz.PersonOnly},
 		authv1connect.AuthServiceSetActiveOrgProcedure:      {authz.PersonOnly},
 		authv1connect.AuthServiceCreateOwnOrgProcedure:      {authz.PersonOnly},
+		authv1connect.AuthServiceListMyInvitesProcedure:     {authz.PersonOnly},
+		authv1connect.AuthServiceAcceptMyInviteProcedure:    {authz.PersonOnly},
 
 		adminv1connect.AdminServiceStartSupportProcedure:         {authz.StaffOnly},
 		adminv1connect.AdminServiceRenewSupportProcedure:         {authz.StaffOnly},

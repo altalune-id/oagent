@@ -39,6 +39,7 @@ import (
 var unruled = map[string]string{
 	"auth.v1.WhoamiRequest":                               "empty request",
 	"auth.v1.SignOutEverywhereRequest":                    "empty request",
+	"auth.v1.ListMyInvitesRequest":                        "empty request",
 	"org.v1.ListOrgsRequest":                              "empty request",
 	"admin.v1.ExitSupportRequest":                         "empty request",
 	"admin.v1.ListOrgsRequest":                            "empty request",

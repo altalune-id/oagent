@@ -556,3 +556,27 @@ func TestPostgres_CustomRoleInviteRoundTrips(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, roles.Delete(f.ctx, member.Requester{Operator: true}, f.org.ID, viewer.ID), "the accepted invite goes with the role")
 }
+
+func TestListPendingForEmail_MapsTheDefinerRows(t *testing.T) {
+	f := newPGFixture(t)
+	bob := f.user("bob-" + uuid.NewString()[:8] + "@example.com")
+	c := f.invite(bob.Email, member.RoleAdmin)
+
+	got, err := f.store.ListPendingForEmail(f.ctx, bob.Email)
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.Equal(t, c.Invite.PublicID, got[0].PublicID)
+	assert.Equal(t, f.org.PublicID, got[0].OrgPublicID)
+	assert.Equal(t, "Acme", got[0].OrgName)
+	assert.Equal(t, member.RoleAdmin, got[0].Role)
+	assert.Empty(t, got[0].RoleName)
+	assert.Equal(t, f.owner.Email, got[0].InviterName, "a nameless inviter shows their email")
+	assert.True(t, c.Invite.ExpiresAt.Truncate(time.Microsecond).Equal(got[0].ExpiresAt), "%v vs %v", c.Invite.ExpiresAt, got[0].ExpiresAt)
+	assert.Equal(t, time.UTC, got[0].ExpiresAt.Location())
+	assert.False(t, got[0].CreatedAt.IsZero())
+
+	none, err := f.store.ListPendingForEmail(f.ctx, "nobody@example.com")
+	require.NoError(t, err)
+	assert.NotNil(t, none)
+	assert.Empty(t, none)
+}

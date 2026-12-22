@@ -46,6 +46,7 @@ func lookups() map[string]lookup {
 		"count_orgs_created_by(uuid)":                   {"count_orgs_created_by('00000000-0000-0000-0000-000000000000')", []string{"count_orgs_created_by"}},
 		"admin_list_orgs()":                             {"admin_list_orgs()", []string{"public_id", "slug", "name", "plan", "is_system", "created_at", "member_count", "project_count", "last_active_at"}},
 		"admin_list_users()":                            {"admin_list_users()", []string{"public_id", "email", "name", "created_at", "last_sign_in_at", "suspended_at", "org_count", "staff"}},
+		"list_pending_invites_for_email(text)":          {"list_pending_invites_for_email('x')", []string{"public_id", "org_public_id", "org_name", "role", "role_name", "inviter_name", "expires_at", "created_at"}},
 		"resolve_api_key_by_secret_hash(bytea)":         {"resolve_api_key_by_secret_hash('\\x00'::bytea)", []string{"id", "org_id", "project_id", "kind", "all_projects", "project_ids", "name", "secret_hint", "scopes", "resource_ids", "created_by", "created_at", "expires_at", "revoked_at", "last_used_at"}},
 	}
 }
@@ -380,4 +381,49 @@ func TestLookups_AdminListUsers(t *testing.T) {
 	assert.Nil(t, got["u2"].signIn)
 	assert.NotNil(t, got["u3"].suspended)
 	assert.Nil(t, got["u1"].suspended)
+}
+
+func TestLookups_ListPendingInvitesForEmail(t *testing.T) {
+	svc, admin, schemaName := pgtest.MigratedRLS(t)
+	ctx := t.Context()
+	s := schemaName + "."
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	org1, org2, org3, org4, named, nameless, role := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	exec := func(q string, args ...any) {
+		t.Helper()
+		_, err := admin.ExecContext(ctx, q, args...)
+		require.NoError(t, err)
+	}
+	exec(`INSERT INTO `+s+`users (id, public_id, email, name, created_at, updated_at) VALUES ($1, 'u1', 'ivan.named@example.com', '  Ivan  Petrov ', $3, $3), ($2, 'u2', 'ivan@example.com', '', $3, $3)`, named, nameless, now)
+	exec(`INSERT INTO `+s+`orgs (id, public_id, slug, name, created_at, updated_at) VALUES ($1, 'o1', 'one', 'One', $5, $5), ($2, 'o2', 'two', 'Two', $5, $5), ($3, 'o3', 'three', 'Three', $5, $5), ($4, 'o4', 'four', 'Four', $5, $5)`, org1, org2, org3, org4, now)
+	exec(`INSERT INTO `+s+`roles (id, public_id, org_id, name, permissions, created_at, updated_at) VALUES ($1, 'ro1', $2, 'Support', '{agent:read}', $3, $3)`, role, org2, now)
+	insert := func(org uuid.UUID, id, email, kind string, by uuid.UUID, roleID any, created time.Time, draft bool, expires time.Time, accepted, revoked any) {
+		t.Helper()
+		exec(`INSERT INTO `+s+`invites (id, public_id, org_id, email, role, role_id, token_hash, draft, invited_by, expires_at, accepted_at, revoked_at, created_at, updated_at, email_only)
+			VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $1, $6, $7, $8, $9, $10, $11, $11, false)`, id, org, email, kind, roleID, draft, by, expires, accepted, revoked, created)
+	}
+	future, past := now.Add(24*time.Hour), now.Add(-time.Hour)
+	insert(org1, "live-member", "ana@example.com", "member", named, nil, now.Add(-5*time.Minute), false, future, nil, nil)
+	insert(org2, "live-custom", "ana@example.com", "custom", nameless, role, now.Add(-4*time.Minute), false, future, nil, nil)
+	insert(org3, "draft", "ana@example.com", "member", named, nil, now.Add(-3*time.Minute), true, future, nil, nil)
+	insert(org1, "revoked", "ana@example.com", "member", named, nil, now.Add(-3*time.Minute), false, future, nil, now)
+	insert(org1, "accepted", "ana@example.com", "member", named, nil, now.Add(-3*time.Minute), false, future, now, nil)
+	insert(org4, "expired", "ana@example.com", "member", named, nil, now.Add(-3*time.Minute), false, past, nil, nil)
+	insert(org1, "bobs", "bob@example.com", "member", named, nil, now.Add(-3*time.Minute), false, future, nil, nil)
+
+	rows, err := svc.W.QueryContext(ctx, `SELECT public_id, org_public_id, org_name, role, role_name, inviter_name FROM `+s+`list_pending_invites_for_email($1)`, "  ANA@example.com ")
+	require.NoError(t, err)
+	defer func() { _ = rows.Close() }()
+	type row struct{ id, org, orgName, role, roleName, inviter string }
+	var got []row
+	for rows.Next() {
+		var r row
+		require.NoError(t, rows.Scan(&r.id, &r.org, &r.orgName, &r.role, &r.roleName, &r.inviter))
+		got = append(got, r)
+	}
+	require.NoError(t, rows.Err())
+	assert.Equal(t, []row{
+		{"live-member", "o1", "One", "member", "", "Ivan  Petrov"},
+		{"live-custom", "o2", "Two", "custom", "Support", "ivan@example.com"},
+	}, got)
 }

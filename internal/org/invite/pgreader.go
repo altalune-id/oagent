@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"altalune.id/oagent/internal/kernel/db"
+	"altalune.id/oagent/internal/org/member"
 )
 
 // Live returns orgID's invite for email that is neither accepted nor revoked, locked FOR UPDATE.
@@ -92,6 +93,34 @@ func (s *postgresStore) ListLive(ctx context.Context, orgID uuid.UUID) ([]*Invit
 			inv.InviterName = rows[i].InviterEmail.String
 		}
 		out = append(out, inv)
+	}
+	return out, nil
+}
+
+type pendingRow struct {
+	PublicID    string    `alias:"pending.public_id"`
+	OrgPublicID string    `alias:"pending.org_public_id"`
+	OrgName     string    `alias:"pending.org_name"`
+	Role        string    `alias:"pending.role"`
+	RoleName    string    `alias:"pending.role_name"`
+	InviterName string    `alias:"pending.inviter_name"`
+	ExpiresAt   time.Time `alias:"pending.expires_at"`
+	CreatedAt   time.Time `alias:"pending.created_at"`
+}
+
+// ListPendingForEmail returns the live invites addressed to email in every org through a definer, before any tenant scope exists.
+func (s *postgresStore) ListPendingForEmail(ctx context.Context, email string) ([]Pending, error) {
+	stmt := postgres.RawStatement(s.pendingForEmail, postgres.RawArgs{"#email": email})
+	var rows []pendingRow
+	if err := db.ReadPrimary(ctx, s.pool, func(q qrm.DB) error { return stmt.QueryContext(ctx, q, &rows) }); err != nil && !db.IsNoRows(err) {
+		return nil, fmt.Errorf("invite.postgres: ListPendingForEmail: %w", err)
+	}
+	out := make([]Pending, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Pending{
+			PublicID: r.PublicID, OrgPublicID: r.OrgPublicID, OrgName: r.OrgName, Role: member.Role(r.Role), RoleName: r.RoleName,
+			InviterName: r.InviterName, ExpiresAt: r.ExpiresAt.UTC(), CreatedAt: r.CreatedAt.UTC(),
+		})
 	}
 	return out, nil
 }

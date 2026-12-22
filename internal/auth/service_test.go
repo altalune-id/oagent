@@ -127,6 +127,7 @@ type fixture struct {
 	verifies  int
 	dummies   int
 	mail      *fakeMail
+	myInvites *recordedMyInvites
 }
 
 const testPassword = "correct horse battery"
@@ -143,11 +144,13 @@ func newFixture(t *testing.T, basic BasicCredentials) *fixture {
 	f.passwords = &fakePasswords{users: f.users}
 	f.mail = &fakeMail{}
 	f.signIns = &fakeSignIns{}
+	f.myInvites = &recordedMyInvites{}
 	f.svc = NewService(Deps{
 		Users: f.users, Members: f.members, Orgs: f.orgs, Projects: f.projects,
 		Sessions: f.sessions, Passwords: f.passwords, Basic: basic,
 		Profiles: fakeProfiles{f.users}, Transactor: fakes.Transactor{}, Mail: f.mail,
 		From: "noreply@example.com", BaseURL: "https://oagent.example.com", SignIns: f.signIns,
+		MyInvites: f.myInvites,
 	})
 	verify, dummy := f.svc.verify, f.svc.verifyDummy
 	f.svc.verify = func(hash, plain string) error { f.verifies++; return verify(hash, plain) }
@@ -568,4 +571,30 @@ func TestLoginLocal_SignInRecordFailureNeverBlocks(t *testing.T) {
 	p, err := f.svc.LoginLocal(context.Background(), Credentials{Email: "ada@example.com", Password: testPassword})
 	require.NoError(t, err)
 	assert.Equal(t, u.ID, p.UserID)
+}
+
+type recordedMyInvites struct {
+	email string
+	list  []PendingInvite
+}
+
+func (r *recordedMyInvites) ForEmail(_ context.Context, email string) ([]PendingInvite, error) {
+	r.email = email
+	return r.list, nil
+}
+
+func (r *recordedMyInvites) Accept(context.Context, string, uuid.UUID) (uuid.UUID, error) {
+	return uuid.Nil, nil
+}
+
+func TestListMyInvites_UsesTheStoredEmail(t *testing.T) {
+	f := newFixture(t, BasicCredentials{})
+	u := f.addUser(t, "ada@example.com", false)
+	f.myInvites.list = []PendingInvite{{ID: "inviteOnePublicId0001"}}
+	ctx := session.PrincipalInto(context.Background(), session.Principal{UserID: u.ID, Email: "ADA@Example.com", Source: session.SourceOIDC})
+
+	got, err := f.svc.ListMyInvites(ctx, u.ID)
+	require.NoError(t, err)
+	assert.Equal(t, f.myInvites.list, got)
+	assert.Equal(t, "ada@example.com", f.myInvites.email)
 }

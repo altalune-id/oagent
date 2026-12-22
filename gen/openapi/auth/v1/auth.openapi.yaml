@@ -2,6 +2,42 @@ openapi: 3.1.0
 info:
   title: auth.v1
 paths:
+  /auth.v1.AuthService/AcceptMyInvite:
+    post:
+      tags:
+        - auth.v1.AuthService
+      summary: AcceptMyInvite
+      description: AcceptMyInvite accepts one of the signed-in person's invites and joins its organization.
+      operationId: auth.v1.AuthService.AcceptMyInvite
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/auth.v1.AcceptMyInviteRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/auth.v1.AcceptMyInviteResponse'
   /auth.v1.AuthService/ChangePassword:
     post:
       tags:
@@ -74,6 +110,42 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/auth.v1.CreateOwnOrgResponse'
+  /auth.v1.AuthService/ListMyInvites:
+    post:
+      tags:
+        - auth.v1.AuthService
+      summary: ListMyInvites
+      description: ListMyInvites lists the live invites addressed to the signed-in person's email in every organization, oldest first.
+      operationId: auth.v1.AuthService.ListMyInvites
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/auth.v1.ListMyInvitesRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/auth.v1.ListMyInvitesResponse'
   /auth.v1.AuthService/SetActiveOrg:
     post:
       tags:
@@ -220,6 +292,28 @@ paths:
                 $ref: '#/components/schemas/auth.v1.WhoamiResponse'
 components:
   schemas:
+    auth.v1.AcceptMyInviteRequest:
+      type: object
+      properties:
+        inviteId:
+          type: string
+          title: invite_id
+          description: |
+            Public id of a live invite addressed to the signed-in person.
+            oagent.public_id = true
+      title: AcceptMyInviteRequest
+      required:
+        - inviteId
+      additionalProperties: false
+    auth.v1.AcceptMyInviteResponse:
+      type: object
+      properties:
+        org:
+          title: org
+          description: The organization joined.
+          $ref: '#/components/schemas/org.v1.Org'
+      title: AcceptMyInviteResponse
+      additionalProperties: false
     auth.v1.ChangePasswordRequest:
       type: object
       properties:
@@ -268,6 +362,50 @@ components:
           $ref: '#/components/schemas/org.v1.Org'
       title: CreateOwnOrgResponse
       additionalProperties: false
+    auth.v1.ListMyInvitesRequest:
+      type: object
+      title: ListMyInvitesRequest
+      additionalProperties: false
+    auth.v1.ListMyInvitesResponse:
+      type: object
+      properties:
+        invites:
+          type: array
+          items:
+            $ref: '#/components/schemas/auth.v1.MyInvite'
+          title: invites
+      title: ListMyInvitesResponse
+      additionalProperties: false
+    auth.v1.MyInvite:
+      type: object
+      properties:
+        id:
+          type: string
+          title: id
+        orgId:
+          type: string
+          title: org_id
+        orgName:
+          type: string
+          title: org_name
+        role:
+          type: string
+          title: role
+          description: owner, admin, member or custom.
+        roleName:
+          type: string
+          title: role_name
+          description: The custom role's name; empty unless role is custom.
+        inviterName:
+          type: string
+          title: inviter_name
+          description: The inviter's name, else their email; empty when their account is gone.
+        expiresAt:
+          title: expires_at
+          $ref: '#/components/schemas/google.protobuf.Timestamp'
+      title: MyInvite
+      additionalProperties: false
+      description: MyInvite is a live invite addressed to the signed-in person; every id is a public id.
     auth.v1.SetActiveOrgRequest:
       type: object
       properties:
@@ -416,6 +554,11 @@ components:
           title: support
           description: The open support session, when staff are visiting an org.
           $ref: '#/components/schemas/auth.v1.SupportSession'
+        pendingInviteCount:
+          type: integer
+          title: pending_invite_count
+          format: int32
+          description: Live invites addressed to this person; counted only for a person with no active organization, else 0.
       title: WhoamiResponse
       additionalProperties: false
       description: Every id is a public id.

@@ -29,6 +29,8 @@ type Store interface {
 	Revoke(ctx context.Context, id uuid.UUID, now time.Time) error
 	// CountLive counts orgID's pending non-draft invites unexpired at now, other than the one for exceptEmail.
 	CountLive(ctx context.Context, orgID uuid.UUID, exceptEmail string, now time.Time) (int64, error)
+	// ListPendingForEmail returns the live invites addressed to email in every org, oldest first, through a definer; never a token hash.
+	ListPendingForEmail(ctx context.Context, email string) ([]Pending, error)
 	// ListLive returns orgID's live invites and drafts with the inviter's name, oldest first.
 	ListLive(ctx context.Context, orgID uuid.UUID) ([]*Invite, error)
 }
