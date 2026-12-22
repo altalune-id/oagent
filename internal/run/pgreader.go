@@ -632,7 +632,7 @@ func (s *postgresStore) ThreadTotals(ctx context.Context, threadID uuid.UUID) (T
 	cols = append(cols,
 		postgres.CAST(postgres.LEAST(postgres.COALESCE(postgres.SUMi(r.CostMicros), postgres.Int(0)), postgres.Int(math.MaxInt64))).
 			AS_BIGINT().AS("totals.cost_micros"),
-		postgres.COUNT(postgres.CASE().WHEN(unpriced).THEN(postgres.Int(1))).AS("totals.unpriced"),
+		postgres.COUNT(postgres.CASE().WHEN(unpriced).THEN(r.ID)).AS("totals.unpriced"),
 		postgres.COALESCE(postgres.BOOL_OR(r.UsageEstimated), postgres.Bool(false)).AS("totals.estimated"),
 	)
 	where := r.ThreadID.EQ(postgres.UUID(threadID)).AND(r.OrgID.EQ(postgres.UUID(tc.OrgID)))
