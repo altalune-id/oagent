@@ -11,6 +11,7 @@ import ChatTranscript from '~/components/try/ChatTranscript.vue';
 import { phaseLabel } from '~/components/try/phase';
 import TryRunPane from '~/components/try/TryRunPane.vue';
 import { tryApi, useTryChat } from '~/components/try/useTryChat';
+import { useStickToBottom } from '~/composables/useStickToBottom';
 import { useUnits } from '~/composables/useUnits';
 import { useMemoryStoresStore } from '~/stores/memoryStores';
 
@@ -52,11 +53,16 @@ onMounted(() => void chat.restore());
 const { items, phase, tokens, costCents, busy, canStop, toolCalls } = chat;
 const status = computed(() => phaseLabel(phase.value));
 const shownError = computed(() => (chat.error.value ? errorMessage(chat.error.value, 'try.run_refused') : null));
+const { toBottom } = useStickToBottom(() => {
+  const last = items.value.at(-1);
+  return `${items.value.length}:${last && 'text' in last ? last.text.length : 0}`;
+});
 
 function send() {
   const message = text.value;
   text.value = '';
   void chat.send(message);
+  void nextTick(toBottom);
 }
 
 function onKey(event: KeyboardEvent) {

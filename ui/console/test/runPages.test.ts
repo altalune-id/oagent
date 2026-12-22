@@ -28,6 +28,28 @@ beforeEach(() => {
 });
 
 describe('runs page', () => {
+  it('loads the next page of runs with Load more, kept while a status filter is on', async () => {
+    const tagihan = { id: 'Tg8hN3kP2wQ7mXr4VcB9z', projectId, slug: 'tagihan', name: 'Tagihan', description: '', publishedVersion: 2 };
+    setClient('$agentClient', { listAgents: vi.fn().mockResolvedValue({ agents: [tagihan] }), getAgentConfig: vi.fn().mockResolvedValue({}) });
+    setRoute({ path: '/o/acme/projects/rumah/agents/tagihan/runs', params: { org: 'acme', project: 'rumah', agent: 'tagihan' } });
+    const runOf = (id: string, status: RunStatus) => create(RunSchema, { id, threadId: 'Th7sK2pQ9mXr4LtV8nBcW', status, usage: {}, startedAt: { seconds: 1n } });
+    const c = {
+      listThreads: vi.fn().mockResolvedValue({ threads: [], nextPageToken: '' }),
+      listRuns: vi.fn().mockResolvedValueOnce({ runs: [runOf('Rn2wQ8mX4vZ9tB3nC7kPq', RunStatus.COMPLETED)], nextPageToken: 'r2' }).mockResolvedValue({ runs: [runOf('Rn5tH2kW8pQ3mXv7ZcB4n', RunStatus.FAILED)], nextPageToken: '' }),
+    };
+    setClient('$threadClient', c);
+    const w = await mountPage(RunsPage);
+    await flushPromises();
+    await w.get('select').setValue('failed');
+    const more = w.findAll('button').find(b => b.text() === 'approvals.load_more')!;
+    expect(more.exists()).toBe(true);
+    await more.trigger('click');
+    await flushPromises();
+    expect(c.listRuns).toHaveBeenLastCalledWith({ projectId, agentId: tagihan.id, pageSize: 50, pageToken: 'r2' });
+    expect(w.findAll('tbody tr')).toHaveLength(1);
+    expect(w.findAll('button').some(b => b.text() === 'approvals.load_more')).toBe(false);
+  });
+
   it('lists one sample run per status with its conversation, detail and usage, filtered by status', async () => {
     const w = await mountPage(RunsPage);
     expect(w.get('.badge').text()).toBe('preview.badge');
@@ -58,7 +80,7 @@ describe('runs page', () => {
     setClient('$threadClient', c);
     const w = await mountPage(RunsPage);
     await flushPromises();
-    expect(c.listRuns).toHaveBeenCalledWith({ projectId, agentId: tagihan.id, pageSize: 200 });
+    expect(c.listRuns).toHaveBeenCalledWith({ projectId, agentId: tagihan.id, pageSize: 50 });
     expect(w.find('[role="note"]').exists()).toBe(false);
     expect(w.get('caption').text()).toBe('run.caption');
     const rows = w.findAll('tbody tr');

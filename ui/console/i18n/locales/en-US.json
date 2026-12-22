@@ -1020,6 +1020,7 @@
   "threads.kind_api": "API",
   "threads.kind_try": "Try it",
   "thread.crumb": "Conversation",
+  "thread.load_earlier": "Load earlier messages",
   "thread.photo_placeholder": "Receipt photo (image)",
   "thread.skipped_other": "Skipped",
   "thread.skipped_sender_rate": "Skipped: sender limit",

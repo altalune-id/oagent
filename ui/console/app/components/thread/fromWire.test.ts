@@ -72,9 +72,18 @@ describe('thread wire mapping', () => {
     expect(said).toMatchObject({ kind: 'user', deleted: true, speaker: 'endusers.deleted_person' });
   });
 
+  it('keys items by message seq, so prepending older messages keeps every key', () => {
+    const late = create(ThreadMessageSchema, { seq: 51n, role: 'user', message: { content: 'new' } });
+    const early = create(ThreadMessageSchema, { seq: 50n, role: 'user', message: { content: 'old' } });
+    const before = toItems([late], []).map(i => i.id);
+    const after = toItems([early, late], []).map(i => i.id);
+    expect(after.slice(1)).toEqual(before);
+    expect(new Set(after).size).toBe(after.length);
+  });
+
   it('maps why a channel message was skipped, keeping an unknown reason as skipped', () => {
     expect(['', 'stale', 'sender_rate', 'quota'].map(skipReason)).toEqual([undefined, 'stale', 'sender_rate', 'other']);
-    expect(toItems([create(ThreadMessageSchema, { seq: 1n, role: 'user', skipReason: 'stale', message: { content: 'late' } })], [])).toEqual([{ id: 0, kind: 'user', text: 'late', speaker: undefined, skipped: 'stale', at: new Date(0) }]);
+    expect(toItems([create(ThreadMessageSchema, { seq: 1n, role: 'user', skipReason: 'stale', message: { content: 'late' } })], [])).toEqual([{ id: 100, kind: 'user', text: 'late', speaker: undefined, skipped: 'stale', at: new Date(0) }]);
   });
 
   it('reads text parts, keeps odd tool arguments, and shows an orphan tool result on its own', () => {
@@ -86,10 +95,10 @@ describe('thread wire mapping', () => {
       create(ThreadMessageSchema, { seq: 5n, role: 'assistant' }),
     ], []);
     expect(items).toEqual([
-      { id: 0, kind: 'user', text: 'Hi there', speaker: undefined, at: new Date(0) },
-      { id: 1, kind: 'tool', name: 'a', args: { arguments: 'not json' }, result: undefined, state: 'running' },
-      { id: 2, kind: 'tool', name: 'b', args: {}, result: undefined, state: 'running' },
-      { id: 3, kind: 'tool', name: 'gone', args: {}, result: 'late', state: 'done' },
+      { id: 100, kind: 'user', text: 'Hi there', speaker: undefined, at: new Date(0) },
+      { id: 200, kind: 'tool', name: 'a', args: { arguments: 'not json' }, result: undefined, state: 'running' },
+      { id: 201, kind: 'tool', name: 'b', args: {}, result: undefined, state: 'running' },
+      { id: 300, kind: 'tool', name: 'gone', args: {}, result: 'late', state: 'done' },
     ]);
   });
 

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -763,16 +764,32 @@ func (s *Service) ListThreads(
 	return out, s.errOrReport(ctx, "run: list threads", err)
 }
 
-// ThreadSummary loads a thread with its counts.
+// ThreadSummary loads a thread with its counts and the totals of all its runs.
 func (s *Service) ThreadSummary(ctx context.Context, threadID uuid.UUID) (*ThreadSummary, error) {
 	out, err := s.store.ThreadSummary(ctx, threadID)
-	return out, s.errOrReport(ctx, "run: thread summary", err)
+	if err != nil {
+		return nil, s.errOrReport(ctx, "run: thread summary", err)
+	}
+	runs, err := s.store.ListRuns(ctx, threadID, Cursor{}, math.MaxInt32)
+	if err != nil {
+		return nil, s.errOrReport(ctx, "run: thread totals", err)
+	}
+	for i := range runs {
+		out.Totals.Add(&runs[i])
+	}
+	return out, nil
 }
 
 // ThreadMessages lists a thread's messages after afterSeq, oldest first.
 func (s *Service) ThreadMessages(ctx context.Context, threadID uuid.UUID, afterSeq int64, limit int) ([]Message, error) {
 	out, err := s.store.ThreadMessages(ctx, threadID, afterSeq, limit)
 	return out, s.errOrReport(ctx, "run: thread messages", err)
+}
+
+// ThreadMessagesBefore lists a thread's newest messages before beforeSeq, oldest first.
+func (s *Service) ThreadMessagesBefore(ctx context.Context, threadID uuid.UUID, beforeSeq int64, limit int) ([]Message, error) {
+	out, err := s.store.ThreadMessagesBefore(ctx, threadID, beforeSeq, limit)
+	return out, s.errOrReport(ctx, "run: thread messages before", err)
 }
 
 // ListAgentRuns lists an agent's runs across its threads, newest first.

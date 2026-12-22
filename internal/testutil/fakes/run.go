@@ -800,6 +800,26 @@ func (f *RunStore) ThreadMessages(ctx context.Context, threadID uuid.UUID, after
 	return out, nil
 }
 
+// ThreadMessagesBefore implements run.Store.
+func (f *RunStore) ThreadMessagesBefore(ctx context.Context, threadID uuid.UUID, beforeSeq int64, limit int) ([]run.Message, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if _, err := f.thread(ctx, threadID); err != nil {
+		if run.IsThreadNotFoundError(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	var out []run.Message
+	for _, m := range f.Messages {
+		if m.ThreadID == threadID && m.Seq < beforeSeq {
+			out = append(out, m)
+		}
+	}
+	slices.SortFunc(out, func(a, b run.Message) int { return cmp.Compare(a.Seq, b.Seq) })
+	return out[max(len(out)-max(limit, 1), 0):], nil
+}
+
 // ResolveThread implements run.Store; like the Postgres resolver it needs no tenant.
 func (f *RunStore) ResolveThread(_ context.Context, publicID string) (run.Ref, error) {
 	f.mu.Lock()
@@ -849,6 +869,7 @@ func (f *RunStore) summary(id uuid.UUID, th *RunThread) run.ThreadSummary {
 	for _, m := range f.Messages {
 		if m.ThreadID == id {
 			out.Messages++
+			out.LastSeq = max(out.LastSeq, m.Seq)
 		}
 	}
 	return out
@@ -886,7 +907,7 @@ func (f *RunStore) ListThreads(
 		}
 		sum := f.summary(id, th)
 		if before(after, sum.LastActivityAt, sum.PublicID) {
-			sum.Messages, sum.Runs = 0, 0
+			sum.Messages, sum.Runs, sum.LastSeq = 0, 0, 0
 			out = append(out, sum)
 		}
 	}

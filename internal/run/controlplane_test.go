@@ -414,3 +414,63 @@ func TestThreadService_RunShowsWebSearchCalls(t *testing.T) {
 	assert.Equal(t, int64(4), one.Msg.GetRun().GetUsage().GetWebSearchCalls())
 	assert.Equal(t, int64(100+20_000), one.Msg.GetRun().GetCostMicros(), "the run cost includes the search calls")
 }
+
+func TestListThreadMessages_PagesBackFromTheNewest(t *testing.T) {
+	w := newCPWorld(t)
+	ctx := member(w.org)
+	tc := tenant.Into(context.Background(), tenant.Context{OrgID: w.org, ProjectID: w.project})
+	for _, text := range []string{"two", "three", "four"} {
+		_, err := w.store.AppendMessage(tc, w.thrd, run.Message{Role: run.RoleUser, Body: json.RawMessage(`{"role":"user","content":"` + text + `"}`), Status: run.MessagePending})
+		require.NoError(t, err)
+	}
+	got, err := w.cp.GetThread(ctx, connect.NewRequest(&threadv1.GetThreadRequest{ThreadId: w.tPub}))
+	require.NoError(t, err)
+	last := got.Msg.GetThread().GetLastSeq()
+	require.Equal(t, int64(4), last)
+
+	seqs := func(m *threadv1.ListThreadMessagesResponse) []int64 {
+		var out []int64
+		for _, msg := range m.GetMessages() {
+			out = append(out, msg.GetSeq())
+		}
+		return out
+	}
+	page, err := w.cp.ListThreadMessages(ctx, connect.NewRequest(&threadv1.ListThreadMessagesRequest{ThreadId: w.tPub, BeforeSeq: last + 1, Limit: 2}))
+	require.NoError(t, err)
+	assert.Equal(t, []int64{3, 4}, seqs(page.Msg), "the newest page, oldest first")
+	page, err = w.cp.ListThreadMessages(ctx, connect.NewRequest(&threadv1.ListThreadMessagesRequest{ThreadId: w.tPub, BeforeSeq: 3, Limit: 2}))
+	require.NoError(t, err)
+	assert.Equal(t, []int64{1, 2}, seqs(page.Msg))
+	page, err = w.cp.ListThreadMessages(ctx, connect.NewRequest(&threadv1.ListThreadMessagesRequest{ThreadId: w.tPub, BeforeSeq: 1}))
+	require.NoError(t, err)
+	assert.Empty(t, page.Msg.GetMessages(), "nothing before the first message")
+}
+
+func TestGetThread_TotalsEveryRun(t *testing.T) {
+	w := newCPWorld(t)
+	ctx := member(w.org)
+	price := int64(3_000_000)
+	w.running.Usage = run.Usage{InputTokens: 1_000_000, OutputTokens: 10}
+	w.running.Prices = &run.Prices{Input: &price, Output: &price}
+	unpriced := run.New(w.org, w.project, w.thrd, uuid.New(), time.Now())
+	unpriced.Usage = run.Usage{InputTokens: 5, Estimated: true}
+	w.store.Runs[unpriced.ID] = unpriced
+	for range 250 {
+		r := run.New(w.org, w.project, w.thrd, uuid.New(), time.Now())
+		r.Usage = run.Usage{OutputTokens: 1}
+		r.Prices = &run.Prices{Output: &price}
+		w.store.Runs[r.ID] = r
+	}
+
+	got, err := w.cp.GetThread(ctx, connect.NewRequest(&threadv1.GetThreadRequest{ThreadId: w.tPub}))
+	require.NoError(t, err)
+	th := got.Msg.GetThread()
+	assert.Equal(t, int64(252), th.GetRunCount())
+	assert.Equal(t, int64(1_000_005), th.GetUsage().GetInputTokens())
+	assert.Equal(t, int64(260), th.GetUsage().GetOutputTokens(), "every run counts, past the 200 a runs page holds")
+	assert.True(t, th.GetUsage().GetEstimated())
+	want, _ := run.Cost(w.running.Usage, w.running.Prices)
+	one, _ := run.Cost(run.Usage{OutputTokens: 1}, &run.Prices{Output: &price})
+	assert.Equal(t, want+250*one, th.GetCostMicros(), "each run priced the way its own row is")
+	assert.Equal(t, int64(1), th.GetUnpricedRunCount())
+}

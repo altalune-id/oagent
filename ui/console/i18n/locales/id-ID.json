@@ -1020,6 +1020,7 @@
   "threads.kind_api": "API",
   "threads.kind_try": "Coba",
   "thread.crumb": "Percakapan",
+  "thread.load_earlier": "Muat pesan sebelumnya",
   "thread.photo_placeholder": "Foto struk (gambar)",
   "thread.skipped_other": "Dilewati",
   "thread.skipped_sender_rate": "Dilewati: batas pengirim",

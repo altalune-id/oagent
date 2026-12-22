@@ -439,6 +439,27 @@ func (s *postgresStore) ThreadMessages(ctx context.Context, threadID uuid.UUID, 
 	return toMessages(rows), nil
 }
 
+// ThreadMessagesBefore returns up to limit of the thread's newest messages before beforeSeq, oldest first, pending ones included.
+func (s *postgresStore) ThreadMessagesBefore(ctx context.Context, threadID uuid.UUID, beforeSeq int64, limit int) ([]Message, error) {
+	tc, err := tenant.From(ctx)
+	if err != nil {
+		return nil, err
+	}
+	m := s.messages
+	stmt := postgres.SELECT(m.AllColumns).FROM(m).
+		WHERE(m.ThreadID.EQ(postgres.UUID(threadID)).
+			AND(m.OrgID.EQ(postgres.UUID(tc.OrgID))).
+			AND(m.Seq.LT(postgres.Int(beforeSeq)))).
+		ORDER_BY(m.Seq.DESC()).
+		LIMIT(int64(max(limit, 1)))
+	var rows []messageRow
+	if err := db.Read(ctx, s.pool, func(q qrm.DB) error { return stmt.QueryContext(ctx, q, &rows) }); err != nil && !db.IsNoRows(err) {
+		return nil, fmt.Errorf("run.postgres: ThreadMessagesBefore: %w", err)
+	}
+	slices.Reverse(rows)
+	return toMessages(rows), nil
+}
+
 // ResolveThread finds a thread by public id across tenants; every later read is scoped to the org it returns.
 func (s *postgresStore) ResolveThread(ctx context.Context, publicID string) (Ref, error) {
 	return s.resolve(ctx, s.resolveThread, publicID, &ThreadNotFoundError{ID: publicID})
@@ -544,15 +565,18 @@ func (s *postgresStore) ThreadSummary(ctx context.Context, threadID uuid.UUID) (
 	var counts struct {
 		Messages int64 `alias:"counts.messages"`
 		Runs     int64 `alias:"counts.runs"`
+		LastSeq  int64 `alias:"counts.last_seq"`
 	}
 	stmt := postgres.SELECT(
 		postgres.SELECT(postgres.COUNT(postgres.STAR)).FROM(m).WHERE(m.ThreadID.EQ(postgres.UUID(threadID))).AS("counts.messages"),
+		postgres.SELECT(postgres.COALESCE(postgres.MAXi(m.Seq), postgres.Int(0))).FROM(m).
+			WHERE(m.ThreadID.EQ(postgres.UUID(threadID))).AS("counts.last_seq"),
 		postgres.SELECT(postgres.COUNT(postgres.STAR)).FROM(r).WHERE(r.ThreadID.EQ(postgres.UUID(threadID))).AS("counts.runs"),
 	)
 	if err := db.Read(ctx, s.pool, func(q qrm.DB) error { return stmt.QueryContext(ctx, q, &counts) }); err != nil {
 		return nil, fmt.Errorf("run.postgres: thread counts: %w", err)
 	}
-	out.Messages, out.Runs = counts.Messages, counts.Runs
+	out.Messages, out.Runs, out.LastSeq = counts.Messages, counts.Runs, counts.LastSeq
 	return &out, nil
 }
 
