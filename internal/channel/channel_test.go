@@ -105,3 +105,42 @@ func TestApply_ApprovalTexts(t *testing.T) {
 	}
 	assert.Equal(t, "{preview}\n\nBalas YA atau TIDAK", c.ApprovalPrompt, "a refused update changes nothing")
 }
+
+func TestNewToken_StartsInSetupWithNoDevice(t *testing.T) {
+	in := input()
+	c, err := channel.NewToken(uuid.New(), uuid.New(), uuid.New(), in, time.Now())
+	require.NoError(t, err)
+	assert.Equal(t, channel.StatusSetup, c.Status)
+	assert.Equal(t, channel.CredentialToken, c.CredentialKind)
+	assert.Empty(t, c.OpenWAOrg)
+	assert.Empty(t, c.OpenWAProject)
+	assert.Empty(t, c.DeviceID)
+	assert.Nil(t, c.DeviceKeySealed)
+
+	_, err = channel.NewToken(uuid.New(), uuid.New(), uuid.New(), channel.Input{BaseURL: "http://wa.internal"}, time.Now())
+	var invalid *channel.InvalidError
+	require.ErrorAs(t, err, &invalid)
+	assert.Equal(t, "base_url", invalid.Field)
+}
+
+func TestApply_SetupRowKeepsItsStatus(t *testing.T) {
+	c, err := channel.NewToken(uuid.New(), uuid.New(), uuid.New(), channel.Input{BaseURL: "https://wa.example.com"}, time.Now())
+	require.NoError(t, err)
+	for _, status := range []string{channel.StatusActive, channel.StatusDisabled} {
+		err := c.Apply(channel.Input{BaseURL: "https://wa.example.com", Status: status}, time.Now())
+		var invalid *channel.InvalidError
+		require.ErrorAs(t, err, &invalid, status)
+		assert.Equal(t, "status", invalid.Field)
+	}
+	require.NoError(t, c.Apply(channel.Input{BaseURL: "https://wa2.example.com"}, time.Now()))
+	assert.Equal(t, channel.StatusSetup, c.Status)
+}
+
+func TestNew_RefusesSetupAsInputStatus(t *testing.T) {
+	in := input()
+	in.Status = channel.StatusSetup
+	_, err := channel.New(uuid.New(), uuid.New(), uuid.New(), in, time.Now())
+	var invalid *channel.InvalidError
+	require.ErrorAs(t, err, &invalid)
+	assert.Equal(t, "status", invalid.Field)
+}

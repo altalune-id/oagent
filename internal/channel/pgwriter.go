@@ -51,10 +51,10 @@ func (s *postgresStore) Insert(ctx context.Context, c *Connection) error {
 	t := s.conns
 	stmt := t.INSERT(t.AllColumns).VALUES(
 		c.ID, c.PublicID, c.OrgID, c.ProjectID, c.AgentID, c.Provider, c.Status, c.BaseURL, c.OpenWAOrg, c.OpenWAProject, c.DeviceID,
-		bytesOrNull(c.SigningPrimarySealed), bytesOrNull(c.SigningSecondarySealed), postgres.Bytea(c.DeviceKeySealed),
+		bytesOrNull(c.SigningPrimarySealed), bytesOrNull(c.SigningSecondarySealed), bytesOrNull(c.DeviceKeySealed),
 		ms(c.QuietWindow), ms(c.QuietMax), c.ReplyFailure, c.ReplyVoice, c.ReplyPhotoUnreadable,
 		textOrNull(c.LastResult), timeOrNull(c.LastResultAt), timeOrNull(c.LastBadSignatureAt), c.CreatedAt.UTC(), c.UpdatedAt.UTC(),
-		c.ApprovalPrompt, c.ApprovalExpired,
+		c.ApprovalPrompt, c.ApprovalExpired, c.CredentialKind, textOrNull(c.WebhookEndpointID),
 	)
 	err = db.Write(ctx, s.pool, func(q qrm.DB) error {
 		_, err := stmt.ExecContext(ctx, q)
@@ -80,11 +80,12 @@ func (s *postgresStore) Update(ctx context.Context, c *Connection) error {
 		t.Status, t.BaseURL, t.OpenwaOrg, t.OpenwaProject, t.DeviceID,
 		t.SigningSecretPrimarySealed, t.SigningSecretSecondarySealed, t.DeviceKeySealed,
 		t.QuietWindowMS, t.QuietMaxMS, t.ReplyFailure, t.ReplyVoice, t.ReplyPhotoUnreadable, t.ApprovalPrompt, t.ApprovalExpired, t.UpdatedAt,
+		t.CredentialKind, t.WebhookEndpointID,
 	).SET(
 		c.Status, c.BaseURL, c.OpenWAOrg, c.OpenWAProject, c.DeviceID,
-		bytesOrNull(c.SigningPrimarySealed), bytesOrNull(c.SigningSecondarySealed), postgres.Bytea(c.DeviceKeySealed),
+		bytesOrNull(c.SigningPrimarySealed), bytesOrNull(c.SigningSecondarySealed), bytesOrNull(c.DeviceKeySealed),
 		ms(c.QuietWindow), ms(c.QuietMax), c.ReplyFailure, c.ReplyVoice, c.ReplyPhotoUnreadable, c.ApprovalPrompt, c.ApprovalExpired,
-		c.UpdatedAt.UTC(),
+		c.UpdatedAt.UTC(), c.CredentialKind, textOrNull(c.WebhookEndpointID),
 	).
 		WHERE(t.ID.EQ(postgres.UUID(c.ID)).AND(t.OrgID.EQ(postgres.UUID(tc.OrgID))))
 	return s.affectOne(ctx, "Update", stmt)

@@ -25,6 +25,56 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// CredentialKind is how oagent authenticates to GOpenWA: a device key, or a sign-in through Othra.
+type CredentialKind int32
+
+const (
+	CredentialKind_CREDENTIAL_KIND_UNSPECIFIED CredentialKind = 0
+	CredentialKind_CREDENTIAL_KIND_KEY         CredentialKind = 1
+	CredentialKind_CREDENTIAL_KIND_TOKEN       CredentialKind = 2
+)
+
+// Enum value maps for CredentialKind.
+var (
+	CredentialKind_name = map[int32]string{
+		0: "CREDENTIAL_KIND_UNSPECIFIED",
+		1: "CREDENTIAL_KIND_KEY",
+		2: "CREDENTIAL_KIND_TOKEN",
+	}
+	CredentialKind_value = map[string]int32{
+		"CREDENTIAL_KIND_UNSPECIFIED": 0,
+		"CREDENTIAL_KIND_KEY":         1,
+		"CREDENTIAL_KIND_TOKEN":       2,
+	}
+)
+
+func (x CredentialKind) Enum() *CredentialKind {
+	p := new(CredentialKind)
+	*p = x
+	return p
+}
+
+func (x CredentialKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CredentialKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_channel_v1_channel_proto_enumTypes[0].Descriptor()
+}
+
+func (CredentialKind) Type() protoreflect.EnumType {
+	return &file_channel_v1_channel_proto_enumTypes[0]
+}
+
+func (x CredentialKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CredentialKind.Descriptor instead.
+func (CredentialKind) EnumDescriptor() ([]byte, []int) {
+	return file_channel_v1_channel_proto_rawDescGZIP(), []int{0}
+}
+
 // ConnectionStatus is what the last verified delivery or provider call showed; WAITING until the first. A bad signature is never a status.
 type ConnectionStatus int32
 
@@ -65,11 +115,11 @@ func (x ConnectionStatus) String() string {
 }
 
 func (ConnectionStatus) Descriptor() protoreflect.EnumDescriptor {
-	return file_channel_v1_channel_proto_enumTypes[0].Descriptor()
+	return file_channel_v1_channel_proto_enumTypes[1].Descriptor()
 }
 
 func (ConnectionStatus) Type() protoreflect.EnumType {
-	return &file_channel_v1_channel_proto_enumTypes[0]
+	return &file_channel_v1_channel_proto_enumTypes[1]
 }
 
 func (x ConnectionStatus) Number() protoreflect.EnumNumber {
@@ -78,7 +128,7 @@ func (x ConnectionStatus) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ConnectionStatus.Descriptor instead.
 func (ConnectionStatus) EnumDescriptor() ([]byte, []int) {
-	return file_channel_v1_channel_proto_rawDescGZIP(), []int{0}
+	return file_channel_v1_channel_proto_rawDescGZIP(), []int{1}
 }
 
 // Connection binds an agent to a GOpenWA device; enabled is the admin switch, separate from the reported status.
@@ -114,9 +164,20 @@ type Connection struct {
 	// approval_prompt is the WhatsApp approval prompt; {preview} is replaced by what the agent asks to do.
 	ApprovalPrompt string `protobuf:"bytes,24,opt,name=approval_prompt,json=approvalPrompt,proto3" json:"approval_prompt,omitempty"`
 	// approval_expired is sent when an approval expires before the requester answers.
-	ApprovalExpired string `protobuf:"bytes,25,opt,name=approval_expired,json=approvalExpired,proto3" json:"approval_expired,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	ApprovalExpired string         `protobuf:"bytes,25,opt,name=approval_expired,json=approvalExpired,proto3" json:"approval_expired,omitempty"`
+	CredentialKind  CredentialKind `protobuf:"varint,26,opt,name=credential_kind,json=credentialKind,proto3,enum=channel.v1.CredentialKind" json:"credential_kind,omitempty"`
+	// needs_device is true while a token connection has signed in but has no device yet.
+	NeedsDevice bool `protobuf:"varint,27,opt,name=needs_device,json=needsDevice,proto3" json:"needs_device,omitempty"`
+	// grant_status is empty for a key connection, else ok or reconnect_needed.
+	GrantStatus string `protobuf:"bytes,28,opt,name=grant_status,json=grantStatus,proto3" json:"grant_status,omitempty"`
+	// grant_reason is why the sign-in needs a reconnect.
+	GrantReason string `protobuf:"bytes,29,opt,name=grant_reason,json=grantReason,proto3" json:"grant_reason,omitempty"`
+	// connected_as is the GOpenWA account the member signed in as: the grant's email, else its subject.
+	ConnectedAs string `protobuf:"bytes,30,opt,name=connected_as,json=connectedAs,proto3" json:"connected_as,omitempty"`
+	// connected_by_id is the public id of the member who signed in.
+	ConnectedById string `protobuf:"bytes,31,opt,name=connected_by_id,json=connectedById,proto3" json:"connected_by_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Connection) Reset() {
@@ -320,6 +381,48 @@ func (x *Connection) GetApprovalPrompt() string {
 func (x *Connection) GetApprovalExpired() string {
 	if x != nil {
 		return x.ApprovalExpired
+	}
+	return ""
+}
+
+func (x *Connection) GetCredentialKind() CredentialKind {
+	if x != nil {
+		return x.CredentialKind
+	}
+	return CredentialKind_CREDENTIAL_KIND_UNSPECIFIED
+}
+
+func (x *Connection) GetNeedsDevice() bool {
+	if x != nil {
+		return x.NeedsDevice
+	}
+	return false
+}
+
+func (x *Connection) GetGrantStatus() string {
+	if x != nil {
+		return x.GrantStatus
+	}
+	return ""
+}
+
+func (x *Connection) GetGrantReason() string {
+	if x != nil {
+		return x.GrantReason
+	}
+	return ""
+}
+
+func (x *Connection) GetConnectedAs() string {
+	if x != nil {
+		return x.ConnectedAs
+	}
+	return ""
+}
+
+func (x *Connection) GetConnectedById() string {
+	if x != nil {
+		return x.ConnectedById
 	}
 	return ""
 }
@@ -1115,7 +1218,9 @@ type GetChannelSettingsResponse struct {
 	ApprovalPrompt       string                 `protobuf:"bytes,8,opt,name=approval_prompt,json=approvalPrompt,proto3" json:"approval_prompt,omitempty"`
 	ApprovalExpired      string                 `protobuf:"bytes,9,opt,name=approval_expired,json=approvalExpired,proto3" json:"approval_expired,omitempty"`
 	// max_quiet_ms caps both quiet times.
-	MaxQuietMs    int32 `protobuf:"varint,10,opt,name=max_quiet_ms,json=maxQuietMs,proto3" json:"max_quiet_ms,omitempty"`
+	MaxQuietMs int32 `protobuf:"varint,10,opt,name=max_quiet_ms,json=maxQuietMs,proto3" json:"max_quiet_ms,omitempty"`
+	// token_connect is true when a connection can sign in to GOpenWA through Othra.
+	TokenConnect  bool `protobuf:"varint,11,opt,name=token_connect,json=tokenConnect,proto3" json:"token_connect,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1220,12 +1325,754 @@ func (x *GetChannelSettingsResponse) GetMaxQuietMs() int32 {
 	return 0
 }
 
+func (x *GetChannelSettingsResponse) GetTokenConnect() bool {
+	if x != nil {
+		return x.TokenConnect
+	}
+	return false
+}
+
+// CreateTokenConnectionRequest starts a connection that signs in to GOpenWA; it has no device until BindConnection.
+type CreateTokenConnectionRequest struct {
+	state                protoimpl.MessageState `protogen:"open.v1"`
+	ProjectId            string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	AgentId              string                 `protobuf:"bytes,2,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
+	BaseUrl              string                 `protobuf:"bytes,3,opt,name=base_url,json=baseUrl,proto3" json:"base_url,omitempty"`
+	QuietWindowMs        *int32                 `protobuf:"varint,4,opt,name=quiet_window_ms,json=quietWindowMs,proto3,oneof" json:"quiet_window_ms,omitempty"`
+	QuietMaxMs           *int32                 `protobuf:"varint,5,opt,name=quiet_max_ms,json=quietMaxMs,proto3,oneof" json:"quiet_max_ms,omitempty"`
+	ReplyFailure         string                 `protobuf:"bytes,6,opt,name=reply_failure,json=replyFailure,proto3" json:"reply_failure,omitempty"`
+	ReplyVoice           string                 `protobuf:"bytes,7,opt,name=reply_voice,json=replyVoice,proto3" json:"reply_voice,omitempty"`
+	ReplyPhotoUnreadable string                 `protobuf:"bytes,8,opt,name=reply_photo_unreadable,json=replyPhotoUnreadable,proto3" json:"reply_photo_unreadable,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *CreateTokenConnectionRequest) Reset() {
+	*x = CreateTokenConnectionRequest{}
+	mi := &file_channel_v1_channel_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateTokenConnectionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateTokenConnectionRequest) ProtoMessage() {}
+
+func (x *CreateTokenConnectionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_channel_v1_channel_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateTokenConnectionRequest.ProtoReflect.Descriptor instead.
+func (*CreateTokenConnectionRequest) Descriptor() ([]byte, []int) {
+	return file_channel_v1_channel_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *CreateTokenConnectionRequest) GetProjectId() string {
+	if x != nil {
+		return x.ProjectId
+	}
+	return ""
+}
+
+func (x *CreateTokenConnectionRequest) GetAgentId() string {
+	if x != nil {
+		return x.AgentId
+	}
+	return ""
+}
+
+func (x *CreateTokenConnectionRequest) GetBaseUrl() string {
+	if x != nil {
+		return x.BaseUrl
+	}
+	return ""
+}
+
+func (x *CreateTokenConnectionRequest) GetQuietWindowMs() int32 {
+	if x != nil && x.QuietWindowMs != nil {
+		return *x.QuietWindowMs
+	}
+	return 0
+}
+
+func (x *CreateTokenConnectionRequest) GetQuietMaxMs() int32 {
+	if x != nil && x.QuietMaxMs != nil {
+		return *x.QuietMaxMs
+	}
+	return 0
+}
+
+func (x *CreateTokenConnectionRequest) GetReplyFailure() string {
+	if x != nil {
+		return x.ReplyFailure
+	}
+	return ""
+}
+
+func (x *CreateTokenConnectionRequest) GetReplyVoice() string {
+	if x != nil {
+		return x.ReplyVoice
+	}
+	return ""
+}
+
+func (x *CreateTokenConnectionRequest) GetReplyPhotoUnreadable() string {
+	if x != nil {
+		return x.ReplyPhotoUnreadable
+	}
+	return ""
+}
+
+type CreateTokenConnectionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Connection    *Connection            `protobuf:"bytes,1,opt,name=connection,proto3" json:"connection,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateTokenConnectionResponse) Reset() {
+	*x = CreateTokenConnectionResponse{}
+	mi := &file_channel_v1_channel_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateTokenConnectionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateTokenConnectionResponse) ProtoMessage() {}
+
+func (x *CreateTokenConnectionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_channel_v1_channel_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateTokenConnectionResponse.ProtoReflect.Descriptor instead.
+func (*CreateTokenConnectionResponse) Descriptor() ([]byte, []int) {
+	return file_channel_v1_channel_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *CreateTokenConnectionResponse) GetConnection() *Connection {
+	if x != nil {
+		return x.Connection
+	}
+	return nil
+}
+
+type ListOpenwaOrgsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListOpenwaOrgsRequest) Reset() {
+	*x = ListOpenwaOrgsRequest{}
+	mi := &file_channel_v1_channel_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListOpenwaOrgsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListOpenwaOrgsRequest) ProtoMessage() {}
+
+func (x *ListOpenwaOrgsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_channel_v1_channel_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListOpenwaOrgsRequest.ProtoReflect.Descriptor instead.
+func (*ListOpenwaOrgsRequest) Descriptor() ([]byte, []int) {
+	return file_channel_v1_channel_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *ListOpenwaOrgsRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type OpenwaOrg struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Slug  string                 `protobuf:"bytes,2,opt,name=slug,proto3" json:"slug,omitempty"`
+	Name  string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	// manager is true when the signed-in member is an owner or admin of the org; only a manager can add the webhook.
+	Manager       bool `protobuf:"varint,4,opt,name=manager,proto3" json:"manager,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OpenwaOrg) Reset() {
+	*x = OpenwaOrg{}
+	mi := &file_channel_v1_channel_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OpenwaOrg) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OpenwaOrg) ProtoMessage() {}
+
+func (x *OpenwaOrg) ProtoReflect() protoreflect.Message {
+	mi := &file_channel_v1_channel_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OpenwaOrg.ProtoReflect.Descriptor instead.
+func (*OpenwaOrg) Descriptor() ([]byte, []int) {
+	return file_channel_v1_channel_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *OpenwaOrg) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *OpenwaOrg) GetSlug() string {
+	if x != nil {
+		return x.Slug
+	}
+	return ""
+}
+
+func (x *OpenwaOrg) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *OpenwaOrg) GetManager() bool {
+	if x != nil {
+		return x.Manager
+	}
+	return false
+}
+
+type ListOpenwaOrgsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Orgs          []*OpenwaOrg           `protobuf:"bytes,1,rep,name=orgs,proto3" json:"orgs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListOpenwaOrgsResponse) Reset() {
+	*x = ListOpenwaOrgsResponse{}
+	mi := &file_channel_v1_channel_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListOpenwaOrgsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListOpenwaOrgsResponse) ProtoMessage() {}
+
+func (x *ListOpenwaOrgsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_channel_v1_channel_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListOpenwaOrgsResponse.ProtoReflect.Descriptor instead.
+func (*ListOpenwaOrgsResponse) Descriptor() ([]byte, []int) {
+	return file_channel_v1_channel_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *ListOpenwaOrgsResponse) GetOrgs() []*OpenwaOrg {
+	if x != nil {
+		return x.Orgs
+	}
+	return nil
+}
+
+type ListOpenwaProjectsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Org           string                 `protobuf:"bytes,2,opt,name=org,proto3" json:"org,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListOpenwaProjectsRequest) Reset() {
+	*x = ListOpenwaProjectsRequest{}
+	mi := &file_channel_v1_channel_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListOpenwaProjectsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListOpenwaProjectsRequest) ProtoMessage() {}
+
+func (x *ListOpenwaProjectsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_channel_v1_channel_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListOpenwaProjectsRequest.ProtoReflect.Descriptor instead.
+func (*ListOpenwaProjectsRequest) Descriptor() ([]byte, []int) {
+	return file_channel_v1_channel_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ListOpenwaProjectsRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ListOpenwaProjectsRequest) GetOrg() string {
+	if x != nil {
+		return x.Org
+	}
+	return ""
+}
+
+type OpenwaProject struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Slug          string                 `protobuf:"bytes,2,opt,name=slug,proto3" json:"slug,omitempty"`
+	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OpenwaProject) Reset() {
+	*x = OpenwaProject{}
+	mi := &file_channel_v1_channel_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OpenwaProject) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OpenwaProject) ProtoMessage() {}
+
+func (x *OpenwaProject) ProtoReflect() protoreflect.Message {
+	mi := &file_channel_v1_channel_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OpenwaProject.ProtoReflect.Descriptor instead.
+func (*OpenwaProject) Descriptor() ([]byte, []int) {
+	return file_channel_v1_channel_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *OpenwaProject) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *OpenwaProject) GetSlug() string {
+	if x != nil {
+		return x.Slug
+	}
+	return ""
+}
+
+func (x *OpenwaProject) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type ListOpenwaProjectsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Projects      []*OpenwaProject       `protobuf:"bytes,1,rep,name=projects,proto3" json:"projects,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListOpenwaProjectsResponse) Reset() {
+	*x = ListOpenwaProjectsResponse{}
+	mi := &file_channel_v1_channel_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListOpenwaProjectsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListOpenwaProjectsResponse) ProtoMessage() {}
+
+func (x *ListOpenwaProjectsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_channel_v1_channel_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListOpenwaProjectsResponse.ProtoReflect.Descriptor instead.
+func (*ListOpenwaProjectsResponse) Descriptor() ([]byte, []int) {
+	return file_channel_v1_channel_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ListOpenwaProjectsResponse) GetProjects() []*OpenwaProject {
+	if x != nil {
+		return x.Projects
+	}
+	return nil
+}
+
+type ListOpenwaDevicesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Project       string                 `protobuf:"bytes,2,opt,name=project,proto3" json:"project,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListOpenwaDevicesRequest) Reset() {
+	*x = ListOpenwaDevicesRequest{}
+	mi := &file_channel_v1_channel_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListOpenwaDevicesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListOpenwaDevicesRequest) ProtoMessage() {}
+
+func (x *ListOpenwaDevicesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_channel_v1_channel_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListOpenwaDevicesRequest.ProtoReflect.Descriptor instead.
+func (*ListOpenwaDevicesRequest) Descriptor() ([]byte, []int) {
+	return file_channel_v1_channel_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ListOpenwaDevicesRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ListOpenwaDevicesRequest) GetProject() string {
+	if x != nil {
+		return x.Project
+	}
+	return ""
+}
+
+type OpenwaDevice struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Phone         string                 `protobuf:"bytes,3,opt,name=phone,proto3" json:"phone,omitempty"`
+	State         string                 `protobuf:"bytes,4,opt,name=state,proto3" json:"state,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OpenwaDevice) Reset() {
+	*x = OpenwaDevice{}
+	mi := &file_channel_v1_channel_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OpenwaDevice) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OpenwaDevice) ProtoMessage() {}
+
+func (x *OpenwaDevice) ProtoReflect() protoreflect.Message {
+	mi := &file_channel_v1_channel_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OpenwaDevice.ProtoReflect.Descriptor instead.
+func (*OpenwaDevice) Descriptor() ([]byte, []int) {
+	return file_channel_v1_channel_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *OpenwaDevice) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *OpenwaDevice) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *OpenwaDevice) GetPhone() string {
+	if x != nil {
+		return x.Phone
+	}
+	return ""
+}
+
+func (x *OpenwaDevice) GetState() string {
+	if x != nil {
+		return x.State
+	}
+	return ""
+}
+
+type ListOpenwaDevicesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Devices       []*OpenwaDevice        `protobuf:"bytes,1,rep,name=devices,proto3" json:"devices,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListOpenwaDevicesResponse) Reset() {
+	*x = ListOpenwaDevicesResponse{}
+	mi := &file_channel_v1_channel_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListOpenwaDevicesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListOpenwaDevicesResponse) ProtoMessage() {}
+
+func (x *ListOpenwaDevicesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_channel_v1_channel_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListOpenwaDevicesResponse.ProtoReflect.Descriptor instead.
+func (*ListOpenwaDevicesResponse) Descriptor() ([]byte, []int) {
+	return file_channel_v1_channel_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *ListOpenwaDevicesResponse) GetDevices() []*OpenwaDevice {
+	if x != nil {
+		return x.Devices
+	}
+	return nil
+}
+
+// BindConnectionRequest pins a signed-in connection to a device from the member's own GOpenWA lists and registers oagent's webhook there.
+type BindConnectionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	OpenwaOrg     string                 `protobuf:"bytes,2,opt,name=openwa_org,json=openwaOrg,proto3" json:"openwa_org,omitempty"`
+	OpenwaProject string                 `protobuf:"bytes,3,opt,name=openwa_project,json=openwaProject,proto3" json:"openwa_project,omitempty"`
+	DeviceId      string                 `protobuf:"bytes,4,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BindConnectionRequest) Reset() {
+	*x = BindConnectionRequest{}
+	mi := &file_channel_v1_channel_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BindConnectionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BindConnectionRequest) ProtoMessage() {}
+
+func (x *BindConnectionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_channel_v1_channel_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BindConnectionRequest.ProtoReflect.Descriptor instead.
+func (*BindConnectionRequest) Descriptor() ([]byte, []int) {
+	return file_channel_v1_channel_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *BindConnectionRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *BindConnectionRequest) GetOpenwaOrg() string {
+	if x != nil {
+		return x.OpenwaOrg
+	}
+	return ""
+}
+
+func (x *BindConnectionRequest) GetOpenwaProject() string {
+	if x != nil {
+		return x.OpenwaProject
+	}
+	return ""
+}
+
+func (x *BindConnectionRequest) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
+type BindConnectionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Connection    *Connection            `protobuf:"bytes,1,opt,name=connection,proto3" json:"connection,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BindConnectionResponse) Reset() {
+	*x = BindConnectionResponse{}
+	mi := &file_channel_v1_channel_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BindConnectionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BindConnectionResponse) ProtoMessage() {}
+
+func (x *BindConnectionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_channel_v1_channel_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BindConnectionResponse.ProtoReflect.Descriptor instead.
+func (*BindConnectionResponse) Descriptor() ([]byte, []int) {
+	return file_channel_v1_channel_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *BindConnectionResponse) GetConnection() *Connection {
+	if x != nil {
+		return x.Connection
+	}
+	return nil
+}
+
 var File_channel_v1_channel_proto protoreflect.FileDescriptor
 
 const file_channel_v1_channel_proto_rawDesc = "" +
 	"\n" +
 	"\x18channel/v1/channel.proto\x12\n" +
-	"channel.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x18mcp/v1/annotations.proto\x1a\x15oagent/v1/rules.proto\"\xdd\a\n" +
+	"channel.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x18mcp/v1/annotations.proto\x1a\x15oagent/v1/rules.proto\"\xd6\t\n" +
 	"\n" +
 	"Connection\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
@@ -1261,7 +2108,13 @@ const file_channel_v1_channel_proto_rawDesc = "" +
 	"\n" +
 	"secret_set\x18\x17 \x01(\bR\tsecretSet\x12'\n" +
 	"\x0fapproval_prompt\x18\x18 \x01(\tR\x0eapprovalPrompt\x12)\n" +
-	"\x10approval_expired\x18\x19 \x01(\tR\x0fapprovalExpired\"\x87\a\n" +
+	"\x10approval_expired\x18\x19 \x01(\tR\x0fapprovalExpired\x12C\n" +
+	"\x0fcredential_kind\x18\x1a \x01(\x0e2\x1a.channel.v1.CredentialKindR\x0ecredentialKind\x12!\n" +
+	"\fneeds_device\x18\x1b \x01(\bR\vneedsDevice\x12!\n" +
+	"\fgrant_status\x18\x1c \x01(\tR\vgrantStatus\x12!\n" +
+	"\fgrant_reason\x18\x1d \x01(\tR\vgrantReason\x12!\n" +
+	"\fconnected_as\x18\x1e \x01(\tR\vconnectedAs\x12&\n" +
+	"\x0fconnected_by_id\x18\x1f \x01(\tR\rconnectedById\"\x87\a\n" +
 	"\x17CreateConnectionRequest\x12+\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\x88\xe42\x01R\tprojectId\x12'\n" +
@@ -1358,7 +2211,7 @@ const file_channel_v1_channel_proto_rawDesc = "" +
 	"\x17DeleteConnectionRequest\x12\x1c\n" +
 	"\x02id\x18\x01 \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\x88\xe42\x01R\x02id\"\x1a\n" +
 	"\x18DeleteConnectionResponse\"\x1b\n" +
-	"\x19GetChannelSettingsRequest\"\xc6\x03\n" +
+	"\x19GetChannelSettingsRequest\"\xeb\x03\n" +
 	"\x1aGetChannelSettingsResponse\x125\n" +
 	"\x17default_openwa_base_url\x18\x01 \x01(\tR\x14defaultOpenwaBaseUrl\x12#\n" +
 	"\rreply_failure\x18\x02 \x01(\tR\freplyFailure\x12\x1f\n" +
@@ -1373,13 +2226,78 @@ const file_channel_v1_channel_proto_rawDesc = "" +
 	"\x10approval_expired\x18\t \x01(\tR\x0fapprovalExpired\x12 \n" +
 	"\fmax_quiet_ms\x18\n" +
 	" \x01(\x05R\n" +
-	"maxQuietMs*\xbf\x01\n" +
+	"maxQuietMs\x12#\n" +
+	"\rtoken_connect\x18\v \x01(\bR\ftokenConnect\"\xc0\x05\n" +
+	"\x1cCreateTokenConnectionRequest\x12+\n" +
+	"\n" +
+	"project_id\x18\x01 \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\x88\xe42\x01R\tprojectId\x12'\n" +
+	"\bagent_id\x18\x02 \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\x88\xe42\x01R\aagentId\x12\x9e\x02\n" +
+	"\bbase_url\x18\x03 \x01(\tB\x82\x02\xbaH\xfe\x01\xba\x01d\n" +
+	"\x1dchannel.base_url.max_len.2048\x1aCthis.trim().size() <= 2048 ? '' : 'must be at most 2048 characters'\xba\x01\x90\x01\n" +
+	"\x17channel.base_url.format\x1authis.trim().matches('^https?://[^\\\\s/?#]+[^\\\\s?#]*$') ? '' : 'must be an http or https URL with no query or fragment'\xc8\x01\x01R\abaseUrl\x127\n" +
+	"\x0fquiet_window_ms\x18\x04 \x01(\x05B\n" +
+	"\xbaH\a\x1a\x05\x18\x90N(\x00H\x00R\rquietWindowMs\x88\x01\x01\x121\n" +
+	"\fquiet_max_ms\x18\x05 \x01(\x05B\n" +
+	"\xbaH\a\x1a\x05\x18\x90N(\x00H\x01R\n" +
+	"quietMaxMs\x88\x01\x01\x12-\n" +
+	"\rreply_failure\x18\x06 \x01(\tB\b\xbaH\x05r\x03\x18\xe8\aR\freplyFailure\x12)\n" +
+	"\vreply_voice\x18\a \x01(\tB\b\xbaH\x05r\x03\x18\xe8\aR\n" +
+	"replyVoice\x12>\n" +
+	"\x16reply_photo_unreadable\x18\b \x01(\tB\b\xbaH\x05r\x03\x18\xe8\aR\x14replyPhotoUnreadableB\x12\n" +
+	"\x10_quiet_window_msB\x0f\n" +
+	"\r_quiet_max_ms\"W\n" +
+	"\x1dCreateTokenConnectionResponse\x126\n" +
+	"\n" +
+	"connection\x18\x01 \x01(\v2\x16.channel.v1.ConnectionR\n" +
+	"connection\"5\n" +
+	"\x15ListOpenwaOrgsRequest\x12\x1c\n" +
+	"\x02id\x18\x01 \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\x88\xe42\x01R\x02id\"]\n" +
+	"\tOpenwaOrg\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04slug\x18\x02 \x01(\tR\x04slug\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x18\n" +
+	"\amanager\x18\x04 \x01(\bR\amanager\"C\n" +
+	"\x16ListOpenwaOrgsResponse\x12)\n" +
+	"\x04orgs\x18\x01 \x03(\v2\x15.channel.v1.OpenwaOrgR\x04orgs\"X\n" +
+	"\x19ListOpenwaProjectsRequest\x12\x1c\n" +
+	"\x02id\x18\x01 \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\x88\xe42\x01R\x02id\x12\x1d\n" +
+	"\x03org\x18\x02 \x01(\tB\v\xbaH\b\xc8\x01\x01r\x03\xb0\x01\x01R\x03org\"G\n" +
+	"\rOpenwaProject\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04slug\x18\x02 \x01(\tR\x04slug\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\"S\n" +
+	"\x1aListOpenwaProjectsResponse\x125\n" +
+	"\bprojects\x18\x01 \x03(\v2\x19.channel.v1.OpenwaProjectR\bprojects\"_\n" +
+	"\x18ListOpenwaDevicesRequest\x12\x1c\n" +
+	"\x02id\x18\x01 \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\x88\xe42\x01R\x02id\x12%\n" +
+	"\aproject\x18\x02 \x01(\tB\v\xbaH\b\xc8\x01\x01r\x03\xb0\x01\x01R\aproject\"^\n" +
+	"\fOpenwaDevice\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
+	"\x05phone\x18\x03 \x01(\tR\x05phone\x12\x14\n" +
+	"\x05state\x18\x04 \x01(\tR\x05state\"O\n" +
+	"\x19ListOpenwaDevicesResponse\x122\n" +
+	"\adevices\x18\x01 \x03(\v2\x18.channel.v1.OpenwaDeviceR\adevices\"\xd5\x01\n" +
+	"\x15BindConnectionRequest\x12\x1c\n" +
+	"\x02id\x18\x01 \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\x88\xe42\x01R\x02id\x12*\n" +
+	"\n" +
+	"openwa_org\x18\x02 \x01(\tB\v\xbaH\b\xc8\x01\x01r\x03\xb0\x01\x01R\topenwaOrg\x122\n" +
+	"\x0eopenwa_project\x18\x03 \x01(\tB\v\xbaH\b\xc8\x01\x01r\x03\xb0\x01\x01R\ropenwaProject\x12>\n" +
+	"\tdevice_id\x18\x04 \x01(\tB!\xbaH\x1e\xc8\x01\x01r\x192\x17^dev_[A-Za-z0-9_-]{16}$R\bdeviceId\"P\n" +
+	"\x16BindConnectionResponse\x126\n" +
+	"\n" +
+	"connection\x18\x01 \x01(\v2\x16.channel.v1.ConnectionR\n" +
+	"connection*e\n" +
+	"\x0eCredentialKind\x12\x1f\n" +
+	"\x1bCREDENTIAL_KIND_UNSPECIFIED\x10\x00\x12\x17\n" +
+	"\x13CREDENTIAL_KIND_KEY\x10\x01\x12\x19\n" +
+	"\x15CREDENTIAL_KIND_TOKEN\x10\x02*\xbf\x01\n" +
 	"\x10ConnectionStatus\x12!\n" +
 	"\x1dCONNECTION_STATUS_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19CONNECTION_STATUS_WAITING\x10\x01\x12\x1f\n" +
 	"\x1bCONNECTION_STATUS_CONNECTED\x10\x02\x12%\n" +
 	"!CONNECTION_STATUS_DEVICE_MISMATCH\x10\x03\x12!\n" +
-	"\x1dCONNECTION_STATUS_KEY_REFUSED\x10\x042\xd3\v\n" +
+	"\x1dCONNECTION_STATUS_KEY_REFUSED\x10\x042\xba\x0f\n" +
 	"\x0eChannelService\x12]\n" +
 	"\x10CreateConnection\x12#.channel.v1.CreateConnectionRequest\x1a$.channel.v1.CreateConnectionResponse\x12\x82\x04\n" +
 	"\rGetConnection\x12 .channel.v1.GetConnectionRequest\x1a!.channel.v1.GetConnectionResponse\"\xab\x03\xca\xf3\x18\xa6\x03\n" +
@@ -1391,7 +2309,12 @@ const file_channel_v1_channel_proto_rawDesc = "" +
 	"\x13SetConnectionSecret\x12&.channel.v1.SetConnectionSecretRequest\x1a'.channel.v1.SetConnectionSecretResponse\x12\x91\x02\n" +
 	"\x10DeleteConnection\x12#.channel.v1.DeleteConnectionRequest\x1a$.channel.v1.DeleteConnectionResponse\"\xb1\x01\xca\xf3\x18\xac\x01\n" +
 	"\x19channel_connection_delete\x12\x86\x01Delete a WhatsApp channel connection by id. Its threads and messages are kept; a new connection for the same chat starts a new thread.\x1a\x02id \x010\x01\x12c\n" +
-	"\x12GetChannelSettings\x12%.channel.v1.GetChannelSettingsRequest\x1a&.channel.v1.GetChannelSettingsResponseB\x97\x01\n" +
+	"\x12GetChannelSettings\x12%.channel.v1.GetChannelSettingsRequest\x1a&.channel.v1.GetChannelSettingsResponse\x12l\n" +
+	"\x15CreateTokenConnection\x12(.channel.v1.CreateTokenConnectionRequest\x1a).channel.v1.CreateTokenConnectionResponse\x12W\n" +
+	"\x0eListOpenwaOrgs\x12!.channel.v1.ListOpenwaOrgsRequest\x1a\".channel.v1.ListOpenwaOrgsResponse\x12c\n" +
+	"\x12ListOpenwaProjects\x12%.channel.v1.ListOpenwaProjectsRequest\x1a&.channel.v1.ListOpenwaProjectsResponse\x12`\n" +
+	"\x11ListOpenwaDevices\x12$.channel.v1.ListOpenwaDevicesRequest\x1a%.channel.v1.ListOpenwaDevicesResponse\x12W\n" +
+	"\x0eBindConnection\x12!.channel.v1.BindConnectionRequest\x1a\".channel.v1.BindConnectionResponseB\x97\x01\n" +
 	"\x0ecom.channel.v1B\fChannelProtoP\x01Z.altalune.id/oagent/gen/go/channel/v1;channelv1\xa2\x02\x03CXX\xaa\x02\n" +
 	"Channel.V1\xca\x02\n" +
 	"Channel\\V1\xe2\x02\x16Channel\\V1\\GPBMetadata\xea\x02\vChannel::V1b\x06proto3"
@@ -1408,57 +2331,87 @@ func file_channel_v1_channel_proto_rawDescGZIP() []byte {
 	return file_channel_v1_channel_proto_rawDescData
 }
 
-var file_channel_v1_channel_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_channel_v1_channel_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_channel_v1_channel_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_channel_v1_channel_proto_msgTypes = make([]protoimpl.MessageInfo, 28)
 var file_channel_v1_channel_proto_goTypes = []any{
-	(ConnectionStatus)(0),               // 0: channel.v1.ConnectionStatus
-	(*Connection)(nil),                  // 1: channel.v1.Connection
-	(*CreateConnectionRequest)(nil),     // 2: channel.v1.CreateConnectionRequest
-	(*CreateConnectionResponse)(nil),    // 3: channel.v1.CreateConnectionResponse
-	(*GetConnectionRequest)(nil),        // 4: channel.v1.GetConnectionRequest
-	(*GetConnectionResponse)(nil),       // 5: channel.v1.GetConnectionResponse
-	(*ListConnectionsRequest)(nil),      // 6: channel.v1.ListConnectionsRequest
-	(*ListConnectionsResponse)(nil),     // 7: channel.v1.ListConnectionsResponse
-	(*UpdateConnectionRequest)(nil),     // 8: channel.v1.UpdateConnectionRequest
-	(*UpdateConnectionResponse)(nil),    // 9: channel.v1.UpdateConnectionResponse
-	(*SetConnectionSecretRequest)(nil),  // 10: channel.v1.SetConnectionSecretRequest
-	(*SetConnectionSecretResponse)(nil), // 11: channel.v1.SetConnectionSecretResponse
-	(*DeleteConnectionRequest)(nil),     // 12: channel.v1.DeleteConnectionRequest
-	(*DeleteConnectionResponse)(nil),    // 13: channel.v1.DeleteConnectionResponse
-	(*GetChannelSettingsRequest)(nil),   // 14: channel.v1.GetChannelSettingsRequest
-	(*GetChannelSettingsResponse)(nil),  // 15: channel.v1.GetChannelSettingsResponse
-	(*timestamppb.Timestamp)(nil),       // 16: google.protobuf.Timestamp
+	(CredentialKind)(0),                   // 0: channel.v1.CredentialKind
+	(ConnectionStatus)(0),                 // 1: channel.v1.ConnectionStatus
+	(*Connection)(nil),                    // 2: channel.v1.Connection
+	(*CreateConnectionRequest)(nil),       // 3: channel.v1.CreateConnectionRequest
+	(*CreateConnectionResponse)(nil),      // 4: channel.v1.CreateConnectionResponse
+	(*GetConnectionRequest)(nil),          // 5: channel.v1.GetConnectionRequest
+	(*GetConnectionResponse)(nil),         // 6: channel.v1.GetConnectionResponse
+	(*ListConnectionsRequest)(nil),        // 7: channel.v1.ListConnectionsRequest
+	(*ListConnectionsResponse)(nil),       // 8: channel.v1.ListConnectionsResponse
+	(*UpdateConnectionRequest)(nil),       // 9: channel.v1.UpdateConnectionRequest
+	(*UpdateConnectionResponse)(nil),      // 10: channel.v1.UpdateConnectionResponse
+	(*SetConnectionSecretRequest)(nil),    // 11: channel.v1.SetConnectionSecretRequest
+	(*SetConnectionSecretResponse)(nil),   // 12: channel.v1.SetConnectionSecretResponse
+	(*DeleteConnectionRequest)(nil),       // 13: channel.v1.DeleteConnectionRequest
+	(*DeleteConnectionResponse)(nil),      // 14: channel.v1.DeleteConnectionResponse
+	(*GetChannelSettingsRequest)(nil),     // 15: channel.v1.GetChannelSettingsRequest
+	(*GetChannelSettingsResponse)(nil),    // 16: channel.v1.GetChannelSettingsResponse
+	(*CreateTokenConnectionRequest)(nil),  // 17: channel.v1.CreateTokenConnectionRequest
+	(*CreateTokenConnectionResponse)(nil), // 18: channel.v1.CreateTokenConnectionResponse
+	(*ListOpenwaOrgsRequest)(nil),         // 19: channel.v1.ListOpenwaOrgsRequest
+	(*OpenwaOrg)(nil),                     // 20: channel.v1.OpenwaOrg
+	(*ListOpenwaOrgsResponse)(nil),        // 21: channel.v1.ListOpenwaOrgsResponse
+	(*ListOpenwaProjectsRequest)(nil),     // 22: channel.v1.ListOpenwaProjectsRequest
+	(*OpenwaProject)(nil),                 // 23: channel.v1.OpenwaProject
+	(*ListOpenwaProjectsResponse)(nil),    // 24: channel.v1.ListOpenwaProjectsResponse
+	(*ListOpenwaDevicesRequest)(nil),      // 25: channel.v1.ListOpenwaDevicesRequest
+	(*OpenwaDevice)(nil),                  // 26: channel.v1.OpenwaDevice
+	(*ListOpenwaDevicesResponse)(nil),     // 27: channel.v1.ListOpenwaDevicesResponse
+	(*BindConnectionRequest)(nil),         // 28: channel.v1.BindConnectionRequest
+	(*BindConnectionResponse)(nil),        // 29: channel.v1.BindConnectionResponse
+	(*timestamppb.Timestamp)(nil),         // 30: google.protobuf.Timestamp
 }
 var file_channel_v1_channel_proto_depIdxs = []int32{
-	0,  // 0: channel.v1.Connection.status:type_name -> channel.v1.ConnectionStatus
-	16, // 1: channel.v1.Connection.last_result_at:type_name -> google.protobuf.Timestamp
-	16, // 2: channel.v1.Connection.last_bad_signature_at:type_name -> google.protobuf.Timestamp
-	16, // 3: channel.v1.Connection.created_at:type_name -> google.protobuf.Timestamp
-	16, // 4: channel.v1.Connection.updated_at:type_name -> google.protobuf.Timestamp
-	1,  // 5: channel.v1.CreateConnectionResponse.connection:type_name -> channel.v1.Connection
-	1,  // 6: channel.v1.GetConnectionResponse.connection:type_name -> channel.v1.Connection
-	1,  // 7: channel.v1.ListConnectionsResponse.connections:type_name -> channel.v1.Connection
-	1,  // 8: channel.v1.UpdateConnectionResponse.connection:type_name -> channel.v1.Connection
-	1,  // 9: channel.v1.SetConnectionSecretResponse.connection:type_name -> channel.v1.Connection
-	2,  // 10: channel.v1.ChannelService.CreateConnection:input_type -> channel.v1.CreateConnectionRequest
-	4,  // 11: channel.v1.ChannelService.GetConnection:input_type -> channel.v1.GetConnectionRequest
-	6,  // 12: channel.v1.ChannelService.ListConnections:input_type -> channel.v1.ListConnectionsRequest
-	8,  // 13: channel.v1.ChannelService.UpdateConnection:input_type -> channel.v1.UpdateConnectionRequest
-	10, // 14: channel.v1.ChannelService.SetConnectionSecret:input_type -> channel.v1.SetConnectionSecretRequest
-	12, // 15: channel.v1.ChannelService.DeleteConnection:input_type -> channel.v1.DeleteConnectionRequest
-	14, // 16: channel.v1.ChannelService.GetChannelSettings:input_type -> channel.v1.GetChannelSettingsRequest
-	3,  // 17: channel.v1.ChannelService.CreateConnection:output_type -> channel.v1.CreateConnectionResponse
-	5,  // 18: channel.v1.ChannelService.GetConnection:output_type -> channel.v1.GetConnectionResponse
-	7,  // 19: channel.v1.ChannelService.ListConnections:output_type -> channel.v1.ListConnectionsResponse
-	9,  // 20: channel.v1.ChannelService.UpdateConnection:output_type -> channel.v1.UpdateConnectionResponse
-	11, // 21: channel.v1.ChannelService.SetConnectionSecret:output_type -> channel.v1.SetConnectionSecretResponse
-	13, // 22: channel.v1.ChannelService.DeleteConnection:output_type -> channel.v1.DeleteConnectionResponse
-	15, // 23: channel.v1.ChannelService.GetChannelSettings:output_type -> channel.v1.GetChannelSettingsResponse
-	17, // [17:24] is the sub-list for method output_type
-	10, // [10:17] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	1,  // 0: channel.v1.Connection.status:type_name -> channel.v1.ConnectionStatus
+	30, // 1: channel.v1.Connection.last_result_at:type_name -> google.protobuf.Timestamp
+	30, // 2: channel.v1.Connection.last_bad_signature_at:type_name -> google.protobuf.Timestamp
+	30, // 3: channel.v1.Connection.created_at:type_name -> google.protobuf.Timestamp
+	30, // 4: channel.v1.Connection.updated_at:type_name -> google.protobuf.Timestamp
+	0,  // 5: channel.v1.Connection.credential_kind:type_name -> channel.v1.CredentialKind
+	2,  // 6: channel.v1.CreateConnectionResponse.connection:type_name -> channel.v1.Connection
+	2,  // 7: channel.v1.GetConnectionResponse.connection:type_name -> channel.v1.Connection
+	2,  // 8: channel.v1.ListConnectionsResponse.connections:type_name -> channel.v1.Connection
+	2,  // 9: channel.v1.UpdateConnectionResponse.connection:type_name -> channel.v1.Connection
+	2,  // 10: channel.v1.SetConnectionSecretResponse.connection:type_name -> channel.v1.Connection
+	2,  // 11: channel.v1.CreateTokenConnectionResponse.connection:type_name -> channel.v1.Connection
+	20, // 12: channel.v1.ListOpenwaOrgsResponse.orgs:type_name -> channel.v1.OpenwaOrg
+	23, // 13: channel.v1.ListOpenwaProjectsResponse.projects:type_name -> channel.v1.OpenwaProject
+	26, // 14: channel.v1.ListOpenwaDevicesResponse.devices:type_name -> channel.v1.OpenwaDevice
+	2,  // 15: channel.v1.BindConnectionResponse.connection:type_name -> channel.v1.Connection
+	3,  // 16: channel.v1.ChannelService.CreateConnection:input_type -> channel.v1.CreateConnectionRequest
+	5,  // 17: channel.v1.ChannelService.GetConnection:input_type -> channel.v1.GetConnectionRequest
+	7,  // 18: channel.v1.ChannelService.ListConnections:input_type -> channel.v1.ListConnectionsRequest
+	9,  // 19: channel.v1.ChannelService.UpdateConnection:input_type -> channel.v1.UpdateConnectionRequest
+	11, // 20: channel.v1.ChannelService.SetConnectionSecret:input_type -> channel.v1.SetConnectionSecretRequest
+	13, // 21: channel.v1.ChannelService.DeleteConnection:input_type -> channel.v1.DeleteConnectionRequest
+	15, // 22: channel.v1.ChannelService.GetChannelSettings:input_type -> channel.v1.GetChannelSettingsRequest
+	17, // 23: channel.v1.ChannelService.CreateTokenConnection:input_type -> channel.v1.CreateTokenConnectionRequest
+	19, // 24: channel.v1.ChannelService.ListOpenwaOrgs:input_type -> channel.v1.ListOpenwaOrgsRequest
+	22, // 25: channel.v1.ChannelService.ListOpenwaProjects:input_type -> channel.v1.ListOpenwaProjectsRequest
+	25, // 26: channel.v1.ChannelService.ListOpenwaDevices:input_type -> channel.v1.ListOpenwaDevicesRequest
+	28, // 27: channel.v1.ChannelService.BindConnection:input_type -> channel.v1.BindConnectionRequest
+	4,  // 28: channel.v1.ChannelService.CreateConnection:output_type -> channel.v1.CreateConnectionResponse
+	6,  // 29: channel.v1.ChannelService.GetConnection:output_type -> channel.v1.GetConnectionResponse
+	8,  // 30: channel.v1.ChannelService.ListConnections:output_type -> channel.v1.ListConnectionsResponse
+	10, // 31: channel.v1.ChannelService.UpdateConnection:output_type -> channel.v1.UpdateConnectionResponse
+	12, // 32: channel.v1.ChannelService.SetConnectionSecret:output_type -> channel.v1.SetConnectionSecretResponse
+	14, // 33: channel.v1.ChannelService.DeleteConnection:output_type -> channel.v1.DeleteConnectionResponse
+	16, // 34: channel.v1.ChannelService.GetChannelSettings:output_type -> channel.v1.GetChannelSettingsResponse
+	18, // 35: channel.v1.ChannelService.CreateTokenConnection:output_type -> channel.v1.CreateTokenConnectionResponse
+	21, // 36: channel.v1.ChannelService.ListOpenwaOrgs:output_type -> channel.v1.ListOpenwaOrgsResponse
+	24, // 37: channel.v1.ChannelService.ListOpenwaProjects:output_type -> channel.v1.ListOpenwaProjectsResponse
+	27, // 38: channel.v1.ChannelService.ListOpenwaDevices:output_type -> channel.v1.ListOpenwaDevicesResponse
+	29, // 39: channel.v1.ChannelService.BindConnection:output_type -> channel.v1.BindConnectionResponse
+	28, // [28:40] is the sub-list for method output_type
+	16, // [16:28] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_channel_v1_channel_proto_init() }
@@ -1468,13 +2421,14 @@ func file_channel_v1_channel_proto_init() {
 	}
 	file_channel_v1_channel_proto_msgTypes[1].OneofWrappers = []any{}
 	file_channel_v1_channel_proto_msgTypes[7].OneofWrappers = []any{}
+	file_channel_v1_channel_proto_msgTypes[15].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_channel_v1_channel_proto_rawDesc), len(file_channel_v1_channel_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   15,
+			NumEnums:      2,
+			NumMessages:   28,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

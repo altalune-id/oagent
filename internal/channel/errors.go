@@ -129,3 +129,79 @@ func IsWebhookURLUnavailableError(err error) bool {
 func (e *WebhookURLUnavailableError) ToAppError() *apperror.AppError {
 	return apperror.New(apperror.CodeConnectionWebhookURLUnavailable, "This server has no public URL for GOpenWA to send to")
 }
+
+// ReconnectNeededError reports a token connection whose sign-in holds no usable token until a member signs in again.
+type ReconnectNeededError struct {
+	Reason string
+	Cause  error
+}
+
+func (e *ReconnectNeededError) Error() string { return "channel: reconnect needed: " + e.Reason }
+
+func (e *ReconnectNeededError) Unwrap() error { return e.Cause }
+
+// IsReconnectNeededError reports whether err's tree contains a *ReconnectNeededError.
+func IsReconnectNeededError(err error) bool {
+	_, ok := errors.AsType[*ReconnectNeededError](err)
+	return ok
+}
+
+// ToAppError maps ReconnectNeededError to its own code with the reason.
+func (e *ReconnectNeededError) ToAppError() *apperror.AppError {
+	return apperror.New(apperror.CodeConnectionReconnectNeeded, "Sign in to GOpenWA again for this connection").
+		WithMeta(map[string]string{"reason": e.Reason}).WithCause(e)
+}
+
+// ManagerRequiredError reports a GOpenWA org where the signed-in person is not an owner or admin.
+type ManagerRequiredError struct{}
+
+func (e *ManagerRequiredError) Error() string {
+	return "channel: an owner or admin of the GOpenWA org is required"
+}
+
+// IsManagerRequiredError reports whether err's tree contains a *ManagerRequiredError.
+func IsManagerRequiredError(err error) bool {
+	_, ok := errors.AsType[*ManagerRequiredError](err)
+	return ok
+}
+
+// ToAppError maps ManagerRequiredError to its own code.
+func (e *ManagerRequiredError) ToAppError() *apperror.AppError {
+	return apperror.New(apperror.CodeConnectionManagerRequired, "Only an owner or admin of the GOpenWA org can connect a number").WithCause(e)
+}
+
+// TokenUnavailableError reports that a fresh access token could not be had right now; the cause stays server-side.
+type TokenUnavailableError struct{ Cause error }
+
+func (e *TokenUnavailableError) Error() string {
+	return "channel: token unavailable: " + errText(e.Cause)
+}
+
+func (e *TokenUnavailableError) Unwrap() error { return e.Cause }
+
+// IsTokenUnavailableError reports whether err's tree contains a *TokenUnavailableError.
+func IsTokenUnavailableError(err error) bool {
+	_, ok := errors.AsType[*TokenUnavailableError](err)
+	return ok
+}
+
+// ToAppError maps TokenUnavailableError to its own code; the cause stays server-side.
+func (e *TokenUnavailableError) ToAppError() *apperror.AppError {
+	return apperror.New(apperror.CodeConnectionTokenUnavailable, "Could not get a fresh token from the sign-in server").WithCause(e)
+}
+
+// AccountUnknownError reports a signed-in person GOpenWA has no account for yet.
+type AccountUnknownError struct{}
+
+func (e *AccountUnknownError) Error() string { return "channel: GOpenWA does not know this account" }
+
+// IsAccountUnknownError reports whether err's tree contains an *AccountUnknownError.
+func IsAccountUnknownError(err error) bool {
+	_, ok := errors.AsType[*AccountUnknownError](err)
+	return ok
+}
+
+// ToAppError maps AccountUnknownError to its own code.
+func (e *AccountUnknownError) ToAppError() *apperror.AppError {
+	return apperror.New(apperror.CodeConnectionAccountUnknown, "GOpenWA does not know your account yet").WithCause(e)
+}

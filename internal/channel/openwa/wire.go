@@ -88,3 +88,123 @@ type message struct {
 type matchedBy struct {
 	Reasons []string `json:"reasons"`
 }
+
+type sendRequest struct {
+	ProjectID string `json:"projectId"`
+	DeviceID  string `json:"deviceId"`
+	To        string `json:"to"`
+	Text      string `json:"text"`
+	ReplyTo   string `json:"replyTo,omitempty"`
+}
+
+type sendResponse struct {
+	Message struct {
+		ID string `json:"id"`
+	} `json:"message"`
+}
+
+type getMessageRequest struct {
+	ProjectID string `json:"projectId"`
+	MessageID string `json:"messageId"`
+}
+
+type getMessageResponse struct {
+	Message struct {
+		DeviceID string `json:"deviceId"`
+		ChatID   string `json:"chatId"`
+	} `json:"message"`
+}
+
+type markReadRequest struct {
+	ProjectID string `json:"projectId"`
+	ChatID    string `json:"chatId"`
+}
+
+type getMediaRequest struct {
+	ProjectID string `json:"projectId"`
+	DeviceID  string `json:"deviceId"`
+	MessageID string `json:"messageId"`
+}
+
+type getMediaResponse struct {
+	Data []byte `json:"data"`
+	Mime string `json:"mime"`
+	max  int64
+}
+
+func (r *getMediaResponse) readLimit() int64 { return r.max }
+
+type listOrgsResponse struct {
+	Orgs []struct {
+		ID      string `json:"id"`
+		Slug    string `json:"slug"`
+		Name    string `json:"name"`
+		Manager bool   `json:"manager"`
+	} `json:"orgs"`
+}
+
+type listProjectsRequest struct {
+	Org string `json:"org"`
+}
+
+type listProjectsResponse struct {
+	Projects []struct {
+		ID   string `json:"id"`
+		Slug string `json:"slug"`
+		Name string `json:"name"`
+	} `json:"projects"`
+}
+
+type listDevicesRequest struct {
+	ProjectID string `json:"projectId"`
+}
+
+type listDevicesResponse struct {
+	Devices []struct {
+		ID    string `json:"id"`
+		Name  string `json:"name"`
+		Phone string `json:"phone"`
+		State string `json:"state"`
+	} `json:"devices"`
+}
+
+type createWebhookRequest struct {
+	ProjectID   string   `json:"projectId"`
+	DeviceID    string   `json:"deviceId"`
+	URL         string   `json:"url"`
+	Description string   `json:"description"`
+	EventTypes  []string `json:"eventTypes"`
+}
+
+type webhookSecretResponse struct {
+	Webhook struct {
+		ID string `json:"id"`
+	} `json:"webhook"`
+	Secret string `json:"secret"`
+}
+
+type listWebhooksRequest struct {
+	ProjectID string `json:"projectId"`
+}
+
+type listWebhooksResponse struct {
+	Webhooks []struct {
+		ID       string `json:"id"`
+		URL      string `json:"url"`
+		DeviceID string `json:"deviceId"`
+	} `json:"webhooks"`
+}
+
+type updateWebhookRequest struct {
+	ProjectID   string   `json:"projectId"`
+	ID          string   `json:"id"`
+	URL         string   `json:"url"`
+	Description string   `json:"description"`
+	EventTypes  []string `json:"eventTypes"`
+	Active      bool     `json:"active"`
+}
+
+type webhookRef struct {
+	ProjectID string `json:"projectId"`
+	ID        string `json:"id"`
+}

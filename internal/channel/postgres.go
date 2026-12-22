@@ -60,6 +60,8 @@ type connRow struct {
 	UpdatedAt              time.Time  `alias:"channel_connections.updated_at"`
 	ApprovalPrompt         string     `alias:"channel_connections.approval_prompt"`
 	ApprovalExpired        string     `alias:"channel_connections.approval_expired"`
+	CredentialKind         string     `alias:"channel_connections.credential_kind"`
+	WebhookEndpointID      *string    `alias:"channel_connections.webhook_endpoint_id"`
 }
 
 func (r *connRow) toConnection() *Connection {
@@ -69,12 +71,15 @@ func (r *connRow) toConnection() *Connection {
 		SigningPrimarySealed: r.SigningPrimarySealed, SigningSecondarySealed: r.SigningSecondarySealed, DeviceKeySealed: r.DeviceKeySealed,
 		QuietWindow: time.Duration(r.QuietWindowMS) * time.Millisecond, QuietMax: time.Duration(r.QuietMaxMS) * time.Millisecond,
 		ReplyFailure: r.ReplyFailure, ReplyVoice: r.ReplyVoice, ReplyPhotoUnreadable: r.ReplyPhotoUnreadable,
-		ApprovalPrompt: r.ApprovalPrompt, ApprovalExpired: r.ApprovalExpired,
+		ApprovalPrompt: r.ApprovalPrompt, ApprovalExpired: r.ApprovalExpired, CredentialKind: r.CredentialKind,
 		LastResultAt: utcPtr(r.LastResultAt), LastBadSignatureAt: utcPtr(r.LastBadSignatureAt),
 		CreatedAt: r.CreatedAt.UTC(), UpdatedAt: r.UpdatedAt.UTC(),
 	}
 	if r.LastResult != nil {
 		c.LastResult = *r.LastResult
+	}
+	if r.WebhookEndpointID != nil {
+		c.WebhookEndpointID = *r.WebhookEndpointID
 	}
 	return c
 }

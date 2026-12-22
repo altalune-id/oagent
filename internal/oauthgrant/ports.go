@@ -2,6 +2,7 @@ package oauthgrant
 
 import (
 	"context"
+	"encoding/json"
 
 	"github.com/google/uuid"
 
@@ -29,4 +30,12 @@ type Enqueuer interface {
 // Finisher attaches a completed connect to its target row, inside the unit of work Complete opens, and returns the target id.
 type Finisher interface {
 	Finish(ctx context.Context, c Connection) (uuid.UUID, error)
+}
+
+// Releaser makes a target's last provider calls with a fresh access token before its refresh token is revoked.
+type Releaser interface {
+	// Snapshot returns what Release needs, read in the unit of work on ctx; nil means a plain revoke.
+	Snapshot(ctx context.Context, t Target) (json.RawMessage, error)
+	// Release runs once; its error is logged and never retried.
+	Release(ctx context.Context, data json.RawMessage, accessToken string) error
 }

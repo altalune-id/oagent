@@ -32,6 +32,8 @@ type ChannelConnections struct {
 	ApprovalExpired              postgres.ColumnString
 	CreatedAt                    postgres.ColumnTimestampz
 	UpdatedAt                    postgres.ColumnTimestampz
+	CredentialKind               postgres.ColumnString
+	WebhookEndpointID            postgres.ColumnString
 
 	AllColumns postgres.ColumnList
 }
@@ -68,11 +70,13 @@ func NewChannelConnections(schema, tablePrefix string) *ChannelConnections {
 		updatedAt                    = postgres.TimestampzColumn("updated_at")
 		approvalPrompt               = postgres.StringColumn("approval_prompt")
 		approvalExpired              = postgres.StringColumn("approval_expired")
+		credentialKind               = postgres.StringColumn("credential_kind")
+		webhookEndpointID            = postgres.StringColumn("webhook_endpoint_id")
 		all                          = postgres.ColumnList{
 			id, publicID, orgID, projectID, agentID, provider, status, baseURL, openwaOrg, openwaProject, deviceID,
 			signingSecretPrimarySealed, signingSecretSecondarySealed, deviceKeySealed, quietWindowMS, quietMaxMS, replyFailure,
 			replyVoice, replyPhotoUnreadable, lastResult, lastResultAt, lastBadSignatureAt, createdAt, updatedAt,
-			approvalPrompt, approvalExpired,
+			approvalPrompt, approvalExpired, credentialKind, webhookEndpointID,
 		}
 	)
 	return &ChannelConnections{
@@ -103,6 +107,8 @@ func NewChannelConnections(schema, tablePrefix string) *ChannelConnections {
 		UpdatedAt:                    updatedAt,
 		ApprovalPrompt:               approvalPrompt,
 		ApprovalExpired:              approvalExpired,
+		CredentialKind:               credentialKind,
+		WebhookEndpointID:            webhookEndpointID,
 		AllColumns:                   all,
 	}
 }

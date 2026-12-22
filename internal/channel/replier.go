@@ -2,6 +2,7 @@ package channel
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"slices"
 	"strconv"
@@ -223,6 +224,10 @@ func (r *Replier) send(ctx context.Context, runID uuid.UUID) error {
 	conn, secrets, err := r.conns.Open(ctx, job.ConnectionID)
 	if IsNotFoundError(err) {
 		log.WarnContext(ctx, "channel: reply skipped; the connection is disabled or gone")
+		return r.store.ReplyEnd(ctx, runID, job.ReplyKind, run.ReplyFailed)
+	}
+	if e, ok := errors.AsType[*ReconnectNeededError](err); ok {
+		log.WarnContext(ctx, "channel: reply skipped; the connection needs a new sign-in", "reason", e.Reason)
 		return r.store.ReplyEnd(ctx, runID, job.ReplyKind, run.ReplyFailed)
 	}
 	if err != nil {

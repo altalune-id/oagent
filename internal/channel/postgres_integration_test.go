@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -385,4 +386,102 @@ func TestService_UpdateStoresTheApprovalTexts(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "{preview}\n\nBalas YA atau TIDAK", got.ApprovalPrompt)
 	assert.Equal(t, "Kedaluwarsa.", got.ApprovalExpired)
+}
+
+func TestPostgres_ChannelCredentialChecks(t *testing.T) {
+	w := newPgWorld(t)
+	s := w.seed(t)
+	table := w.schema + ".channel_connections"
+	cases := map[string]struct{ set, constraint string }{
+		"key row without a key":     {`device_key_sealed = NULL`, "channel_connections_credential_shape"},
+		"token row with a key":      {`credential_kind = 'token'`, "channel_connections_credential_shape"},
+		"setup key row":             {`status = 'setup'`, "channel_connections_setup_shape"},
+		"endpoint on a key row":     {`webhook_endpoint_id = '` + uuid.NewString() + `'`, "channel_connections_webhook_endpoint_shape"},
+		"malformed endpoint id":     {`credential_kind = 'token', device_key_sealed = NULL, webhook_endpoint_id = 'not-a-uuid'`, "channel_connections_webhook_endpoint_format"},
+		"unknown status":            {`status = 'paused'`, "channel_connections_status_check"},
+		"uppercase endpoint format": {`credential_kind = 'token', device_key_sealed = NULL, webhook_endpoint_id = '` + strings.ToUpper(uuid.NewString()) + `'`, "channel_connections_webhook_endpoint_format"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			c, err := create(in(s), w.svc, s.project, s.agent, input(), "whsec_a", "owk_a")
+			require.NoError(t, err)
+			_, err = w.admin.ExecContext(t.Context(), `UPDATE `+table+` SET `+tc.set+` WHERE id = $1`, c.ID)
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tc.constraint)
+		})
+	}
+	t.Run("token row without a key", func(t *testing.T) {
+		c, err := create(in(s), w.svc, s.project, s.agent, input(), "whsec_a", "owk_a")
+		require.NoError(t, err)
+		_, err = w.admin.ExecContext(t.Context(), `UPDATE `+table+` SET credential_kind = 'token', device_key_sealed = NULL, status = 'setup', webhook_endpoint_id = $2 WHERE id = $1`, c.ID, uuid.NewString())
+		require.NoError(t, err)
+	})
+}
+
+func TestPostgres_TokenConnectionRoundTrip(t *testing.T) {
+	w := newPgWorld(t)
+	s := w.seed(t)
+	key, err := create(in(s), w.svc, s.project, s.agent, input(), "whsec_a", "owk_a")
+	require.NoError(t, err)
+	assert.Equal(t, channel.CredentialKey, key.CredentialKind)
+	gotKey, err := w.store.ByID(in(s), key.ID)
+	require.NoError(t, err)
+	assert.Equal(t, channel.CredentialKey, gotKey.CredentialKind)
+	assert.Empty(t, gotKey.WebhookEndpointID)
+	assert.NotEmpty(t, gotKey.DeviceKeySealed)
+
+	tok := *gotKey
+	tok.ID, tok.PublicID = uuid.New(), "tokenconn0000000000001"
+	tok.CredentialKind, tok.DeviceKeySealed, tok.WebhookEndpointID = channel.CredentialToken, nil, uuid.NewString()
+	require.NoError(t, w.store.Insert(in(s), &tok))
+	got, err := w.store.ByID(in(s), tok.ID)
+	require.NoError(t, err)
+	assert.Equal(t, channel.CredentialToken, got.CredentialKind)
+	assert.Equal(t, tok.WebhookEndpointID, got.WebhookEndpointID)
+	assert.Nil(t, got.DeviceKeySealed)
+
+	got.WebhookEndpointID = uuid.NewString()
+	require.NoError(t, w.store.Update(in(s), got))
+	again, err := w.store.ByID(in(s), tok.ID)
+	require.NoError(t, err)
+	assert.Equal(t, got.WebhookEndpointID, again.WebhookEndpointID)
+
+	again.WebhookEndpointID = ""
+	require.NoError(t, w.store.Update(in(s), again))
+	cleared, err := w.store.ByID(in(s), tok.ID)
+	require.NoError(t, err)
+	assert.Empty(t, cleared.WebhookEndpointID)
+}
+
+func TestPostgres_TokenToKeyRollsBack(t *testing.T) {
+	w := newPgWorld(t)
+	s := w.seed(t)
+	grants := &fakes.ChannelGrants{Token: "at-1"}
+	registrar := &fakes.ChannelRegistrar{
+		OrgList:     []channel.ProviderOrg{{ID: wOrg}},
+		ProjectList: []channel.ProviderProject{{ID: wProject}},
+		DeviceList:  []channel.ProviderDevice{{ID: wDevice}},
+		Endpoint:    channel.Endpoint{ID: wEndpoint, Secret: "whsec_one"},
+	}
+	svc := channel.NewService(w.store, db.NewTransactor(w.pool), w.refs, apperror.NewReporter(nil, false).Unexpected).
+		WithSealer(w.sl).WithPublisher(w.pub).WithGrants(grants).WithRegistrar(registrar)
+	c, err := svc.CreateToken(in(s), s.project, s.agent, channel.Input{BaseURL: "https://wa.example"})
+	require.NoError(t, err)
+	c, err = svc.Bind(in(s), c.ID, channel.BindInput{OpenWAOrg: wOrg, OpenWAProject: wProject, DeviceID: wDevice, WebhookURL: wHooksURL})
+	require.NoError(t, err)
+
+	grants.DeleteErr = errors.New("grant store down")
+	key := "owk_new"
+	_, err = svc.Update(in(s), c.ID, channel.Input{BaseURL: c.BaseURL, OpenWAOrg: c.OpenWAOrg, OpenWAProject: c.OpenWAProject, DeviceID: c.DeviceID}, &key)
+	require.Error(t, err)
+
+	var kind string
+	var sealed []byte
+	var endpoint *string
+	require.NoError(t, w.admin.QueryRowContext(t.Context(),
+		`SELECT credential_kind, device_key_sealed, webhook_endpoint_id FROM `+w.schema+`.channel_connections WHERE id = $1`, c.ID).Scan(&kind, &sealed, &endpoint))
+	assert.Equal(t, channel.CredentialToken, kind)
+	assert.Nil(t, sealed)
+	require.NotNil(t, endpoint)
+	assert.Equal(t, wEndpoint, *endpoint)
 }

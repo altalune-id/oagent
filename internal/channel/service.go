@@ -2,8 +2,10 @@ package channel
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,6 +15,7 @@ import (
 	"altalune.id/oagent/internal/kernel/db"
 	"altalune.id/oagent/internal/kernel/events"
 	"altalune.id/oagent/internal/kernel/tenant"
+	"altalune.id/oagent/internal/oauthgrant"
 	"altalune.id/oagent/scheduler"
 	"altalune.id/oagent/sealer"
 )
@@ -27,6 +30,8 @@ type Service struct {
 	refs         Refs
 	allowPrivate bool
 	log          *slog.Logger
+	grants       Grants
+	registrar    Registrar
 }
 
 // NewService builds a Service over store that names projects and agents in events through refs; it seals nothing until WithSealer.
@@ -54,6 +59,21 @@ func (s *Service) WithAllowPrivateHosts(allow bool) *Service {
 	s.allowPrivate = allow
 	return s
 }
+
+// WithGrants keeps token connections' OAuth grants in g; only boot's grant wiring calls it, so it stays unset without OIDC.
+func (s *Service) WithGrants(g Grants) *Service {
+	s.grants = g
+	return s
+}
+
+// WithRegistrar sets token connections up on their provider through r.
+func (s *Service) WithRegistrar(r Registrar) *Service {
+	s.registrar = r
+	return s
+}
+
+// TokenConnect reports whether connections can sign in: grants and a registrar are both set.
+func (s *Service) TokenConnect() bool { return s.grants != nil && s.registrar != nil }
 
 // WithLogger logs through l.
 func (s *Service) WithLogger(l *slog.Logger) *Service {
@@ -90,6 +110,182 @@ func (s *Service) Create(ctx context.Context, projectID, agentID uuid.UUID, in I
 	return c, nil
 }
 
+// CreateToken stores agentID's token connection in StatusSetup and emits its event; it has no device until Bind.
+func (s *Service) CreateToken(ctx context.Context, projectID, agentID uuid.UUID, in Input) (*Connection, error) {
+	tc, err := tenant.From(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !s.TokenConnect() {
+		return nil, &InvalidError{Field: "credential"}
+	}
+	if !tokenSchemeAllowed(strings.TrimSpace(in.BaseURL)) {
+		return nil, &InvalidError{Field: "base_url"}
+	}
+	c, err := NewToken(tc.OrgID, projectID, agentID, in, time.Now(), AllowPrivateHosts(s.allowPrivate))
+	if err != nil {
+		return nil, err
+	}
+	err = s.uow.RunInTx(ctx, func(ctx context.Context) error {
+		if err := s.store.Insert(ctx, c); err != nil {
+			return err
+		}
+		return s.publish(ctx, events.ChannelConnectionCreated, c)
+	})
+	if err != nil {
+		return nil, s.errOrReport(ctx, "channel: create token", err)
+	}
+	return c, nil
+}
+
+// Finish implements oauthgrant.Finisher: it returns the target connection's id, switching a key connection to a token one.
+func (s *Service) Finish(ctx context.Context, c oauthgrant.Connection) (uuid.UUID, error) {
+	ref, err := s.store.Resolve(ctx, c.Target.Ref)
+	if IsNotFoundError(err) || (err == nil && (ref.OrgID != c.OrgID || ref.ProjectID != c.ProjectID)) {
+		return uuid.Nil, &oauthgrant.ConnectRefusedError{Reason: oauthgrant.RefusedFailed}
+	}
+	if err != nil {
+		return uuid.Nil, s.errOrReport(ctx, "channel: finish", err)
+	}
+	conn, err := s.store.ByID(ctx, ref.ID)
+	if err != nil {
+		return uuid.Nil, s.errOrReport(ctx, "channel: finish", err)
+	}
+	if c.Resource != APIResource(conn.BaseURL) {
+		return uuid.Nil, &oauthgrant.ConnectRefusedError{Reason: oauthgrant.RefusedResourceMismatch}
+	}
+	if conn.CredentialKind == CredentialKey {
+		conn.CredentialKind, conn.DeviceKeySealed, conn.UpdatedAt = CredentialToken, nil, time.Now().UTC()
+		if err := s.store.Update(ctx, conn); err != nil {
+			return uuid.Nil, s.errOrReport(ctx, "channel: finish", err)
+		}
+		if err := s.publish(ctx, events.ChannelConnectionUpdated, conn); err != nil {
+			return uuid.Nil, s.errOrReport(ctx, "channel: finish", err)
+		}
+	}
+	return conn.ID, nil
+}
+
+func (s *Service) tokenConn(ctx context.Context, id uuid.UUID) (*Connection, string, error) {
+	c, err := s.Get(ctx, id)
+	if err != nil {
+		return nil, "", err
+	}
+	if c.CredentialKind != CredentialToken || !s.TokenConnect() {
+		return nil, "", &InvalidError{Field: "credential"}
+	}
+	token, err := s.deviceKey(ctx, c)
+	if err != nil {
+		return nil, "", s.errOrReport(ctx, "channel: token", err)
+	}
+	return c, token, nil
+}
+
+func (s *Service) pickerErr(ctx context.Context, message string, err error) error {
+	if IsKeyRefusedError(err) {
+		return &AccountUnknownError{}
+	}
+	return s.errOrReport(ctx, message, err)
+}
+
+// Orgs lists the GOpenWA orgs of the person who signed in for a token connection.
+func (s *Service) Orgs(ctx context.Context, id uuid.UUID) ([]ProviderOrg, error) {
+	c, token, err := s.tokenConn(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	out, err := s.registrar.Orgs(ctx, *c, token)
+	return out, s.pickerErr(ctx, "channel: orgs", err)
+}
+
+// Projects lists the person's GOpenWA projects in org.
+func (s *Service) Projects(ctx context.Context, id uuid.UUID, org string) ([]ProviderProject, error) {
+	c, token, err := s.tokenConn(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	out, err := s.registrar.Projects(ctx, *c, token, org)
+	return out, s.pickerErr(ctx, "channel: projects", err)
+}
+
+// Devices lists the person's GOpenWA devices in project.
+func (s *Service) Devices(ctx context.Context, id uuid.UUID, project string) ([]ProviderDevice, error) {
+	c, token, err := s.tokenConn(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	out, err := s.registrar.Devices(ctx, *c, token, project)
+	return out, s.pickerErr(ctx, "channel: devices", err)
+}
+
+// Bind pins a token connection to one of the person's devices and registers its webhook there.
+func (s *Service) Bind(ctx context.Context, id uuid.UUID, in BindInput) (*Connection, error) {
+	c, token, err := s.tokenConn(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.checkPins(ctx, c, token, in); err != nil {
+		return nil, err
+	}
+	if c.WebhookEndpointID != "" && (c.OpenWAProject != in.OpenWAProject || c.DeviceID != in.DeviceID) {
+		if err := s.registrar.DeleteWebhook(ctx, c.BaseURL, c.OpenWAProject, c.WebhookEndpointID, token); err != nil {
+			return nil, s.pickerErr(ctx, "channel: bind", err)
+		}
+	}
+	next := *c
+	next.OpenWAOrg, next.OpenWAProject, next.DeviceID = in.OpenWAOrg, in.OpenWAProject, in.DeviceID
+	ep, err := s.registrar.RegisterWebhook(ctx, next, token, in.WebhookURL)
+	if err != nil {
+		return nil, s.pickerErr(ctx, "channel: bind", err)
+	}
+	out, err := s.change(ctx, id, func(_ context.Context, c *Connection) error {
+		c.OpenWAOrg, c.OpenWAProject, c.DeviceID, c.WebhookEndpointID = next.OpenWAOrg, next.OpenWAProject, next.DeviceID, ep.ID
+		c.SigningSecondarySealed = nil
+		sealed, err := seal(s.sealer, c, slotPrimary, ep.Secret)
+		if err != nil {
+			return &SecretsUnavailableError{Cause: err}
+		}
+		c.SigningPrimarySealed = sealed
+		if c.Status == StatusSetup {
+			c.Status = StatusActive
+		}
+		c.UpdatedAt = time.Now().UTC()
+		return nil
+	}, nil)
+	if err != nil {
+		if derr := s.registrar.DeleteWebhook(ctx, next.BaseURL, next.OpenWAProject, ep.ID, token); derr != nil {
+			s.log.WarnContext(ctx, "channel: webhook not removed after a failed bind", "connection", c.PublicID, "err", derr.Error())
+		}
+		return nil, err
+	}
+	return out, nil
+}
+
+func (s *Service) checkPins(ctx context.Context, c *Connection, token string, in BindInput) error {
+	orgs, err := s.registrar.Orgs(ctx, *c, token)
+	if err != nil {
+		return s.pickerErr(ctx, "channel: bind", err)
+	}
+	if !slices.ContainsFunc(orgs, func(o ProviderOrg) bool { return o.ID == in.OpenWAOrg }) {
+		return &InvalidError{Field: "openwa_org"}
+	}
+	projects, err := s.registrar.Projects(ctx, *c, token, in.OpenWAOrg)
+	if err != nil {
+		return s.pickerErr(ctx, "channel: bind", err)
+	}
+	if !slices.ContainsFunc(projects, func(p ProviderProject) bool { return p.ID == in.OpenWAProject }) {
+		return &InvalidError{Field: "openwa_project"}
+	}
+	devices, err := s.registrar.Devices(ctx, *c, token, in.OpenWAProject)
+	if err != nil {
+		return s.pickerErr(ctx, "channel: bind", err)
+	}
+	if !slices.ContainsFunc(devices, func(d ProviderDevice) bool { return d.ID == in.DeviceID }) {
+		return &InvalidError{Field: "device_id"}
+	}
+	return nil
+}
+
 // Get loads a connection of the bound org.
 func (s *Service) Get(ctx context.Context, id uuid.UUID) (*Connection, error) {
 	c, err := s.store.ByID(ctx, id)
@@ -104,9 +300,15 @@ func (s *Service) List(ctx context.Context, projectID uuid.UUID) ([]*Connection,
 
 // Update replaces a connection's settings; a nil deviceKey keeps the stored key, which a new base URL or device refuses.
 func (s *Service) Update(ctx context.Context, id uuid.UUID, in Input, deviceKey *string) (*Connection, error) {
-	return s.change(ctx, id, func(c *Connection) error {
-		oldBase, oldDevice := c.BaseURL, c.DeviceID
+	var toKey bool
+	edit := func(ctx context.Context, c *Connection) error {
+		oldBase, oldDevice, wasToken := c.BaseURL, c.DeviceID, c.CredentialKind == CredentialToken
 		if err := c.Apply(in, time.Now(), AllowPrivateHosts(s.allowPrivate)); err != nil {
+			return err
+		}
+		if wasToken {
+			var err error
+			toKey, err = s.updateToken(ctx, c, oldBase, oldDevice, deviceKey)
 			return err
 		}
 		// SECURITY: the stored key never goes to a new address; whoever moves the connection supplies the key for it.
@@ -126,7 +328,42 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, in Input, deviceKey 
 		}
 		c.DeviceKeySealed = sealed
 		return nil
-	})
+	}
+	after := func(ctx context.Context) error {
+		if toKey && s.grants != nil {
+			return s.grants.Delete(ctx, oauthgrant.Target{Kind: oauthgrant.TargetChannelConnection, ID: id})
+		}
+		return nil
+	}
+	return s.change(ctx, id, edit, after)
+}
+
+func (s *Service) updateToken(ctx context.Context, c *Connection, oldBase, oldDevice string, deviceKey *string) (toKey bool, err error) {
+	if deviceKey != nil {
+		if c.Status == StatusSetup {
+			return false, &InvalidError{Field: "credential"}
+		}
+		key := strings.TrimSpace(*deviceKey)
+		if key == "" {
+			return false, &SecretRequiredError{}
+		}
+		sealed, err := seal(s.sealer, c, slotDeviceKey, key)
+		if err != nil {
+			return false, &SecretsUnavailableError{Cause: err}
+		}
+		c.CredentialKind, c.DeviceKeySealed, c.WebhookEndpointID = CredentialKey, sealed, ""
+		return true, nil
+	}
+	if c.BaseURL == oldBase && c.DeviceID == oldDevice {
+		return false, nil
+	}
+	if s.grants != nil {
+		if err := s.grants.Revoke(ctx, target(c), oauthgrant.ReasonURLChanged); err != nil {
+			return false, err
+		}
+	}
+	c.WebhookEndpointID = ""
+	return false, nil
 }
 
 // SetSecret makes newSecret the primary signing secret; the old one stays as secondary unless dropPrevious.
@@ -135,7 +372,10 @@ func (s *Service) SetSecret(ctx context.Context, id uuid.UUID, newSecret string,
 	if newSecret == "" {
 		return nil, &SecretRequiredError{}
 	}
-	return s.change(ctx, id, func(c *Connection) error {
+	return s.change(ctx, id, func(_ context.Context, c *Connection) error {
+		if c.CredentialKind == CredentialToken {
+			return &InvalidError{Field: "credential"}
+		}
 		c.SigningSecondarySealed = nil
 		if len(c.SigningPrimarySealed) > 0 && !dropPrevious {
 			old, err := open(s.sealer, c, slotPrimary, c.SigningPrimarySealed)
@@ -152,22 +392,29 @@ func (s *Service) SetSecret(ctx context.Context, id uuid.UUID, newSecret string,
 		}
 		c.UpdatedAt = time.Now().UTC()
 		return nil
-	})
+	}, nil)
 }
 
 // NOTE: one unit of work, so the change and its event commit together or not at all.
-func (s *Service) change(ctx context.Context, id uuid.UUID, edit func(*Connection) error) (*Connection, error) {
+func (s *Service) change(
+	ctx context.Context, id uuid.UUID, edit func(ctx context.Context, c *Connection) error, after func(ctx context.Context) error,
+) (*Connection, error) {
 	var out *Connection
 	err := s.uow.RunInTx(ctx, func(ctx context.Context) error {
 		c, err := s.store.ByID(ctx, id)
 		if err != nil {
 			return err
 		}
-		if err := edit(c); err != nil {
+		if err := edit(ctx, c); err != nil {
 			return err
 		}
 		if err := s.store.Update(ctx, c); err != nil {
 			return err
+		}
+		if after != nil {
+			if err := after(ctx); err != nil {
+				return err
+			}
 		}
 		out = c
 		return s.publish(ctx, events.ChannelConnectionUpdated, c)
@@ -184,6 +431,11 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 		c, err := s.store.ByID(ctx, id)
 		if err != nil {
 			return err
+		}
+		if c.CredentialKind == CredentialToken && s.grants != nil {
+			if err := s.grants.Delete(ctx, target(c)); err != nil {
+				return err
+			}
 		}
 		if err := s.store.Delete(ctx, id); err != nil {
 			return err
@@ -223,8 +475,19 @@ func (s *Service) Record(ctx context.Context, id uuid.UUID, result string) error
 
 // OpenSecrets opens a connection's signing secrets, newest first, and its device key.
 func (s *Service) OpenSecrets(ctx context.Context, c *Connection) (Secrets, error) {
+	out, err := s.OpenSigning(ctx, c)
+	if err != nil {
+		return Secrets{}, err
+	}
+	if out.DeviceKey, err = s.deviceKey(ctx, c); err != nil {
+		return Secrets{}, s.errOrReport(ctx, "channel: open secrets", err)
+	}
+	return out, nil
+}
+
+// OpenSigning opens a connection's signing secrets, newest first, and never asks for its credential.
+func (s *Service) OpenSigning(ctx context.Context, c *Connection) (Secrets, error) {
 	var out Secrets
-	var err error
 	if len(c.SigningPrimarySealed) > 0 {
 		primary, perr := open(s.sealer, c, slotPrimary, c.SigningPrimarySealed)
 		if perr != nil {
@@ -239,15 +502,37 @@ func (s *Service) OpenSecrets(ctx context.Context, c *Connection) (Secrets, erro
 		}
 		out.Signing = append(out.Signing, secondary)
 	}
-	if out.DeviceKey, err = s.deviceKey(ctx, c); err != nil {
-		return Secrets{}, s.errOrReport(ctx, "channel: open secrets", err)
-	}
 	return out, nil
 }
 
-// SECURITY: the only place a connection's device key is opened; every provider call asks here, each time.
-func (s *Service) deviceKey(_ context.Context, c *Connection) (string, error) {
-	return open(s.sealer, c, slotDeviceKey, c.DeviceKeySealed)
+// GrantView reads a token connection's grant; it is nil for a key connection, and for any row when grants is nil.
+func (s *Service) GrantView(ctx context.Context, c *Connection) (*oauthgrant.View, error) {
+	if c.CredentialKind != CredentialToken || s.grants == nil {
+		return nil, nil
+	}
+	return s.grants.Find(ctx, target(c))
+}
+
+func target(c *Connection) oauthgrant.Target {
+	return oauthgrant.Target{Kind: oauthgrant.TargetChannelConnection, ID: c.ID}
+}
+
+// SECURITY: the only place a connection's credential is opened; every provider call asks here, each time.
+func (s *Service) deviceKey(ctx context.Context, c *Connection) (string, error) {
+	if c.CredentialKind != CredentialToken {
+		return open(s.sealer, c, slotDeviceKey, c.DeviceKeySealed)
+	}
+	if s.grants == nil {
+		return "", &ReconnectNeededError{Reason: string(oauthgrant.ReasonIssuerChanged)}
+	}
+	token, err := s.grants.AccessToken(ctx, target(c), APIResource(c.BaseURL))
+	if e, ok := errors.AsType[*oauthgrant.ReconnectNeededError](err); ok {
+		return "", &ReconnectNeededError{Reason: string(e.Reason), Cause: err}
+	}
+	if err != nil {
+		return "", &TokenUnavailableError{Cause: err}
+	}
+	return token, nil
 }
 
 func (s *Service) publish(ctx context.Context, t events.Type, c *Connection) error {
@@ -279,7 +564,8 @@ func (s *Service) publish(ctx context.Context, t events.Type, c *Connection) err
 }
 
 func (s *Service) errOrReport(ctx context.Context, message string, err error) error {
-	if err == nil || IsNotFoundError(err) || IsInvalidError(err) || IsSecretRequiredError(err) {
+	if err == nil || IsNotFoundError(err) || IsInvalidError(err) || IsSecretRequiredError(err) || IsReconnectNeededError(err) ||
+		IsManagerRequiredError(err) || IsTokenUnavailableError(err) || IsAccountUnknownError(err) {
 		return err
 	}
 	if IsSecretsUnavailableError(err) || IsProviderUnavailableError(err) {

@@ -71,7 +71,7 @@ func mcpRegistry(svcs *Services) *rootmcp.Registry {
 		permission.For, validate)
 	mcpserverv1mcp.RegisterMcpServerServiceTools(registry, mcpserver.NewControlPlane(svcs.MCPServers, refs), permission.For, validate)
 	knowledgev1mcp.RegisterKnowledgeServiceTools(registry, knowledge.NewControlPlane(svcs.Knowledge, refs), permission.For, validate)
-	channels := channel.NewControlPlane(svcs.Channels, refs, svcs.ChannelOptions)
+	channels := channel.NewControlPlane(svcs.Channels, refs, integrationPeople{users: svcs.Users}, svcs.ChannelOptions)
 	channelv1mcp.RegisterChannelServiceTools(registry, channels, permission.For, validate)
 	people := enduser.NewControlPlane(svcs.EndUsers, refs, endUserActivity{store: svcs.RunStore})
 	enduserv1mcp.RegisterEndUserServiceTools(registry, people, permission.For, validate)

@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file channel/v1/channel.proto.
  */
 export const file_channel_v1_channel: GenFile = /*@__PURE__*/
-  fileDesc("ChhjaGFubmVsL3YxL2NoYW5uZWwucHJvdG8SCmNoYW5uZWwudjEirQUKCkNvbm5lY3Rpb24SCgoCaWQYASABKAkSDgoGb3JnX2lkGAIgASgJEhIKCnByb2plY3RfaWQYAyABKAkSEAoIYWdlbnRfaWQYBCABKAkSEAoIcHJvdmlkZXIYBSABKAkSDwoHZW5hYmxlZBgGIAEoCBIsCgZzdGF0dXMYByABKA4yHC5jaGFubmVsLnYxLkNvbm5lY3Rpb25TdGF0dXMSEAoIYmFzZV91cmwYCCABKAkSEgoKb3BlbndhX29yZxgJIAEoCRIWCg5vcGVud2FfcHJvamVjdBgKIAEoCRIRCglkZXZpY2VfaWQYCyABKAkSEwoLd2ViaG9va191cmwYDCABKAkSFQoNc2Vjb25kYXJ5X3NldBgNIAEoCBIXCg9xdWlldF93aW5kb3dfbXMYDiABKAUSFAoMcXVpZXRfbWF4X21zGA8gASgFEhUKDXJlcGx5X2ZhaWx1cmUYECABKAkSEwoLcmVwbHlfdm9pY2UYESABKAkSHgoWcmVwbHlfcGhvdG9fdW5yZWFkYWJsZRgSIAEoCRIyCg5sYXN0X3Jlc3VsdF9hdBgTIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASOQoVbGFzdF9iYWRfc2lnbmF0dXJlX2F0GBQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GBUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GBYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgpzZWNyZXRfc2V0GBcgASgIEhcKD2FwcHJvdmFsX3Byb21wdBgYIAEoCRIYChBhcHByb3ZhbF9leHBpcmVkGBkgASgJIvAFChdDcmVhdGVDb25uZWN0aW9uUmVxdWVzdBIgCgpwcm9qZWN0X2lkGAEgASgJQgy6SAnIAQFyBIjkMgESHgoIYWdlbnRfaWQYAiABKAlCDLpICcgBAXIEiOQyARKVAgoIYmFzZV91cmwYAyABKAlCggK6SP4BugFkCh1jaGFubmVsLmJhc2VfdXJsLm1heF9sZW4uMjA0OBpDdGhpcy50cmltKCkuc2l6ZSgpIDw9IDIwNDggPyAnJyA6ICdtdXN0IGJlIGF0IG1vc3QgMjA0OCBjaGFyYWN0ZXJzJ7oBkAEKF2NoYW5uZWwuYmFzZV91cmwuZm9ybWF0GnV0aGlzLnRyaW0oKS5tYXRjaGVzKCdeaHR0cHM/Oi8vW15cXHMvPyNdK1teXFxzPyNdKiQnKSA/ICcnIDogJ211c3QgYmUgYW4gaHR0cCBvciBodHRwcyBVUkwgd2l0aCBubyBxdWVyeSBvciBmcmFnbWVudCfIAQESHwoKb3BlbndhX29yZxgEIAEoCUILukgIyAEBcgMYgAESIwoOb3BlbndhX3Byb2plY3QYBSABKAlCC7pICMgBAXIDGIABEjQKCWRldmljZV9pZBgGIAEoCUIhukgeyAEBchkyF15kZXZfW0EtWmEtejAtOV8tXXsxNn0kEh8KCmRldmljZV9rZXkYByABKAlCC7pICMgBAXIDGIAEEigKD3F1aWV0X3dpbmRvd19tcxgIIAEoBUIKukgHGgUYkE4oAEgAiAEBEiUKDHF1aWV0X21heF9tcxgJIAEoBUIKukgHGgUYkE4oAEgBiAEBEh8KDXJlcGx5X2ZhaWx1cmUYCiABKAlCCLpIBXIDGOgHEh0KC3JlcGx5X3ZvaWNlGAsgASgJQgi6SAVyAxjoBxIoChZyZXBseV9waG90b191bnJlYWRhYmxlGAwgASgJQgi6SAVyAxjoB0ISChBfcXVpZXRfd2luZG93X21zQg8KDV9xdWlldF9tYXhfbXMiRgoYQ3JlYXRlQ29ubmVjdGlvblJlc3BvbnNlEioKCmNvbm5lY3Rpb24YASABKAsyFi5jaGFubmVsLnYxLkNvbm5lY3Rpb24iMAoUR2V0Q29ubmVjdGlvblJlcXVlc3QSGAoCaWQYASABKAlCDLpICcgBAXIEiOQyASJDChVHZXRDb25uZWN0aW9uUmVzcG9uc2USKgoKY29ubmVjdGlvbhgBIAEoCzIWLmNoYW5uZWwudjEuQ29ubmVjdGlvbiJXChZMaXN0Q29ubmVjdGlvbnNSZXF1ZXN0EiAKCnByb2plY3RfaWQYASABKAlCDLpICcgBAXIEiOQyARIbCghhZ2VudF9pZBgCIAEoCUIJukgGcgSI5DIBIkYKF0xpc3RDb25uZWN0aW9uc1Jlc3BvbnNlEisKC2Nvbm5lY3Rpb25zGAEgAygLMhYuY2hhbm5lbC52MS5Db25uZWN0aW9uIs8HChdVcGRhdGVDb25uZWN0aW9uUmVxdWVzdBIYCgJpZBgBIAEoCUIMukgJyAEBcgSI5DIBEpcCCghiYXNlX3VybBgCIAEoCUL/AbpI+wG6AWQKHWNoYW5uZWwuYmFzZV91cmwubWF4X2xlbi4yMDQ4GkN0aGlzLnRyaW0oKS5zaXplKCkgPD0gMjA0OCA/ICcnIDogJ211c3QgYmUgYXQgbW9zdCAyMDQ4IGNoYXJhY3RlcnMnugGQAQoXY2hhbm5lbC5iYXNlX3VybC5mb3JtYXQadXRoaXMudHJpbSgpLm1hdGNoZXMoJ15odHRwcz86Ly9bXlxccy8/I10rW15cXHM/I10qJCcpID8gJycgOiAnbXVzdCBiZSBhbiBodHRwIG9yIGh0dHBzIFVSTCB3aXRoIG5vIHF1ZXJ5IG9yIGZyYWdtZW50J0gAiAEBEiMKCm9wZW53YV9vcmcYAyABKAlCCrpIB3IFEAEYgAFIAYgBARInCg5vcGVud2FfcHJvamVjdBgEIAEoCUIKukgHcgUQARiAAUgCiAEBEjYKCWRldmljZV9pZBgFIAEoCUIeukgbchkyF15kZXZfW0EtWmEtejAtOV8tXXsxNn0kSAOIAQESIwoKZGV2aWNlX2tleRgGIAEoCUIKukgHcgUQARiABEgEiAEBEigKD3F1aWV0X3dpbmRvd19tcxgHIAEoBUIKukgHGgUYkE4oAEgFiAEBEiUKDHF1aWV0X21heF9tcxgIIAEoBUIKukgHGgUYkE4oAEgGiAEBEh8KDXJlcGx5X2ZhaWx1cmUYCSABKAlCCLpIBXIDGOgHEh0KC3JlcGx5X3ZvaWNlGAogASgJQgi6SAVyAxjoBxIoChZyZXBseV9waG90b191bnJlYWRhYmxlGAsgASgJQgi6SAVyAxjoBxIUCgdlbmFibGVkGAwgASgISAeIAQESMwoPYXBwcm92YWxfcHJvbXB0GA0gASgJQhW6SBJyEBABGOgHSgl7cHJldmlld31ICIgBARIpChBhcHByb3ZhbF9leHBpcmVkGA4gASgJQgq6SAdyBRABGOgHSAmIAQFCCwoJX2Jhc2VfdXJsQg0KC19vcGVud2Ffb3JnQhEKD19vcGVud2FfcHJvamVjdEIMCgpfZGV2aWNlX2lkQg0KC19kZXZpY2Vfa2V5QhIKEF9xdWlldF93aW5kb3dfbXNCDwoNX3F1aWV0X21heF9tc0IKCghfZW5hYmxlZEISChBfYXBwcm92YWxfcHJvbXB0QhMKEV9hcHByb3ZhbF9leHBpcmVkIkYKGFVwZGF0ZUNvbm5lY3Rpb25SZXNwb25zZRIqCgpjb25uZWN0aW9uGAEgASgLMhYuY2hhbm5lbC52MS5Db25uZWN0aW9uInIKGlNldENvbm5lY3Rpb25TZWNyZXRSZXF1ZXN0EhgKAmlkGAEgASgJQgy6SAnIAQFyBIjkMgESIwoOc2lnbmluZ19zZWNyZXQYAiABKAlCC7pICMgBAXIDGIAEEhUKDWRyb3BfcHJldmlvdXMYAyABKAgiSQobU2V0Q29ubmVjdGlvblNlY3JldFJlc3BvbnNlEioKCmNvbm5lY3Rpb24YASABKAsyFi5jaGFubmVsLnYxLkNvbm5lY3Rpb24iMwoXRGVsZXRlQ29ubmVjdGlvblJlcXVlc3QSGAoCaWQYASABKAlCDLpICcgBAXIEiOQyASIaChhEZWxldGVDb25uZWN0aW9uUmVzcG9uc2UiGwoZR2V0Q2hhbm5lbFNldHRpbmdzUmVxdWVzdCKiAgoaR2V0Q2hhbm5lbFNldHRpbmdzUmVzcG9uc2USHwoXZGVmYXVsdF9vcGVud2FfYmFzZV91cmwYASABKAkSFQoNcmVwbHlfZmFpbHVyZRgCIAEoCRITCgtyZXBseV92b2ljZRgDIAEoCRIeChZyZXBseV9waG90b191bnJlYWRhYmxlGAQgASgJEhcKD3F1aWV0X3dpbmRvd19tcxgFIAEoBRIUCgxxdWlldF9tYXhfbXMYBiABKAUSHwoXbWF4X21lc3NhZ2VfYWdlX21pbnV0ZXMYByABKAUSFwoPYXBwcm92YWxfcHJvbXB0GAggASgJEhgKEGFwcHJvdmFsX2V4cGlyZWQYCSABKAkSFAoMbWF4X3F1aWV0X21zGAogASgFKr8BChBDb25uZWN0aW9uU3RhdHVzEiEKHUNPTk5FQ1RJT05fU1RBVFVTX1VOU1BFQ0lGSUVEEAASHQoZQ09OTkVDVElPTl9TVEFUVVNfV0FJVElORxABEh8KG0NPTk5FQ1RJT05fU1RBVFVTX0NPTk5FQ1RFRBACEiUKIUNPTk5FQ1RJT05fU1RBVFVTX0RFVklDRV9NSVNNQVRDSBADEiEKHUNPTk5FQ1RJT05fU1RBVFVTX0tFWV9SRUZVU0VEEAQy0wsKDkNoYW5uZWxTZXJ2aWNlEl0KEENyZWF0ZUNvbm5lY3Rpb24SIy5jaGFubmVsLnYxLkNyZWF0ZUNvbm5lY3Rpb25SZXF1ZXN0GiQuY2hhbm5lbC52MS5DcmVhdGVDb25uZWN0aW9uUmVzcG9uc2USggQKDUdldENvbm5lY3Rpb24SIC5jaGFubmVsLnYxLkdldENvbm5lY3Rpb25SZXF1ZXN0GiEuY2hhbm5lbC52MS5HZXRDb25uZWN0aW9uUmVzcG9uc2UiqwPK8ximAwoWY2hhbm5lbF9jb25uZWN0aW9uX2dldBKHA0dldCBhIFdoYXRzQXBwIGNoYW5uZWwgY29ubmVjdGlvbiBieSBpZDogaXRzIGFnZW50LCBHT3BlbldBIGRldmljZSwgd2hldGhlciBpdCBpcyBlbmFibGVkLCB3aGV0aGVyIGl0cyBzaWduaW5nIHNlY3JldCBpcyBzZXQsIGFuZCBpdHMgc3RhdHVzIGZyb20gdGhlIGxhc3QgdmVyaWZpZWQgZGVsaXZlcnkgb3IgY2FsbC4gU2VjcmV0cyBhcmUgbmV2ZXIgcmV0dXJuZWQuIFdoaWxlIHNlY3JldF9zZXQgaXMgZmFsc2UsIHBhc3RlIHRoZSBzaWduaW5nIHNlY3JldCBmcm9tIEdPcGVuV0EgaW4gdGhlIGNvbnNvbGUsIG9uIHRoZSBhZ2VudCdzIENoYW5uZWxzIHBhZ2U7IGNyZWF0aW5nIGEgY29ubmVjdGlvbiBvciBjaGFuZ2luZyBpdHMgc2VjcmV0IG9yIGtleSBpcyBkb25lIHRoZXJlIHRvby4aAmlkEpwCCg9MaXN0Q29ubmVjdGlvbnMSIi5jaGFubmVsLnYxLkxpc3RDb25uZWN0aW9uc1JlcXVlc3QaIy5jaGFubmVsLnYxLkxpc3RDb25uZWN0aW9uc1Jlc3BvbnNlIr8ByvMYugEKF2NoYW5uZWxfY29ubmVjdGlvbl9saXN0EpIBTGlzdCB0aGUgV2hhdHNBcHAgY2hhbm5lbCBjb25uZWN0aW9ucyBpbiBhIHByb2plY3QsIG9wdGlvbmFsbHkgZm9yIG9uZSBhZ2VudCwgd2l0aCB3aGV0aGVyIGVhY2ggc2lnbmluZyBzZWNyZXQgaXMgc2V0LiBTZWNyZXRzIGFyZSBuZXZlciByZXR1cm5lZC4aCnByb2plY3RfaWQSXQoQVXBkYXRlQ29ubmVjdGlvbhIjLmNoYW5uZWwudjEuVXBkYXRlQ29ubmVjdGlvblJlcXVlc3QaJC5jaGFubmVsLnYxLlVwZGF0ZUNvbm5lY3Rpb25SZXNwb25zZRJmChNTZXRDb25uZWN0aW9uU2VjcmV0EiYuY2hhbm5lbC52MS5TZXRDb25uZWN0aW9uU2VjcmV0UmVxdWVzdBonLmNoYW5uZWwudjEuU2V0Q29ubmVjdGlvblNlY3JldFJlc3BvbnNlEpECChBEZWxldGVDb25uZWN0aW9uEiMuY2hhbm5lbC52MS5EZWxldGVDb25uZWN0aW9uUmVxdWVzdBokLmNoYW5uZWwudjEuRGVsZXRlQ29ubmVjdGlvblJlc3BvbnNlIrEByvMYrAEKGWNoYW5uZWxfY29ubmVjdGlvbl9kZWxldGUShgFEZWxldGUgYSBXaGF0c0FwcCBjaGFubmVsIGNvbm5lY3Rpb24gYnkgaWQuIEl0cyB0aHJlYWRzIGFuZCBtZXNzYWdlcyBhcmUga2VwdDsgYSBuZXcgY29ubmVjdGlvbiBmb3IgdGhlIHNhbWUgY2hhdCBzdGFydHMgYSBuZXcgdGhyZWFkLhoCaWQgATABEmMKEkdldENoYW5uZWxTZXR0aW5ncxIlLmNoYW5uZWwudjEuR2V0Q2hhbm5lbFNldHRpbmdzUmVxdWVzdBomLmNoYW5uZWwudjEuR2V0Q2hhbm5lbFNldHRpbmdzUmVzcG9uc2VClwEKDmNvbS5jaGFubmVsLnYxQgxDaGFubmVsUHJvdG9QAVouYWx0YWx1bmUuaWQvb2FnZW50L2dlbi9nby9jaGFubmVsL3YxO2NoYW5uZWx2MaICA0NYWKoCCkNoYW5uZWwuVjHKAgpDaGFubmVsXFYx4gIWQ2hhbm5lbFxWMVxHUEJNZXRhZGF0YeoCC0NoYW5uZWw6OlYxYgZwcm90bzM", [file_buf_validate_validate, file_google_protobuf_timestamp, file_mcp_v1_annotations, file_oagent_v1_rules]);
+  fileDesc("ChhjaGFubmVsL3YxL2NoYW5uZWwucHJvdG8SCmNoYW5uZWwudjEi0wYKCkNvbm5lY3Rpb24SCgoCaWQYASABKAkSDgoGb3JnX2lkGAIgASgJEhIKCnByb2plY3RfaWQYAyABKAkSEAoIYWdlbnRfaWQYBCABKAkSEAoIcHJvdmlkZXIYBSABKAkSDwoHZW5hYmxlZBgGIAEoCBIsCgZzdGF0dXMYByABKA4yHC5jaGFubmVsLnYxLkNvbm5lY3Rpb25TdGF0dXMSEAoIYmFzZV91cmwYCCABKAkSEgoKb3BlbndhX29yZxgJIAEoCRIWCg5vcGVud2FfcHJvamVjdBgKIAEoCRIRCglkZXZpY2VfaWQYCyABKAkSEwoLd2ViaG9va191cmwYDCABKAkSFQoNc2Vjb25kYXJ5X3NldBgNIAEoCBIXCg9xdWlldF93aW5kb3dfbXMYDiABKAUSFAoMcXVpZXRfbWF4X21zGA8gASgFEhUKDXJlcGx5X2ZhaWx1cmUYECABKAkSEwoLcmVwbHlfdm9pY2UYESABKAkSHgoWcmVwbHlfcGhvdG9fdW5yZWFkYWJsZRgSIAEoCRIyCg5sYXN0X3Jlc3VsdF9hdBgTIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASOQoVbGFzdF9iYWRfc2lnbmF0dXJlX2F0GBQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjcmVhdGVkX2F0GBUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgp1cGRhdGVkX2F0GBYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgpzZWNyZXRfc2V0GBcgASgIEhcKD2FwcHJvdmFsX3Byb21wdBgYIAEoCRIYChBhcHByb3ZhbF9leHBpcmVkGBkgASgJEjMKD2NyZWRlbnRpYWxfa2luZBgaIAEoDjIaLmNoYW5uZWwudjEuQ3JlZGVudGlhbEtpbmQSFAoMbmVlZHNfZGV2aWNlGBsgASgIEhQKDGdyYW50X3N0YXR1cxgcIAEoCRIUCgxncmFudF9yZWFzb24YHSABKAkSFAoMY29ubmVjdGVkX2FzGB4gASgJEhcKD2Nvbm5lY3RlZF9ieV9pZBgfIAEoCSLwBQoXQ3Jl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YmxlZBgMIAEoCEgHiAEBEjMKD2FwcHJvdmFsX3Byb21wdBgNIAEoCUIVukgSchAQARjoB0oJe3ByZXZpZXd9SAiIAQESKQoQYXBwcm92YWxfZXhwaXJlZBgOIAEoCUIKukgHcgUQARjoB0gJiAEBQgsKCV9iYXNlX3VybEINCgtfb3BlbndhX29yZ0IRCg9fb3BlbndhX3Byb2plY3RCDAoKX2RldmljZV9pZEINCgtfZGV2aWNlX2tleUISChBfcXVpZXRfd2luZG93X21zQg8KDV9xdWlldF9tYXhfbXNCCgoIX2VuYWJsZWRCEgoQX2FwcHJvdmFsX3Byb21wdEITChFfYXBwcm92YWxfZXhwaXJlZCJGChhVcGRhdGVDb25uZWN0aW9uUmVzcG9uc2USKgoKY29ubmVjdGlvbhgBIAEoCzIWLmNoYW5uZWwudjEuQ29ubmVjdGlvbiJyChpTZXRDb25uZWN0aW9uU2VjcmV0UmVxdWVzdBIYCgJpZBgBIAEoCUIMukgJyAEBcgSI5DIBEiMKDnNpZ25pbmdfc2VjcmV0GAIgASgJQgu6SAjIAQFyAxiABBIVCg1kcm9wX3ByZXZpb3VzGAMgASgIIkkKG1NldENvbm5lY3Rpb25TZWNyZXRSZXNwb25zZRIqCgpjb25uZWN0aW9uGAEgASgLMhYuY2hhbm5lbC52MS5Db25uZWN0aW9uIjMKF0RlbGV0ZUNvbm5lY3Rpb25SZXF1ZXN0EhgKAmlkGAEgASgJQgy6SAnIAQFyBIjkMgEiGgoYRGVsZXRlQ29ubmVjdGlvblJlc3BvbnNlIhsKGUdldENoYW5uZWxTZXR0aW5nc1JlcXVlc3QiuQIKGkdldENoYW5uZWxTZXR0aW5nc1Jlc3BvbnNlEh8KF2RlZmF1bHRfb3BlbndhX2Jhc2VfdXJsGAEgASgJEhUKDXJlcGx5X2ZhaWx1cmUYAiABKAkSEwoLcmVwbHlfdm9pY2UYAyABKAkSHgoWcmVwbHlfcGhvdG9fdW5yZWFkYWJsZRgEIAEoCRIXCg9xdWlldF93aW5kb3dfbXMYBSABKAUSFAoMcXVpZXRfbWF4X21zGAYgASgFEh8KF21heF9tZXNzYWdlX2FnZV9taW51dGVzGAcgASgFEhcKD2FwcHJvdmFsX3Byb21wdBgIIAEoCRIYChBhcHByb3ZhbF9leHBpcmVkGAkgASgJEhQKDG1heF9xdWlldF9tcxgKIAEoBRIVCg10b2tlbl9jb25uZWN0GAsgASgIItgEChxDcmVhdGVUb2tlbkNvbm5lY3Rpb25SZXF1ZXN0EiAKCnByb2plY3RfaWQYASABKAlCDLpICcgBAXIEiOQyARIeCghhZ2VudF9pZBgCIAEoCUIMukgJyAEBcgSI5DIBEpUCCghiYXNlX3VybBgDIAEoCUKCArpI/gG6AWQKHWNoYW5uZWwuYmFzZV91cmwubWF4X2xlbi4yMDQ4GkN0aGlzLnRyaW0oKS5zaXplKCkgPD0gMjA0OCA/ICcnIDogJ211c3QgYmUgYXQgbW9zdCAyMDQ4IGNoYXJhY3RlcnMnugGQAQoXY2hhbm5lbC5iYXNlX3VybC5mb3JtYXQadXRoaXMudHJpbSgpLm1hdGNoZXMoJ15odHRwcz86Ly9bXlxccy8/I10rW15cXHM/I10qJCcpID8gJycgOiAnbXVzdCBiZSBhbiBodHRwIG9yIGh0dHBzIFVSTCB3aXRoIG5vIHF1ZXJ5IG9yIGZyYWdtZW50J8gBARIoCg9xdWlldF93aW5kb3dfbXMYBCABKAVCCrpIBxoFGJBOKABIAIgBARIlCgxxdWlldF9tYXhfbXMYBSABKAVCCrpIBxoFGJBOKABIAYgBARIfCg1yZXBseV9mYWlsdXJlGAYgASgJQgi6SAVyAxjoBxIdCgtyZXBseV92b2ljZRgHIAEoCUIIukgFcgMY6AcSKAoWcmVwbHlfcGhvdG9fdW5yZWFkYWJsZRgIIAEoCUIIukgFcgMY6AdCEgoQX3F1aWV0X3dpbmRvd19tc0IPCg1fcXVpZXRfbWF4X21zIksKHUNyZWF0ZVRva2VuQ29ubmVjdGlvblJlc3BvbnNlEioKCmNvbm5lY3Rpb24YASABKAsyFi5jaGFubmVsLnYxLkNvbm5lY3Rpb24iMQoVTGlzdE9wZW53YU9yZ3NSZXF1ZXN0EhgKAmlkGAEgASgJQgy6SAnIAQFyBIjkMgEiRAoJT3BlbndhT3JnEgoKAmlkGAEgASgJEgwKBHNsdWcYAiABKAkSDAoEbmFtZRgDIAEoCRIPCgdtYW5hZ2VyGAQgASgIIj0KFkxpc3RPcGVud2FPcmdzUmVzcG9uc2USIwoEb3JncxgBIAMoCzIVLmNoYW5uZWwudjEuT3BlbndhT3JnIk8KGUxpc3RPcGVud2FQcm9qZWN0c1JlcXVlc3QSGAoCaWQYASABKAlCDLpICcgBAXIEiOQyARIYCgNvcmcYAiABKAlCC7pICMgBAXIDsAEBIjcKDU9wZW53YVByb2plY3QSCgoCaWQYASABKAkSDAoEc2x1ZxgCIAEoCRIMCgRuYW1lGAMgASgJIkkKGkxpc3RPcGVud2FQcm9qZWN0c1Jlc3BvbnNlEisKCHByb2plY3RzGAEgAygLMhkuY2hhbm5lbC52MS5PcGVud2FQcm9qZWN0IlIKGExpc3RPcGVud2FEZXZpY2VzUmVxdWVzdBIYCgJpZBgBIAEoCUIMukgJyAEBcgSI5DIBEhwKB3Byb2plY3QYAiABKAlCC7pICMgBAXIDsAEBIkYKDE9wZW53YURldmljZRIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBXBob25lGAMgASgJEg0KBXN0YXRlGAQgASgJIkYKGUxpc3RPcGVud2FEZXZpY2VzUmVzcG9uc2USKQoHZGV2aWNlcxgBIAMoCzIYLmNoYW5uZWwudjEuT3BlbndhRGV2aWNlIq0BChVCaW5kQ29ubmVjdGlvblJlcXVlc3QSGAoCaWQYASABKAlCDLpICcgBAXIEiOQyARIfCgpvcGVud2Ffb3JnGAIgASgJQgu6SAjIAQFyA7ABARIjCg5vcGVud2FfcHJvamVjdBgDIAEoCUILukgIyAEBcgOwAQESNAoJZGV2aWNlX2lkGAQgASgJQiG6SB7IAQFyGTIXXmRldl9bQS1aYS16MC05Xy1dezE2fSQiRAoWQmluZENvbm5lY3Rpb25SZXNwb25zZRIqCgpjb25uZWN0aW9uGAEgASgLMhYuY2hhbm5lbC52MS5Db25uZWN0aW9uKmUKDkNyZWRlbnRpYWxLaW5kEh8KG0NSRURFTlRJQUxfS0lORF9VTlNQRUNJRklFRBAAEhcKE0NSRURFTlRJQUxfS0lORF9LRVkQARIZChVDUkVERU5USUFMX0tJTkRfVE9LRU4QAiq/AQoQQ29ubmVjdGlvblN0YXR1cxIhCh1DT05ORUNUSU9OX1NUQVRVU19VTlNQRUNJRklFRBAAEh0KGUNPTk5FQ1RJT05fU1RBVFVTX1dBSVRJTkcQARIfChtDT05ORUNUSU9OX1NUQVRVU19DT05ORUNURUQQAhIlCiFDT05ORUNUSU9OX1NUQVRVU19ERVZJQ0VfTUlTTUFUQ0gQAxIhCh1DT05ORUNUSU9OX1NUQVRVU19LRVlfUkVGVVNFRBAEMroPCg5DaGFubmVsU2VydmljZRJdChBDcmVhdGVDb25uZWN0aW9uEiMuY2hhbm5lbC52MS5DcmVhdGVDb25uZWN0aW9uUmVxdWVzdBokLmNoYW5uZWwudjEuQ3JlYXRlQ29ubmVjdGlvblJlc3BvbnNlEoIECg1HZXRDb25uZWN0aW9uEiAuY2hhbm5lbC52MS5HZXRDb25uZWN0aW9uUmVxdWVzdBohLmNoYW5uZWwudjEuR2V0Q29ubmVjdGlvblJlc3BvbnNlIqsDyvMYpgMKFmNoYW5uZWxfY29ubmVjdGlvbl9nZXQShwNHZXQgYSBXaGF0c0FwcCBjaGFubmVsIGNvbm5lY3Rpb24gYnkgaWQ6IGl0cyBhZ2VudCwgR09wZW5XQSBkZXZpY2UsIHdoZXRoZXIgaXQgaXMgZW5hYmxlZCwgd2hldGhlciBpdHMgc2lnbmluZyBzZWNyZXQgaXMgc2V0LCBhbmQgaXRzIHN0YXR1cyBmcm9tIHRoZSBsYXN0IHZlcmlmaWVkIGRlbGl2ZXJ5IG9yIGNhbGwuIFNlY3JldHMgYXJlIG5ldmVyIHJldHVybmVkLiBXaGlsZSBzZWNyZXRfc2V0IGlzIGZhbHNlLCBwYXN0ZSB0aGUgc2lnbmluZyBzZWNyZXQgZnJvbSBHT3BlbldBIGluIHRoZSBjb25zb2xlLCBvbiB0aGUgYWdlbnQncyBDaGFubmVscyBwYWdlOyBjcmVhdGluZyBhIGNvbm5lY3Rpb24gb3IgY2hhbmdpbmcgaXRzIHNlY3JldCBvciBrZXkgaXMgZG9uZSB0aGVyZSB0b28uGgJpZBKcAgoPTGlzdENvbm5lY3Rpb25zEiIuY2hhbm5lbC52MS5MaXN0Q29ubmVjdGlvbnNSZXF1ZXN0GiMuY2hhbm5lbC52MS5MaXN0Q29ubmVjdGlvbnNSZXNwb25zZSK/AcrzGLoBChdjaGFubmVsX2Nvbm5lY3Rpb25fbGlzdBKSAUxpc3QgdGhlIFdoYXRzQXBwIGNoYW5uZWwgY29ubmVjdGlvbnMgaW4gYSBwcm9qZWN0LCBvcHRpb25hbGx5IGZvciBvbmUgYWdlbnQsIHdpdGggd2hldGhlciBlYWNoIHNpZ25pbmcgc2VjcmV0IGlzIHNldC4gU2VjcmV0cyBhcmUgbmV2ZXIgcmV0dXJuZWQuGgpwcm9qZWN0X2lkEl0KEFVwZGF0ZUNvbm5lY3Rpb24SIy5jaGFubmVsLnYxLlVwZGF0ZUNvbm5lY3Rpb25SZXF1ZXN0GiQuY2hhbm5lbC52MS5VcGRhdGVDb25uZWN0aW9uUmVzcG9uc2USZgoTU2V0Q29ubmVjdGlvblNlY3JldBImLmNoYW5uZWwudjEuU2V0Q29ubmVjdGlvblNlY3JldFJlcXVlc3QaJy5jaGFubmVsLnYxLlNldENvbm5lY3Rpb25TZWNyZXRSZXNwb25zZRKRAgoQRGVsZXRlQ29ubmVjdGlvbhIjLmNoYW5uZWwudjEuRGVsZXRlQ29ubmVjdGlvblJlcXVlc3QaJC5jaGFubmVsLnYxLkRlbGV0ZUNvbm5lY3Rpb25SZXNwb25zZSKxAcrzGKwBChljaGFubmVsX2Nvbm5lY3Rpb25fZGVsZXRlEoYBRGVsZXRlIGEgV2hhdHNBcHAgY2hhbm5lbCBjb25uZWN0aW9uIGJ5IGlkLiBJdHMgdGhyZWFkcyBhbmQgbWVzc2FnZXMgYXJlIGtlcHQ7IGEgbmV3IGNvbm5lY3Rpb24gZm9yIHRoZSBzYW1lIGNoYXQgc3RhcnRzIGEgbmV3IHRocmVhZC4aAmlkIAEwARJjChJHZXRDaGFubmVsU2V0dGluZ3MSJS5jaGFubmVsLnYxLkdldENoYW5uZWxTZXR0aW5nc1JlcXVlc3QaJi5jaGFubmVsLnYxLkdldENoYW5uZWxTZXR0aW5nc1Jlc3BvbnNlEmwKFUNyZWF0ZVRva2VuQ29ubmVjdGlvbhIoLmNoYW5uZWwudjEuQ3JlYXRlVG9rZW5Db25uZWN0aW9uUmVxdWVzdBopLmNoYW5uZWwudjEuQ3JlYXRlVG9rZW5Db25uZWN0aW9uUmVzcG9uc2USVwoOTGlzdE9wZW53YU9yZ3MSIS5jaGFubmVsLnYxLkxpc3RPcGVud2FPcmdzUmVxdWVzdBoiLmNoYW5uZWwudjEuTGlzdE9wZW53YU9yZ3NSZXNwb25zZRJjChJMaXN0T3BlbndhUHJvamVjdHMSJS5jaGFubmVsLnYxLkxpc3RPcGVud2FQcm9qZWN0c1JlcXVlc3QaJi5jaGFubmVsLnYxLkxpc3RPcGVud2FQcm9qZWN0c1Jlc3BvbnNlEmAKEUxpc3RPcGVud2FEZXZpY2VzEiQuY2hhbm5lbC52MS5MaXN0T3BlbndhRGV2aWNlc1JlcXVlc3QaJS5jaGFubmVsLnYxLkxpc3RPcGVud2FEZXZpY2VzUmVzcG9uc2USVwoOQmluZENvbm5lY3Rpb24SIS5jaGFubmVsLnYxLkJpbmRDb25uZWN0aW9uUmVxdWVzdBoiLmNoYW5uZWwudjEuQmluZENvbm5lY3Rpb25SZXNwb25zZUKXAQoOY29tLmNoYW5uZWwudjFCDENoYW5uZWxQcm90b1ABWi5hbHRhbHVuZS5pZC9vYWdlbnQvZ2VuL2dvL2NoYW5uZWwvdjE7Y2hhbm5lbHYxogIDQ1hYqgIKQ2hhbm5lbC5WMcoCCkNoYW5uZWxcVjHiAhZDaGFubmVsXFYxXEdQQk1ldGFkYXRh6gILQ2hhbm5lbDo6VjFiBnByb3RvMw", [file_buf_validate_validate, file_google_protobuf_timestamp, file_mcp_v1_annotations, file_oagent_v1_rules]);
 
 /**
  * Connection binds an agent to a GOpenWA device; enabled is the admin switch, separate from the reported status.
@@ -159,6 +159,46 @@ export type Connection = Message<"channel.v1.Connection"> & {
    * @generated from field: string approval_expired = 25;
    */
   approvalExpired: string;
+
+  /**
+   * @generated from field: channel.v1.CredentialKind credential_kind = 26;
+   */
+  credentialKind: CredentialKind;
+
+  /**
+   * needs_device is true while a token connection has signed in but has no device yet.
+   *
+   * @generated from field: bool needs_device = 27;
+   */
+  needsDevice: boolean;
+
+  /**
+   * grant_status is empty for a key connection, else ok or reconnect_needed.
+   *
+   * @generated from field: string grant_status = 28;
+   */
+  grantStatus: string;
+
+  /**
+   * grant_reason is why the sign-in needs a reconnect.
+   *
+   * @generated from field: string grant_reason = 29;
+   */
+  grantReason: string;
+
+  /**
+   * connected_as is the GOpenWA account the member signed in as: the grant's email, else its subject.
+   *
+   * @generated from field: string connected_as = 30;
+   */
+  connectedAs: string;
+
+  /**
+   * connected_by_id is the public id of the member who signed in.
+   *
+   * @generated from field: string connected_by_id = 31;
+   */
+  connectedById: string;
 };
 
 /**
@@ -585,6 +625,13 @@ export type GetChannelSettingsResponse = Message<"channel.v1.GetChannelSettingsR
    * @generated from field: int32 max_quiet_ms = 10;
    */
   maxQuietMs: number;
+
+  /**
+   * token_connect is true when a connection can sign in to GOpenWA through Othra.
+   *
+   * @generated from field: bool token_connect = 11;
+   */
+  tokenConnect: boolean;
 };
 
 /**
@@ -593,6 +640,361 @@ export type GetChannelSettingsResponse = Message<"channel.v1.GetChannelSettingsR
  */
 export const GetChannelSettingsResponseSchema: GenMessage<GetChannelSettingsResponse> = /*@__PURE__*/
   messageDesc(file_channel_v1_channel, 14);
+
+/**
+ * CreateTokenConnectionRequest starts a connection that signs in to GOpenWA; it has no device until BindConnection.
+ *
+ * @generated from message channel.v1.CreateTokenConnectionRequest
+ */
+export type CreateTokenConnectionRequest = Message<"channel.v1.CreateTokenConnectionRequest"> & {
+  /**
+   * @generated from field: string project_id = 1;
+   */
+  projectId: string;
+
+  /**
+   * @generated from field: string agent_id = 2;
+   */
+  agentId: string;
+
+  /**
+   * @generated from field: string base_url = 3;
+   */
+  baseUrl: string;
+
+  /**
+   * @generated from field: optional int32 quiet_window_ms = 4;
+   */
+  quietWindowMs?: number;
+
+  /**
+   * @generated from field: optional int32 quiet_max_ms = 5;
+   */
+  quietMaxMs?: number;
+
+  /**
+   * @generated from field: string reply_failure = 6;
+   */
+  replyFailure: string;
+
+  /**
+   * @generated from field: string reply_voice = 7;
+   */
+  replyVoice: string;
+
+  /**
+   * @generated from field: string reply_photo_unreadable = 8;
+   */
+  replyPhotoUnreadable: string;
+};
+
+/**
+ * Describes the message channel.v1.CreateTokenConnectionRequest.
+ * Use `create(CreateTokenConnectionRequestSchema)` to create a new message.
+ */
+export const CreateTokenConnectionRequestSchema: GenMessage<CreateTokenConnectionRequest> = /*@__PURE__*/
+  messageDesc(file_channel_v1_channel, 15);
+
+/**
+ * @generated from message channel.v1.CreateTokenConnectionResponse
+ */
+export type CreateTokenConnectionResponse = Message<"channel.v1.CreateTokenConnectionResponse"> & {
+  /**
+   * @generated from field: channel.v1.Connection connection = 1;
+   */
+  connection?: Connection;
+};
+
+/**
+ * Describes the message channel.v1.CreateTokenConnectionResponse.
+ * Use `create(CreateTokenConnectionResponseSchema)` to create a new message.
+ */
+export const CreateTokenConnectionResponseSchema: GenMessage<CreateTokenConnectionResponse> = /*@__PURE__*/
+  messageDesc(file_channel_v1_channel, 16);
+
+/**
+ * @generated from message channel.v1.ListOpenwaOrgsRequest
+ */
+export type ListOpenwaOrgsRequest = Message<"channel.v1.ListOpenwaOrgsRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message channel.v1.ListOpenwaOrgsRequest.
+ * Use `create(ListOpenwaOrgsRequestSchema)` to create a new message.
+ */
+export const ListOpenwaOrgsRequestSchema: GenMessage<ListOpenwaOrgsRequest> = /*@__PURE__*/
+  messageDesc(file_channel_v1_channel, 17);
+
+/**
+ * @generated from message channel.v1.OpenwaOrg
+ */
+export type OpenwaOrg = Message<"channel.v1.OpenwaOrg"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string slug = 2;
+   */
+  slug: string;
+
+  /**
+   * @generated from field: string name = 3;
+   */
+  name: string;
+
+  /**
+   * manager is true when the signed-in member is an owner or admin of the org; only a manager can add the webhook.
+   *
+   * @generated from field: bool manager = 4;
+   */
+  manager: boolean;
+};
+
+/**
+ * Describes the message channel.v1.OpenwaOrg.
+ * Use `create(OpenwaOrgSchema)` to create a new message.
+ */
+export const OpenwaOrgSchema: GenMessage<OpenwaOrg> = /*@__PURE__*/
+  messageDesc(file_channel_v1_channel, 18);
+
+/**
+ * @generated from message channel.v1.ListOpenwaOrgsResponse
+ */
+export type ListOpenwaOrgsResponse = Message<"channel.v1.ListOpenwaOrgsResponse"> & {
+  /**
+   * @generated from field: repeated channel.v1.OpenwaOrg orgs = 1;
+   */
+  orgs: OpenwaOrg[];
+};
+
+/**
+ * Describes the message channel.v1.ListOpenwaOrgsResponse.
+ * Use `create(ListOpenwaOrgsResponseSchema)` to create a new message.
+ */
+export const ListOpenwaOrgsResponseSchema: GenMessage<ListOpenwaOrgsResponse> = /*@__PURE__*/
+  messageDesc(file_channel_v1_channel, 19);
+
+/**
+ * @generated from message channel.v1.ListOpenwaProjectsRequest
+ */
+export type ListOpenwaProjectsRequest = Message<"channel.v1.ListOpenwaProjectsRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string org = 2;
+   */
+  org: string;
+};
+
+/**
+ * Describes the message channel.v1.ListOpenwaProjectsRequest.
+ * Use `create(ListOpenwaProjectsRequestSchema)` to create a new message.
+ */
+export const ListOpenwaProjectsRequestSchema: GenMessage<ListOpenwaProjectsRequest> = /*@__PURE__*/
+  messageDesc(file_channel_v1_channel, 20);
+
+/**
+ * @generated from message channel.v1.OpenwaProject
+ */
+export type OpenwaProject = Message<"channel.v1.OpenwaProject"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string slug = 2;
+   */
+  slug: string;
+
+  /**
+   * @generated from field: string name = 3;
+   */
+  name: string;
+};
+
+/**
+ * Describes the message channel.v1.OpenwaProject.
+ * Use `create(OpenwaProjectSchema)` to create a new message.
+ */
+export const OpenwaProjectSchema: GenMessage<OpenwaProject> = /*@__PURE__*/
+  messageDesc(file_channel_v1_channel, 21);
+
+/**
+ * @generated from message channel.v1.ListOpenwaProjectsResponse
+ */
+export type ListOpenwaProjectsResponse = Message<"channel.v1.ListOpenwaProjectsResponse"> & {
+  /**
+   * @generated from field: repeated channel.v1.OpenwaProject projects = 1;
+   */
+  projects: OpenwaProject[];
+};
+
+/**
+ * Describes the message channel.v1.ListOpenwaProjectsResponse.
+ * Use `create(ListOpenwaProjectsResponseSchema)` to create a new message.
+ */
+export const ListOpenwaProjectsResponseSchema: GenMessage<ListOpenwaProjectsResponse> = /*@__PURE__*/
+  messageDesc(file_channel_v1_channel, 22);
+
+/**
+ * @generated from message channel.v1.ListOpenwaDevicesRequest
+ */
+export type ListOpenwaDevicesRequest = Message<"channel.v1.ListOpenwaDevicesRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string project = 2;
+   */
+  project: string;
+};
+
+/**
+ * Describes the message channel.v1.ListOpenwaDevicesRequest.
+ * Use `create(ListOpenwaDevicesRequestSchema)` to create a new message.
+ */
+export const ListOpenwaDevicesRequestSchema: GenMessage<ListOpenwaDevicesRequest> = /*@__PURE__*/
+  messageDesc(file_channel_v1_channel, 23);
+
+/**
+ * @generated from message channel.v1.OpenwaDevice
+ */
+export type OpenwaDevice = Message<"channel.v1.OpenwaDevice"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string phone = 3;
+   */
+  phone: string;
+
+  /**
+   * @generated from field: string state = 4;
+   */
+  state: string;
+};
+
+/**
+ * Describes the message channel.v1.OpenwaDevice.
+ * Use `create(OpenwaDeviceSchema)` to create a new message.
+ */
+export const OpenwaDeviceSchema: GenMessage<OpenwaDevice> = /*@__PURE__*/
+  messageDesc(file_channel_v1_channel, 24);
+
+/**
+ * @generated from message channel.v1.ListOpenwaDevicesResponse
+ */
+export type ListOpenwaDevicesResponse = Message<"channel.v1.ListOpenwaDevicesResponse"> & {
+  /**
+   * @generated from field: repeated channel.v1.OpenwaDevice devices = 1;
+   */
+  devices: OpenwaDevice[];
+};
+
+/**
+ * Describes the message channel.v1.ListOpenwaDevicesResponse.
+ * Use `create(ListOpenwaDevicesResponseSchema)` to create a new message.
+ */
+export const ListOpenwaDevicesResponseSchema: GenMessage<ListOpenwaDevicesResponse> = /*@__PURE__*/
+  messageDesc(file_channel_v1_channel, 25);
+
+/**
+ * BindConnectionRequest pins a signed-in connection to a device from the member's own GOpenWA lists and registers oagent's webhook there.
+ *
+ * @generated from message channel.v1.BindConnectionRequest
+ */
+export type BindConnectionRequest = Message<"channel.v1.BindConnectionRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string openwa_org = 2;
+   */
+  openwaOrg: string;
+
+  /**
+   * @generated from field: string openwa_project = 3;
+   */
+  openwaProject: string;
+
+  /**
+   * @generated from field: string device_id = 4;
+   */
+  deviceId: string;
+};
+
+/**
+ * Describes the message channel.v1.BindConnectionRequest.
+ * Use `create(BindConnectionRequestSchema)` to create a new message.
+ */
+export const BindConnectionRequestSchema: GenMessage<BindConnectionRequest> = /*@__PURE__*/
+  messageDesc(file_channel_v1_channel, 26);
+
+/**
+ * @generated from message channel.v1.BindConnectionResponse
+ */
+export type BindConnectionResponse = Message<"channel.v1.BindConnectionResponse"> & {
+  /**
+   * @generated from field: channel.v1.Connection connection = 1;
+   */
+  connection?: Connection;
+};
+
+/**
+ * Describes the message channel.v1.BindConnectionResponse.
+ * Use `create(BindConnectionResponseSchema)` to create a new message.
+ */
+export const BindConnectionResponseSchema: GenMessage<BindConnectionResponse> = /*@__PURE__*/
+  messageDesc(file_channel_v1_channel, 27);
+
+/**
+ * CredentialKind is how oagent authenticates to GOpenWA: a device key, or a sign-in through Othra.
+ *
+ * @generated from enum channel.v1.CredentialKind
+ */
+export enum CredentialKind {
+  /**
+   * @generated from enum value: CREDENTIAL_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: CREDENTIAL_KIND_KEY = 1;
+   */
+  KEY = 1,
+
+  /**
+   * @generated from enum value: CREDENTIAL_KIND_TOKEN = 2;
+   */
+  TOKEN = 2,
+}
+
+/**
+ * Describes the enum channel.v1.CredentialKind.
+ */
+export const CredentialKindSchema: GenEnum<CredentialKind> = /*@__PURE__*/
+  enumDesc(file_channel_v1_channel, 0);
 
 /**
  * ConnectionStatus is what the last verified delivery or provider call showed; WAITING until the first. A bad signature is never a status.
@@ -630,7 +1032,7 @@ export enum ConnectionStatus {
  * Describes the enum channel.v1.ConnectionStatus.
  */
 export const ConnectionStatusSchema: GenEnum<ConnectionStatus> = /*@__PURE__*/
-  enumDesc(file_channel_v1_channel, 0);
+  enumDesc(file_channel_v1_channel, 1);
 
 /**
  * ChannelService manages the messaging channel connections that bind an agent to a WhatsApp device through GOpenWA. Every id is a public id; the signing secret and the device key are write-only, and the RPCs that take one have no MCP tool. A connection is created first, its webhook_url is pasted into GOpenWA, and the secret GOpenWA then mints is set with SetConnectionSecret.
@@ -693,6 +1095,46 @@ export const ChannelService: GenService<{
     methodKind: "unary";
     input: typeof GetChannelSettingsRequestSchema;
     output: typeof GetChannelSettingsResponseSchema;
+  },
+  /**
+   * @generated from rpc channel.v1.ChannelService.CreateTokenConnection
+   */
+  createTokenConnection: {
+    methodKind: "unary";
+    input: typeof CreateTokenConnectionRequestSchema;
+    output: typeof CreateTokenConnectionResponseSchema;
+  },
+  /**
+   * @generated from rpc channel.v1.ChannelService.ListOpenwaOrgs
+   */
+  listOpenwaOrgs: {
+    methodKind: "unary";
+    input: typeof ListOpenwaOrgsRequestSchema;
+    output: typeof ListOpenwaOrgsResponseSchema;
+  },
+  /**
+   * @generated from rpc channel.v1.ChannelService.ListOpenwaProjects
+   */
+  listOpenwaProjects: {
+    methodKind: "unary";
+    input: typeof ListOpenwaProjectsRequestSchema;
+    output: typeof ListOpenwaProjectsResponseSchema;
+  },
+  /**
+   * @generated from rpc channel.v1.ChannelService.ListOpenwaDevices
+   */
+  listOpenwaDevices: {
+    methodKind: "unary";
+    input: typeof ListOpenwaDevicesRequestSchema;
+    output: typeof ListOpenwaDevicesResponseSchema;
+  },
+  /**
+   * @generated from rpc channel.v1.ChannelService.BindConnection
+   */
+  bindConnection: {
+    methodKind: "unary";
+    input: typeof BindConnectionRequestSchema;
+    output: typeof BindConnectionResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_channel_v1_channel, 0);

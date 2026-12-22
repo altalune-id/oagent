@@ -164,6 +164,33 @@ func (f *fakeFinisher) Finish(_ context.Context, c Connection) (uuid.UUID, error
 	return f.targetID, f.err
 }
 
+type fakeReleaser struct {
+	mu        sync.Mutex
+	data      json.RawMessage
+	err       error
+	snapshots []Target
+	releases  []releaseCall
+}
+
+type releaseCall struct {
+	data  json.RawMessage
+	token string
+}
+
+func (r *fakeReleaser) Snapshot(_ context.Context, t Target) (json.RawMessage, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.snapshots = append(r.snapshots, t)
+	return r.data, r.err
+}
+
+func (r *fakeReleaser) Release(_ context.Context, data json.RawMessage, token string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.releases = append(r.releases, releaseCall{data: data, token: token})
+	return r.err
+}
+
 type memStore struct {
 	mu      sync.Mutex
 	pending map[uuid.UUID]*Pending

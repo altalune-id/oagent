@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 
 	"altalune.id/oagent/internal/kernel/events"
+	"altalune.id/oagent/internal/oauthgrant"
 	"altalune.id/oagent/internal/run"
 )
 
@@ -37,4 +38,28 @@ type ReplyStore interface {
 type Connections interface {
 	Open(ctx context.Context, id uuid.UUID) (*Connection, Secrets, error)
 	Record(ctx context.Context, id uuid.UUID, result string) error
+}
+
+// People names the member who signed in for a token connection.
+type People interface {
+	Person(ctx context.Context, userID uuid.UUID) (publicID, name, email string, err error)
+}
+
+// Grants keeps the OAuth grants of token connections; *oauthgrant.Service is one.
+type Grants interface {
+	AccessToken(ctx context.Context, t oauthgrant.Target, resource string) (string, error)
+	Find(ctx context.Context, t oauthgrant.Target) (*oauthgrant.View, error)
+	Revoke(ctx context.Context, t oauthgrant.Target, r oauthgrant.Reason) error
+	Delete(ctx context.Context, t oauthgrant.Target) error
+}
+
+// Registrar sets a token connection up on its provider; openwa.Provider is one.
+type Registrar interface {
+	Orgs(ctx context.Context, conn Connection, token string) ([]ProviderOrg, error)
+	Projects(ctx context.Context, conn Connection, token, org string) ([]ProviderProject, error)
+	Devices(ctx context.Context, conn Connection, token, project string) ([]ProviderDevice, error)
+	// RegisterWebhook creates conn's webhook, or reuses and rotates the one already at url on conn's device.
+	RegisterWebhook(ctx context.Context, conn Connection, token, url string) (Endpoint, error)
+	// DeleteWebhook removes an endpoint; an absent one is nil.
+	DeleteWebhook(ctx context.Context, baseURL, project, endpointID, token string) error
 }

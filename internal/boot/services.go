@@ -295,10 +295,12 @@ func buildServices(k kernel.Kernel, cfg config.Config) *Services {
 		From:       cfg.Mail.From,
 		BaseURL:    publicBase(cfg.HTTP),
 	})
-	svcs.ChannelProvider = openwa.New(channelPrivateHosts(cfg))
+	provider := openwa.New(channelPrivateHosts(cfg))
+	svcs.ChannelProvider = provider
 	svcs.ChannelStore = channel.NewStore(k.Pool, cfg.Postgres.Schema, cfg.Postgres.TablePrefix)
 	svcs.Channels = channel.NewService(svcs.ChannelStore, uow, newPublicIDs(svcs), k.Reporter.Unexpected).
-		WithSealer(sl).WithPublisher(webhooks).WithAllowPrivateHosts(channelPrivateHosts(cfg)).WithLogger(orDiscard(k.Log))
+		WithSealer(sl).WithPublisher(webhooks).WithAllowPrivateHosts(channelPrivateHosts(cfg)).WithLogger(orDiscard(k.Log)).
+		WithRegistrar(provider)
 	svcs.ChannelOptions = channel.ControlPlaneOptions{
 		HooksURL:       channelHooksURL(cfg.HTTP),
 		DefaultBaseURL: cfg.Channel.DefaultOpenwaBaseURL,
@@ -309,7 +311,7 @@ func buildServices(k kernel.Kernel, cfg config.Config) *Services {
 		WithPublisher(webhooks).WithKicker(approvalKicker{svcs: svcs})
 	svcs.OAuthGrants = buildOAuthGrants(k, cfg, svcs)
 	svcs.Integrations = buildIntegrations(cfg, svcs, uow, k.Reporter.Unexpected)
-	wireGrants(svcs.OAuthGrants, servers, roles, svcs.Integrations)
+	wireGrants(svcs.OAuthGrants, servers, roles, svcs.Integrations, svcs.Channels, svcs.ChannelStore, provider)
 	members.WithEffects(memberEffects(cfg, svcs)).WithDirectory(memberDirectory{users: users, orgs: orgs})
 	installer.WithTerms(svcs.Legal)
 	svcs.Memory = memoryService(svcs, cfg, uow, k.Reporter.Unexpected)

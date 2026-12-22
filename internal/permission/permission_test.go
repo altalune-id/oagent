@@ -75,7 +75,7 @@ func allProcedures() []string {
 
 func TestEveryRPCHasAPermission(t *testing.T) {
 	procs := allProcedures()
-	require.Len(t, procs, 125, "Org 5, Project 5, Agent 8, APIKey 3, Webhook 11, Auth 8, Member 4, Role 4, Invite 7, ModelProvider 5, McpServer 6, Thread 6, Channel 7, EndUser 3, Approval 3, Knowledge 13, Memory 7, WebTool 6, Admin 12, Integration 2")
+	require.Len(t, procs, 130, "Org 5, Project 5, Agent 8, APIKey 3, Webhook 11, Auth 8, Member 4, Role 4, Invite 7, ModelProvider 5, McpServer 6, Thread 6, Channel 12, EndUser 3, Approval 3, Knowledge 13, Memory 7, WebTool 6, Admin 12, Integration 2")
 	table := Table()
 	for _, proc := range procs {
 		perms := table[proc]

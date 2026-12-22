@@ -2,6 +2,41 @@ openapi: 3.1.0
 info:
   title: channel.v1
 paths:
+  /channel.v1.ChannelService/BindConnection:
+    post:
+      tags:
+        - channel.v1.ChannelService
+      summary: BindConnection
+      operationId: channel.v1.ChannelService.BindConnection
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/channel.v1.BindConnectionRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/channel.v1.BindConnectionResponse'
   /channel.v1.ChannelService/CreateConnection:
     post:
       tags:
@@ -37,6 +72,41 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/channel.v1.CreateConnectionResponse'
+  /channel.v1.ChannelService/CreateTokenConnection:
+    post:
+      tags:
+        - channel.v1.ChannelService
+      summary: CreateTokenConnection
+      operationId: channel.v1.ChannelService.CreateTokenConnection
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/channel.v1.CreateTokenConnectionRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/channel.v1.CreateTokenConnectionResponse'
   /channel.v1.ChannelService/DeleteConnection:
     post:
       tags:
@@ -177,6 +247,111 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/channel.v1.ListConnectionsResponse'
+  /channel.v1.ChannelService/ListOpenwaDevices:
+    post:
+      tags:
+        - channel.v1.ChannelService
+      summary: ListOpenwaDevices
+      operationId: channel.v1.ChannelService.ListOpenwaDevices
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/channel.v1.ListOpenwaDevicesRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/channel.v1.ListOpenwaDevicesResponse'
+  /channel.v1.ChannelService/ListOpenwaOrgs:
+    post:
+      tags:
+        - channel.v1.ChannelService
+      summary: ListOpenwaOrgs
+      operationId: channel.v1.ChannelService.ListOpenwaOrgs
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/channel.v1.ListOpenwaOrgsRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/channel.v1.ListOpenwaOrgsResponse'
+  /channel.v1.ChannelService/ListOpenwaProjects:
+    post:
+      tags:
+        - channel.v1.ChannelService
+      summary: ListOpenwaProjects
+      operationId: channel.v1.ChannelService.ListOpenwaProjects
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/channel.v1.ListOpenwaProjectsRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/channel.v1.ListOpenwaProjectsResponse'
   /channel.v1.ChannelService/SetConnectionSecret:
     post:
       tags:
@@ -249,6 +424,42 @@ paths:
                 $ref: '#/components/schemas/channel.v1.UpdateConnectionResponse'
 components:
   schemas:
+    channel.v1.BindConnectionRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          title: id
+          description: |
+            oagent.public_id = true
+        openwaOrg:
+          type: string
+          title: openwa_org
+          format: uuid
+        openwaProject:
+          type: string
+          title: openwa_project
+          format: uuid
+        deviceId:
+          type: string
+          title: device_id
+          pattern: ^dev_[A-Za-z0-9_-]{16}$
+      title: BindConnectionRequest
+      required:
+        - id
+        - openwaOrg
+        - openwaProject
+        - deviceId
+      additionalProperties: false
+      description: BindConnectionRequest pins a signed-in connection to a device from the member's own GOpenWA lists and registers oagent's webhook there.
+    channel.v1.BindConnectionResponse:
+      type: object
+      properties:
+        connection:
+          title: connection
+          $ref: '#/components/schemas/channel.v1.Connection'
+      title: BindConnectionResponse
+      additionalProperties: false
     channel.v1.Connection:
       type: object
       properties:
@@ -335,6 +546,29 @@ components:
           type: string
           title: approval_expired
           description: approval_expired is sent when an approval expires before the requester answers.
+        credentialKind:
+          title: credential_kind
+          $ref: '#/components/schemas/channel.v1.CredentialKind'
+        needsDevice:
+          type: boolean
+          title: needs_device
+          description: needs_device is true while a token connection has signed in but has no device yet.
+        grantStatus:
+          type: string
+          title: grant_status
+          description: grant_status is empty for a key connection, else ok or reconnect_needed.
+        grantReason:
+          type: string
+          title: grant_reason
+          description: grant_reason is why the sign-in needs a reconnect.
+        connectedAs:
+          type: string
+          title: connected_as
+          description: 'connected_as is the GOpenWA account the member signed in as: the grant''s email, else its subject.'
+        connectedById:
+          type: string
+          title: connected_by_id
+          description: connected_by_id is the public id of the member who signed in.
       title: Connection
       additionalProperties: false
       description: Connection binds an agent to a GOpenWA device; enabled is the admin switch, separate from the reported status.
@@ -430,6 +664,76 @@ components:
           $ref: '#/components/schemas/channel.v1.Connection'
       title: CreateConnectionResponse
       additionalProperties: false
+    channel.v1.CreateTokenConnectionRequest:
+      type: object
+      properties:
+        projectId:
+          type: string
+          title: project_id
+          description: |
+            oagent.public_id = true
+        agentId:
+          type: string
+          title: agent_id
+          description: |
+            oagent.public_id = true
+        baseUrl:
+          type: string
+          title: base_url
+          description: |
+            channel.base_url.format
+            channel.base_url.max_len.2048
+        quietWindowMs:
+          type:
+            - integer
+            - "null"
+          title: quiet_window_ms
+          maximum: 10000
+          minimum: 0
+          format: int32
+        quietMaxMs:
+          type:
+            - integer
+            - "null"
+          title: quiet_max_ms
+          maximum: 10000
+          minimum: 0
+          format: int32
+        replyFailure:
+          type: string
+          title: reply_failure
+          maxLength: 1000
+        replyVoice:
+          type: string
+          title: reply_voice
+          maxLength: 1000
+        replyPhotoUnreadable:
+          type: string
+          title: reply_photo_unreadable
+          maxLength: 1000
+      title: CreateTokenConnectionRequest
+      required:
+        - projectId
+        - agentId
+        - baseUrl
+      additionalProperties: false
+      description: CreateTokenConnectionRequest starts a connection that signs in to GOpenWA; it has no device until BindConnection.
+    channel.v1.CreateTokenConnectionResponse:
+      type: object
+      properties:
+        connection:
+          title: connection
+          $ref: '#/components/schemas/channel.v1.Connection'
+      title: CreateTokenConnectionResponse
+      additionalProperties: false
+    channel.v1.CredentialKind:
+      type: string
+      title: CredentialKind
+      enum:
+        - CREDENTIAL_KIND_UNSPECIFIED
+        - CREDENTIAL_KIND_KEY
+        - CREDENTIAL_KIND_TOKEN
+      description: 'CredentialKind is how oagent authenticates to GOpenWA: a device key, or a sign-in through Othra.'
     channel.v1.DeleteConnectionRequest:
       type: object
       properties:
@@ -488,6 +792,10 @@ components:
           title: max_quiet_ms
           format: int32
           description: max_quiet_ms caps both quiet times.
+        tokenConnect:
+          type: boolean
+          title: token_connect
+          description: token_connect is true when a connection can sign in to GOpenWA through Othra.
       title: GetChannelSettingsResponse
       additionalProperties: false
       description: 'GetChannelSettingsResponse is what a new connection starts with: the operator''s default GOpenWA URL (empty when unset), the set replies and quiet times, and the message age limit.'
@@ -538,6 +846,131 @@ components:
             $ref: '#/components/schemas/channel.v1.Connection'
           title: connections
       title: ListConnectionsResponse
+      additionalProperties: false
+    channel.v1.ListOpenwaDevicesRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          title: id
+          description: |
+            oagent.public_id = true
+        project:
+          type: string
+          title: project
+          format: uuid
+      title: ListOpenwaDevicesRequest
+      required:
+        - id
+        - project
+      additionalProperties: false
+    channel.v1.ListOpenwaDevicesResponse:
+      type: object
+      properties:
+        devices:
+          type: array
+          items:
+            $ref: '#/components/schemas/channel.v1.OpenwaDevice'
+          title: devices
+      title: ListOpenwaDevicesResponse
+      additionalProperties: false
+    channel.v1.ListOpenwaOrgsRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          title: id
+          description: |
+            oagent.public_id = true
+      title: ListOpenwaOrgsRequest
+      required:
+        - id
+      additionalProperties: false
+    channel.v1.ListOpenwaOrgsResponse:
+      type: object
+      properties:
+        orgs:
+          type: array
+          items:
+            $ref: '#/components/schemas/channel.v1.OpenwaOrg'
+          title: orgs
+      title: ListOpenwaOrgsResponse
+      additionalProperties: false
+    channel.v1.ListOpenwaProjectsRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          title: id
+          description: |
+            oagent.public_id = true
+        org:
+          type: string
+          title: org
+          format: uuid
+      title: ListOpenwaProjectsRequest
+      required:
+        - id
+        - org
+      additionalProperties: false
+    channel.v1.ListOpenwaProjectsResponse:
+      type: object
+      properties:
+        projects:
+          type: array
+          items:
+            $ref: '#/components/schemas/channel.v1.OpenwaProject'
+          title: projects
+      title: ListOpenwaProjectsResponse
+      additionalProperties: false
+    channel.v1.OpenwaDevice:
+      type: object
+      properties:
+        id:
+          type: string
+          title: id
+        name:
+          type: string
+          title: name
+        phone:
+          type: string
+          title: phone
+        state:
+          type: string
+          title: state
+      title: OpenwaDevice
+      additionalProperties: false
+    channel.v1.OpenwaOrg:
+      type: object
+      properties:
+        id:
+          type: string
+          title: id
+        slug:
+          type: string
+          title: slug
+        name:
+          type: string
+          title: name
+        manager:
+          type: boolean
+          title: manager
+          description: manager is true when the signed-in member is an owner or admin of the org; only a manager can add the webhook.
+      title: OpenwaOrg
+      additionalProperties: false
+    channel.v1.OpenwaProject:
+      type: object
+      properties:
+        id:
+          type: string
+          title: id
+        slug:
+          type: string
+          title: slug
+        name:
+          type: string
+          title: name
+      title: OpenwaProject
       additionalProperties: false
     channel.v1.SetConnectionSecretRequest:
       type: object

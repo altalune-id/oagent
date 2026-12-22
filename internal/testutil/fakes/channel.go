@@ -11,9 +11,11 @@ import (
 	"altalune.id/oagent/internal/channel"
 )
 
-// ChannelStore is an in-memory channel.Store; Err fails every call.
+// ChannelStore is an in-memory channel.Store; Err fails every call and UpdateErr only Update; Log records ByID, Update and Delete.
 type ChannelStore struct {
 	Err         error
+	UpdateErr   error
+	Log         *CallLog
 	Connections map[uuid.UUID]*channel.Connection
 }
 
@@ -37,6 +39,7 @@ func (f *ChannelStore) Resolve(_ context.Context, publicID string) (channel.Ref,
 
 // ByID implements channel.Store.
 func (f *ChannelStore) ByID(_ context.Context, id uuid.UUID) (*channel.Connection, error) {
+	f.Log.Add("store.ByID")
 	if f.Err != nil {
 		return nil, f.Err
 	}
@@ -81,8 +84,12 @@ func (f *ChannelStore) Insert(_ context.Context, c *channel.Connection) error {
 
 // Update implements channel.Store.
 func (f *ChannelStore) Update(_ context.Context, c *channel.Connection) error {
+	f.Log.Add("store.Update")
 	if f.Err != nil {
 		return f.Err
+	}
+	if f.UpdateErr != nil {
+		return f.UpdateErr
 	}
 	if _, ok := f.Connections[c.ID]; !ok {
 		return &channel.NotFoundError{}
@@ -94,6 +101,7 @@ func (f *ChannelStore) Update(_ context.Context, c *channel.Connection) error {
 
 // Delete implements channel.Store.
 func (f *ChannelStore) Delete(_ context.Context, id uuid.UUID) error {
+	f.Log.Add("store.Delete")
 	if f.Err != nil {
 		return f.Err
 	}

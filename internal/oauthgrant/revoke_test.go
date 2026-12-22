@@ -40,7 +40,7 @@ func realSealedEntry(t *testing.T, idp *oidcrptest.IDP) (*Service, outbox.Entry,
 
 	enq := &fakeEnqueuer{}
 	svc := NewService(newMemStore(), fakeUOW{}, nil, cfg).WithSealer(testSealer(t)).WithOutbox(enq)
-	require.NoError(t, svc.queueRevoke(t.Context(), uuid.New(), uuid.New(), cfg.Issuer, set.RefreshToken))
+	require.NoError(t, svc.queueRevoke(t.Context(), uuid.New(), uuid.New(), cfg.Issuer, set.RefreshToken, nil))
 	require.Len(t, enq.entries, 1)
 	return svc, enq.entries[0].entry, set.RefreshToken
 }
@@ -100,5 +100,93 @@ func TestRevokeDeliverer_ReturnsRevokeFailureForRetry(t *testing.T) {
 	err := e.svc.RevokeDeliverer().Deliver(context.Background(), e.outbox.entries[0].entry)
 
 	require.ErrorIs(t, err, e.prov.revokeErr)
+	assert.Equal(t, []string{"refresh-1"}, e.prov.revoked)
+}
+
+func releaseEntry(t *testing.T, e *env) outbox.Entry {
+	t.Helper()
+	e.withReleaser(`{"endpoint":"e1"}`)
+	e.seedGrant(t, nil)
+	require.NoError(t, e.svc.Delete(e.ctx(), e.target()))
+	require.Len(t, e.outbox.entries, 1)
+	return e.outbox.entries[0].entry
+}
+
+func TestRevokeDeliverer_ReleasesThenRevokes(t *testing.T) {
+	e := newEnv(t, oauthrs.ProtectedResource{})
+	entry := releaseEntry(t, e)
+	r := e.svc.releasers[TargetMCPServer].(*fakeReleaser)
+	e.prov.refreshSet = &oidcrp.TokenSet{AccessToken: "access-2", RefreshToken: "refresh-2"}
+
+	require.NoError(t, e.svc.RevokeDeliverer().Deliver(context.Background(), entry))
+
+	assert.Equal(t, 1, e.prov.refreshCalls)
+	assert.Equal(t, "refresh-1", e.prov.refreshPrev.RefreshToken)
+	require.Len(t, r.releases, 1)
+	assert.JSONEq(t, `{"endpoint":"e1"}`, string(r.releases[0].data))
+	assert.Equal(t, "access-2", r.releases[0].token)
+	assert.Equal(t, []string{"refresh-2"}, e.prov.revoked)
+}
+
+func TestRevokeDeliverer_ReleaseFailureStillRevokes(t *testing.T) {
+	e := newEnv(t, oauthrs.ProtectedResource{})
+	entry := releaseEntry(t, e)
+	r := e.svc.releasers[TargetMCPServer].(*fakeReleaser)
+	r.err = errors.New("gopenwa down")
+	e.prov.refreshSet = &oidcrp.TokenSet{AccessToken: "access-2", RefreshToken: "refresh-2"}
+
+	require.NoError(t, e.svc.RevokeDeliverer().Deliver(context.Background(), entry))
+
+	assert.Len(t, r.releases, 1)
+	assert.Equal(t, []string{"refresh-2"}, e.prov.revoked)
+}
+
+func TestRevokeDeliverer_InvalidGrantEndsJob(t *testing.T) {
+	e := newEnv(t, oauthrs.ProtectedResource{})
+	entry := releaseEntry(t, e)
+	r := e.svc.releasers[TargetMCPServer].(*fakeReleaser)
+	e.prov.refreshErr = &oidcrp.Error{Reason: oidcrp.ReasonTokenExchange, OAuthError: "invalid_grant"}
+
+	require.NoError(t, e.svc.RevokeDeliverer().Deliver(context.Background(), entry))
+
+	assert.Empty(t, r.releases)
+	assert.Empty(t, e.prov.revoked)
+}
+
+func TestRevokeDeliverer_RefreshFailureRetries(t *testing.T) {
+	e := newEnv(t, oauthrs.ProtectedResource{})
+	entry := releaseEntry(t, e)
+	r := e.svc.releasers[TargetMCPServer].(*fakeReleaser)
+	e.prov.refreshErr = &oidcrp.Error{Reason: oidcrp.ReasonTimeout}
+
+	require.Error(t, e.svc.RevokeDeliverer().Deliver(context.Background(), entry))
+
+	assert.Empty(t, r.releases)
+	assert.Empty(t, e.prov.revoked)
+}
+
+func TestRevokeDeliverer_RotatedWithErrorSkipsRelease(t *testing.T) {
+	e := newEnv(t, oauthrs.ProtectedResource{})
+	entry := releaseEntry(t, e)
+	r := e.svc.releasers[TargetMCPServer].(*fakeReleaser)
+	e.prov.refreshSet = &oidcrp.TokenSet{RefreshToken: "refresh-2"}
+	e.prov.refreshErr = &oidcrp.Error{Reason: oidcrp.ReasonTokenExchange, Err: errors.New("no access_token")}
+
+	require.NoError(t, e.svc.RevokeDeliverer().Deliver(context.Background(), entry))
+
+	assert.Empty(t, r.releases)
+	assert.Equal(t, []string{"refresh-2"}, e.prov.revoked)
+}
+
+func TestRevokeDeliverer_OldPayloadStillRevokes(t *testing.T) {
+	e := newEnv(t, oauthrs.ProtectedResource{})
+	e.withReleaser(`{"endpoint":"e1"}`)
+	require.NoError(t, e.svc.queueRevoke(e.ctx(), e.orgID, e.projectID, testIssuer, "refresh-1", nil))
+	entry := e.outbox.entries[0].entry
+	entry.Payload, _ = json.Marshal(map[string]string{"issuer": testIssuer, "token": e.revokePayloadAt(t, 0).Token})
+
+	require.NoError(t, e.svc.RevokeDeliverer().Deliver(context.Background(), entry))
+
+	assert.Zero(t, e.prov.refreshCalls)
 	assert.Equal(t, []string{"refresh-1"}, e.prov.revoked)
 }

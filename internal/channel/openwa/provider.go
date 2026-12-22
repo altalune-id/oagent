@@ -39,7 +39,10 @@ type Provider struct {
 	send, media, read *http.Client
 }
 
-var _ channel.Provider = (*Provider)(nil)
+var (
+	_ channel.Provider  = (*Provider)(nil)
+	_ channel.Registrar = (*Provider)(nil)
+)
 
 // New returns the GOpenWA provider; allowPrivateHosts lets it reach GOpenWA on a private network.
 func New(allowPrivateHosts bool) *Provider {
@@ -104,6 +107,9 @@ func (p *Provider) Parse(body []byte) (channel.Inbound, error) {
 
 // Send posts one reply as the connection's device; a repeated idempotency key answers like the first.
 func (p *Provider) Send(ctx context.Context, conn channel.Connection, secrets channel.Secrets, r channel.Reply) (string, error) {
+	if conn.CredentialKind == channel.CredentialToken {
+		return p.sendToken(ctx, conn, secrets, r)
+	}
 	payload, err := json.Marshal(struct {
 		To      string `json:"to"`
 		Text    string `json:"text"`
@@ -141,6 +147,9 @@ func (p *Provider) FetchMedia(
 	if ref.Size > maxBytes {
 		return nil, "", &channel.TooLargeError{Limit: maxBytes}
 	}
+	if conn.CredentialKind == channel.CredentialToken {
+		return p.fetchMediaToken(ctx, conn, secrets, ref, maxBytes)
+	}
 	req, err := newRequest(ctx, http.MethodGet, projectURL(conn)+"/messages/"+ref.MessageID+"/media", nil, secrets)
 	if err != nil {
 		return nil, "", err
@@ -173,6 +182,9 @@ func (p *Provider) FetchMedia(
 func (p *Provider) MarkRead(ctx context.Context, conn channel.Connection, secrets channel.Secrets, externalID string) error {
 	if !messageIDPattern.MatchString(externalID) {
 		return &MessageIDError{}
+	}
+	if conn.CredentialKind == channel.CredentialToken {
+		return p.markReadToken(ctx, conn, secrets, externalID)
 	}
 	req, err := newRequest(ctx, http.MethodPost, projectURL(conn)+"/messages/"+externalID+"/read", nil, secrets)
 	if err != nil {
