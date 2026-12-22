@@ -1214,3 +1214,84 @@ func TestPostgres_RunPublicIDsInOneRead(t *testing.T) {
 	_, err = f.store.RunPublicIDs(context.Background(), []uuid.UUID{r.ID})
 	require.Error(t, err)
 }
+
+func TestStore_ThreadTotalsMatchEachRunPricedAlone(t *testing.T) {
+	f := newPgFixture(t)
+	s := f.seed(t)
+	ctx := in(s.org)
+	threadA, threadB := f.thread(t, s), f.thread(t, s)
+	f.say(t, s, threadA)
+	token := f.claimed(t, s, threadA)
+	settled := run.New(s.org, s.project, threadA, s.version, time.Now())
+	settled.Prices = &run.Prices{Input: new(int64(3))}
+	_, err := f.store.StartRun(ctx, token, settled)
+	require.NoError(t, err)
+	require.NoError(t, settled.Move(run.StatusCompleted, time.Now()))
+	require.NoError(t, f.store.Settle(ctx, token, settled, run.Usage{InputTokens: 10, Estimated: true}, nil))
+
+	insert := func(thread uuid.UUID, status string, u run.Usage, p *run.Prices) {
+		var cost *int64
+		if micros, priced := run.Cost(u, p); priced && status != "running" {
+			cost = &micros
+		}
+		price := func(get func(*run.Prices) *int64) *int64 {
+			if p == nil {
+				return nil
+			}
+			return get(p)
+		}
+		id := uuid.New()
+		f.exec(t, `INSERT INTO `+f.schema+`.runs (id, public_id, org_id, project_id, thread_id, agent_version_id, status, attempt,
+			input_tokens, output_tokens, cache_read_tokens, helper_input_tokens, transcription_seconds, web_search_calls,
+			price_input_micros, price_output_micros, price_cache_read_micros, helper_price_input_micros, transcription_price_micros, web_search_price_micros,
+			cost_micros, started_at, created_at, updated_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, 1, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, now(), now(), now())`,
+			id, "r"+id.String()[:12], s.org, s.project, thread, s.version, status,
+			u.InputTokens, u.OutputTokens, u.CacheReadTokens, u.HelperInputTokens, u.TranscriptionSeconds, u.WebSearchCalls,
+			price(func(p *run.Prices) *int64 { return p.Input }), price(func(p *run.Prices) *int64 { return p.Output }),
+			price(func(p *run.Prices) *int64 { return p.CacheRead }), price(func(p *run.Prices) *int64 { return p.HelperInput }),
+			price(func(p *run.Prices) *int64 { return p.Transcription }), price(func(p *run.Prices) *int64 { return p.WebSearch }),
+			cost)
+	}
+	full := &run.Prices{Input: new(int64(3_000_000)), Output: new(int64(15_000_000)), CacheRead: new(int64(300_000)),
+		HelperInput: new(int64(150_000)), Transcription: new(int64(6_000)), WebSearch: new(int64(10_000))}
+	insert(threadA, "completed", run.Usage{InputTokens: 1_234_567, OutputTokens: 7, CacheReadTokens: 333, HelperInputTokens: 9, TranscriptionSeconds: 61, WebSearchCalls: 2}, full)
+	insert(threadA, "failed", run.Usage{InputTokens: 5}, &run.Prices{Output: new(int64(1))})
+	insert(threadA, "cancelled", run.Usage{}, full)
+	insert(threadA, "running", run.Usage{}, full)
+	insert(threadB, "running", run.Usage{}, nil)
+	threadC, threadD := f.thread(t, s), f.thread(t, s)
+	insert(threadC, "running", run.Usage{TranscriptionSeconds: 30}, full)
+	insert(threadC, "completed", run.Usage{OutputTokens: 9}, nil)
+	insert(threadD, "interrupted", run.Usage{InputTokens: 40, TranscriptionSeconds: 12}, full)
+	f.exec(t, `UPDATE `+f.schema+`.runs SET cost_micros = NULL WHERE thread_id = $1`, threadD)
+
+	for _, tc := range []struct {
+		thread         uuid.UUID
+		unpriced, runs int64
+	}{{threadA, 1, 5}, {threadB, 1, 1}, {threadC, 1, 2}, {threadD, 0, 1}} {
+		runs, err := f.store.ListRuns(ctx, tc.thread, run.Cursor{}, 100)
+		require.NoError(t, err)
+		require.Len(t, runs, int(tc.runs))
+		var want run.Totals
+		for i := range runs {
+			want.Add(&runs[i])
+		}
+		got, err := f.store.ThreadTotals(ctx, tc.thread)
+		require.NoError(t, err)
+		assert.Equal(t, want, got, "the summed rows equal each run priced with run.Cost")
+		assert.Equal(t, tc.unpriced, got.Unpriced)
+	}
+	got, err := f.store.ThreadTotals(ctx, threadA)
+	require.NoError(t, err)
+	assert.True(t, got.Usage.Estimated)
+	assert.Positive(t, got.CostMicros)
+	for _, thread := range []uuid.UUID{threadC, threadD} {
+		got, err = f.store.ThreadTotals(ctx, thread)
+		require.NoError(t, err)
+		assert.Positive(t, got.CostMicros, "a run with usage and no stored cost yet is priced from its usage")
+	}
+	other, err := f.store.ThreadTotals(in(f.seed(t).org), threadA)
+	require.NoError(t, err)
+	assert.Equal(t, run.Totals{}, other, "another tenant sums nothing")
+}
