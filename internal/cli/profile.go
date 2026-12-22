@@ -159,6 +159,22 @@ func (s sessionProfiles) Save(cmd *cobra.Command, sess auth.CLISession) error {
 	})
 }
 
+func (sessionProfiles) SetPrincipal(cmd *cobra.Command, url string, p auth.CLIPrincipal) error {
+	store, name, err := sessionStore(cmd)
+	if err != nil {
+		return err
+	}
+	return store.edit(cmd.Context(), func(profiles map[string]profile) (bool, error) {
+		cur, ok := profiles[name]
+		if !ok || !sameURL(cur.URL, url) {
+			return false, nil
+		}
+		cur.Principal = profileOf(auth.CLISession{Principal: p}).Principal
+		profiles[name] = cur
+		return true, nil
+	})
+}
+
 func (s sessionProfiles) Remove(cmd *cobra.Command) error {
 	store, name, err := sessionStore(cmd)
 	if err != nil {

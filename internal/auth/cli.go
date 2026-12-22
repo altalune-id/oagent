@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -57,32 +58,35 @@ type CLIPrincipal struct {
 // ClientFn returns the Auth client for the command's credential and whether that credential is the profile's session.
 type ClientFn func(cmd *cobra.Command) (client authv1connect.AuthServiceClient, fromProfile bool, err error)
 
-// SessionClientFn returns an Auth client that presents session to url.
-type SessionClientFn func(cmd *cobra.Command, url, session string) (authv1connect.AuthServiceClient, error)
+// CredentialClientFn returns an Auth client that presents cred to url.
+type CredentialClientFn func(cmd *cobra.Command, url string, cred apiclient.Credential) (authv1connect.AuthServiceClient, error)
+
+// BrowserFn shows the person an authorization URL, as oidcrp.OpenBrowser does.
+type BrowserFn func(ctx context.Context, url string) error
 
 // NewCmd builds the `auth` command tree.
-func NewCmd(profiles CLIProfiles, clientFn ClientFn, sessionClientFn SessionClientFn) *cobra.Command {
+func NewCmd(profiles CLIProfiles, clientFn ClientFn, credClientFn CredentialClientFn, open BrowserFn) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "auth",
 		Short:   "Sign in to an oagent server (login, logout, whoami)",
 		GroupID: "auth",
 	}
 	cmd.AddCommand(
-		newLoginCmd(profiles, sessionClientFn),
+		newLoginCmd(profiles, credClientFn, open),
 		newLogoutCmd(profiles),
 		newWhoamiCmd(profiles, clientFn),
 	)
 	return cmd
 }
 
-func newLoginCmd(profiles CLIProfiles, sessionClientFn SessionClientFn) *cobra.Command {
+func newLoginCmd(profiles CLIProfiles, credClientFn CredentialClientFn, open BrowserFn) *cobra.Command {
 	var email string
 	var passwordStdin bool
 	cmd := &cobra.Command{
 		Use:   "login",
-		Short: "Sign in with email and password and save the session in a profile",
+		Short: "Sign in through the browser, or with email and password, and save the credential in a profile",
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return runLogin(cmd, profiles, sessionClientFn, email, passwordStdin)
+			return runLogin(cmd, profiles, credClientFn, open, email, passwordStdin)
 		},
 	}
 	cmd.Flags().StringVar(&email, "email", "", "email (prompted when empty)")
@@ -90,10 +94,23 @@ func newLoginCmd(profiles CLIProfiles, sessionClientFn SessionClientFn) *cobra.C
 	return cmd
 }
 
-func runLogin(cmd *cobra.Command, profiles CLIProfiles, sessionClientFn SessionClientFn, email string, passwordStdin bool) error {
+func runLogin(
+	cmd *cobra.Command, profiles CLIProfiles, credClientFn CredentialClientFn, open BrowserFn, email string, passwordStdin bool,
+) error {
 	name, base, err := profiles.Target(cmd)
 	if err != nil {
 		return err
+	}
+	base = strings.TrimRight(base, "/")
+	flags := email != "" || passwordStdin
+	if !flags {
+		meta, err := fetchAPIMetadata(cmd.Context(), OAuthHTTPClient(), base+apiPath)
+		if err != nil {
+			return err
+		}
+		if meta.clientID != "" {
+			return browserLogin(cmd, profiles, credClientFn, open, name, base, meta)
+		}
 	}
 	in := bufio.NewReader(cmd.InOrStdin())
 	email = strings.TrimSpace(email)
@@ -110,9 +127,14 @@ func runLogin(cmd *cobra.Command, profiles CLIProfiles, sessionClientFn SessionC
 	}
 	s, err := postLogin(cmd.Context(), base, email, password)
 	if err != nil {
+		if off, ok := errors.AsType[*PasswordLoginOffError](err); ok && flags {
+			if meta, merr := fetchAPIMetadata(cmd.Context(), OAuthHTTPClient(), base+apiPath); merr == nil {
+				off.Browser = meta.clientID != ""
+			}
+		}
 		return err
 	}
-	if p, werr := whoamiWithSession(cmd, sessionClientFn, base, s.Session); werr != nil {
+	if p, werr := whoamiWithSession(cmd, credClientFn, base, apiclient.Credential{Session: s.Session}); werr != nil {
 		_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "warn: signed in, but whoami failed:", werr)
 	} else {
 		s.Principal = p
@@ -143,7 +165,7 @@ func postLogin(ctx context.Context, base, email, password string) (CLISession, e
 	case http.StatusUnauthorized:
 		return CLISession{}, apperror.New(apperror.CodeAuthInvalidCredentials, "invalid email or password")
 	case http.StatusNotFound, http.StatusMethodNotAllowed:
-		return CLISession{}, fmt.Errorf("login: password sign-in is off on this server (%s)", base)
+		return CLISession{}, &PasswordLoginOffError{URL: base}
 	default:
 		return CLISession{}, fmt.Errorf("login: %s answered %s", base, resp.Status)
 	}
@@ -187,8 +209,10 @@ func newLogoutCmd(profiles CLIProfiles) *cobra.Command {
 				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "not signed in (profile %s)\n", name)
 				return nil
 			}
-			if err := postLogout(cmd.Context(), *s); err != nil {
-				_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "warn: the server session was not ended:", err)
+			if s.Session != "" {
+				if err := postLogout(cmd.Context(), *s); err != nil {
+					_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "warn: the server session was not ended:", err)
+				}
 			}
 			if err := profiles.Remove(cmd); err != nil {
 				return err
@@ -241,12 +265,11 @@ func refreshProfile(cmd *cobra.Command, profiles CLIProfiles, w *authv1.WhoamiRe
 	if err != nil || s == nil {
 		return err
 	}
-	s.Principal = principalOfWhoami(w)
-	return profiles.Save(cmd, *s)
+	return profiles.SetPrincipal(cmd, s.URL, principalOfWhoami(w))
 }
 
-func whoamiWithSession(cmd *cobra.Command, sessionClientFn SessionClientFn, base, sid string) (CLIPrincipal, error) {
-	client, err := sessionClientFn(cmd, base, sid)
+func whoamiWithSession(cmd *cobra.Command, credClientFn CredentialClientFn, base string, cred apiclient.Credential) (CLIPrincipal, error) {
+	client, err := credClientFn(cmd, base, cred)
 	if err != nil {
 		return CLIPrincipal{}, err
 	}

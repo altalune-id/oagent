@@ -36,7 +36,7 @@ func errorPayload(msg, code string) map[string]string {
 	return m
 }
 
-const unauthenticatedHint = "not signed in or credential rejected; run `oagent auth login` or pass --token"
+const unauthenticatedHint = "not signed in or credential rejected; run `oagent auth login`, or pass an API key with --token"
 
 func errorInfo(err error) (msg, code string) {
 	if ae, ok := apperror.AsAppError(err); ok {

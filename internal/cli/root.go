@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"strings"
 
+	"github.com/altalune-id/oidcrp"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 
@@ -182,7 +183,7 @@ func NewRootCmd(bootServer ServerBootFn, bootClient ClientBootFn) *cobra.Command
 	memoryCmd := memory.NewCmd(memoryClientFn(bootClient))
 	markClientTree(memoryCmd)
 
-	authCmd := auth.NewCmd(sessionProfiles{}, authClientFn(bootClient), authSessionClientFn(bootClient))
+	authCmd := auth.NewCmd(sessionProfiles{}, authClientFn(bootClient), authCredentialClientFn(bootClient), oidcrp.OpenBrowser)
 	markClientTree(authCmd)
 
 	root.AddCommand(
@@ -364,13 +365,13 @@ func authClientFn(bootClient ClientBootFn) auth.ClientFn {
 	}
 }
 
-func authSessionClientFn(bootClient ClientBootFn) auth.SessionClientFn {
-	return func(cmd *cobra.Command, url, sid string) (authv1connect.AuthServiceClient, error) {
+func authCredentialClientFn(bootClient ClientBootFn) auth.CredentialClientFn {
+	return func(cmd *cobra.Command, url string, cred apiclient.Credential) (authv1connect.AuthServiceClient, error) {
 		rt, err := runtimeFromCtx(cmd.Context())
 		if err != nil {
 			return nil, err
 		}
-		client, err := bootClient(cmd.Context(), *rt.cfg, rt.log, url, apiclient.Credential{Session: sid})
+		client, err := bootClient(cmd.Context(), *rt.cfg, rt.log, url, cred)
 		if err != nil {
 			return nil, err
 		}

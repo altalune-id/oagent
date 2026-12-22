@@ -79,7 +79,11 @@ type CLIProfiles interface {
 	Target(cmd *cobra.Command) (profile, url string, err error)
 	// Current returns the selected profile's session, or nil when it has none.
 	Current(cmd *cobra.Command) (profile string, s *CLISession, err error)
+	// Save stores s as the selected profile under the lock, revoking the refresh token of the profile it replaces.
 	Save(cmd *cobra.Command, s CLISession) error
+	// SetPrincipal updates who the selected profile acts as, under the lock, only while it is signed in to url.
+	SetPrincipal(cmd *cobra.Command, url string, p CLIPrincipal) error
+	// Remove deletes the selected profile under the lock, revoking its refresh token first.
 	Remove(cmd *cobra.Command) error
 }
 

@@ -180,3 +180,30 @@ func TestLogout_StillRemovesTheProfileWhenRevocationFails(t *testing.T) {
 	require.NoError(t, err)
 	assert.Nil(t, got)
 }
+
+func TestSetPrincipal_NeverWritesTokens(t *testing.T) {
+	clearCLIEnv(t)
+	f := newTokenFixture(t)
+	f.signedIn(t, "default")
+	cmd := profileRoot(t, sessionConfig(t, f.store.path), "y")
+	sp := sessionProfiles{httpClient: f.client}
+
+	require.NoError(t, f.store.edit(t.Context(), func(m map[string]profile) (bool, error) {
+		p := m["default"]
+		rotated := *p.Token
+		rotated.Access, rotated.Refresh = "rotated-access", "rotated-refresh"
+		p.Token = &rotated
+		m["default"] = p
+		return true, nil
+	}))
+
+	require.NoError(t, sp.SetPrincipal(cmd, testAppURL+"/", auth.CLIPrincipal{Email: "new@example.test", ActiveOrgSlug: "acme"}))
+	p := f.profile(t, "default")
+	assert.Equal(t, "rotated-access", p.Token.Access)
+	assert.Equal(t, "rotated-refresh", p.Token.Refresh)
+	assert.Equal(t, "new@example.test", p.Principal.Email)
+	assert.Equal(t, "acme", p.Principal.ActiveOrgSlug)
+
+	require.NoError(t, sp.SetPrincipal(cmd, "https://other.example.test", auth.CLIPrincipal{Email: "other@example.test"}))
+	assert.Equal(t, "new@example.test", f.profile(t, "default").Principal.Email)
+}

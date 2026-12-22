@@ -65,6 +65,6 @@ func TestRenderError_UnauthenticatedHint(t *testing.T) {
 
 	root, buf := renderRoot(t, "text")
 	RenderError(root, cerr)
-	assert.Contains(t, buf.String(), "not signed in or credential rejected; run `oagent auth login` or pass --token (GEN002)")
+	assert.Contains(t, buf.String(), "not signed in or credential rejected; run `oagent auth login`, or pass an API key with --token (GEN002)")
 	assert.Equal(t, ExitUnauth, ExitCodeFor(cerr))
 }
