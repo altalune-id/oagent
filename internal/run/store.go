@@ -41,6 +41,8 @@ type Reader interface {
 	ResolveRun(ctx context.Context, publicID string) (Ref, error)
 	ListThreads(ctx context.Context, projectID uuid.UUID, filter ThreadFilter, after Cursor, limit int) ([]ThreadSummary, error)
 	ThreadSummary(ctx context.Context, threadID uuid.UUID) (*ThreadSummary, error)
+	// ThreadTotals adds up every run of the thread, each priced as its own row is.
+	ThreadTotals(ctx context.Context, threadID uuid.UUID) (Totals, error)
 	ListRuns(ctx context.Context, threadID uuid.UUID, after Cursor, limit int) ([]Run, error)
 	ListAgentRuns(ctx context.Context, agentID uuid.UUID, after Cursor, limit int) ([]Run, error)
 	EndUserActivity(ctx context.Context, endUserIDs []uuid.UUID) (map[uuid.UUID]EndUserActivity, error)

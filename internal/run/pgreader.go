@@ -3,6 +3,7 @@ package run
 import (
 	"context"
 	"fmt"
+	"math"
 	"slices"
 	"time"
 
@@ -578,6 +579,102 @@ func (s *postgresStore) ThreadSummary(ctx context.Context, threadID uuid.UUID) (
 	}
 	out.Messages, out.Runs, out.LastSeq = counts.Messages, counts.Runs, counts.LastSeq
 	return &out, nil
+}
+
+type totalsRow struct {
+	Input         int64 `alias:"totals.input"`
+	Output        int64 `alias:"totals.output"`
+	CacheRead     int64 `alias:"totals.cache_read"`
+	CacheWrite    int64 `alias:"totals.cache_write"`
+	Embedding     int64 `alias:"totals.embedding"`
+	HelperInput   int64 `alias:"totals.helper_input"`
+	HelperOutput  int64 `alias:"totals.helper_output"`
+	HelperRead    int64 `alias:"totals.helper_cache_read"`
+	HelperWrite   int64 `alias:"totals.helper_cache_write"`
+	Transcription int64 `alias:"totals.transcription"`
+	WebSearch     int64 `alias:"totals.web_search"`
+	CostMicros    int64 `alias:"totals.cost_micros"`
+	Unpriced      int64 `alias:"totals.unpriced"`
+	Estimated     bool  `alias:"totals.estimated"`
+}
+
+// ThreadTotals adds up the thread's runs in one query: summed usage, the stored cost of the priced runs and a count of the rest.
+func (s *postgresStore) ThreadTotals(ctx context.Context, threadID uuid.UUID) (Totals, error) {
+	tc, err := tenant.From(ctx)
+	if err != nil {
+		return Totals{}, err
+	}
+	r := s.runs
+	usage := []postgres.ColumnInteger{
+		r.InputTokens, r.OutputTokens, r.CacheReadTokens, r.CacheWriteTokens, r.EmbeddingTokens,
+		r.HelperInputTokens, r.HelperOutputTokens, r.HelperCacheReadTokens, r.HelperCacheWriteTokens,
+		r.TranscriptionSeconds, r.WebSearchCalls,
+	}
+	prices := []postgres.ColumnInteger{
+		r.PriceInputMicros, r.PriceOutputMicros, r.PriceCacheReadMicros, r.PriceCacheWriteMicros, r.EmbeddingPriceInputMicros,
+		r.HelperPriceInputMicros, r.HelperPriceOutputMicros, r.HelperPriceCacheReadMicros, r.HelperPriceCacheWriteMicros,
+		r.TranscriptionPriceMicros, r.WebSearchPriceMicros,
+	}
+	unused, anyPrice := postgres.Bool(true), postgres.Bool(false)
+	names := []string{
+		"input", "output", "cache_read", "cache_write", "embedding",
+		"helper_input", "helper_output", "helper_cache_read", "helper_cache_write", "transcription", "web_search",
+	}
+	cols := make([]postgres.Projection, 0, len(usage)+3)
+	for i, c := range usage {
+		unused = unused.AND(c.EQ(postgres.Int(0)))
+		cols = append(cols, postgres.CAST(postgres.COALESCE(postgres.SUMi(c), postgres.Int(0))).AS_BIGINT().AS("totals."+names[i]))
+	}
+	for _, c := range prices {
+		anyPrice = anyPrice.OR(c.IS_NOT_NULL())
+	}
+	unpriced := unused.AND(anyPrice.IS_FALSE())
+	cols = append(cols,
+		postgres.CAST(postgres.LEAST(postgres.COALESCE(postgres.SUMi(r.CostMicros), postgres.Int(0)), postgres.Int(math.MaxInt64))).
+			AS_BIGINT().AS("totals.cost_micros"),
+		postgres.COUNT(postgres.CASE().WHEN(unpriced).THEN(postgres.Int(1))).AS("totals.unpriced"),
+		postgres.COALESCE(postgres.BOOL_OR(r.UsageEstimated), postgres.Bool(false)).AS("totals.estimated"),
+	)
+	where := r.ThreadID.EQ(postgres.UUID(threadID)).AND(r.OrgID.EQ(postgres.UUID(tc.OrgID)))
+	stmt := postgres.SELECT(cols[0], cols[1:]...).FROM(r).WHERE(where)
+	open := make(postgres.ProjectionList, 0, len(usage)+len(prices)+1)
+	open = append(open, r.ID)
+	for _, c := range append(usage, prices...) {
+		open = append(open, c)
+	}
+	unsettled := postgres.SELECT(open).FROM(r).WHERE(where.AND(r.CostMicros.IS_NULL()).AND(unused.IS_FALSE()))
+	var t totalsRow
+	var rows []runRow
+	err = db.Read(ctx, s.pool, func(q qrm.DB) error {
+		if err := stmt.QueryContext(ctx, q, &t); err != nil {
+			return err
+		}
+		if err := unsettled.QueryContext(ctx, q, &rows); err != nil && !db.IsNoRows(err) {
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		return Totals{}, fmt.Errorf("run.postgres: ThreadTotals: %w", err)
+	}
+	for i := range rows {
+		got := rows[i].toRun()
+		if cost, priced := Cost(got.Usage, got.Prices); priced {
+			t.CostMicros = addSat(t.CostMicros, cost)
+			continue
+		}
+		t.Unpriced++
+	}
+	return Totals{
+		Usage: Usage{
+			InputTokens: t.Input, OutputTokens: t.Output, CacheReadTokens: t.CacheRead, CacheWriteTokens: t.CacheWrite,
+			EmbeddingTokens: t.Embedding, Estimated: t.Estimated,
+			HelperInputTokens: t.HelperInput, HelperOutputTokens: t.HelperOutput,
+			HelperCacheReadTokens: t.HelperRead, HelperCacheWriteTokens: t.HelperWrite,
+			TranscriptionSeconds: t.Transcription, WebSearchCalls: t.WebSearch,
+		},
+		CostMicros: t.CostMicros, Unpriced: t.Unpriced,
+	}, nil
 }
 
 // ListRuns lists a thread's runs, newest first.

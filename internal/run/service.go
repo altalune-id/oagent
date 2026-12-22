@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -770,12 +769,8 @@ func (s *Service) ThreadSummary(ctx context.Context, threadID uuid.UUID) (*Threa
 	if err != nil {
 		return nil, s.errOrReport(ctx, "run: thread summary", err)
 	}
-	runs, err := s.store.ListRuns(ctx, threadID, Cursor{}, math.MaxInt32)
-	if err != nil {
+	if out.Totals, err = s.store.ThreadTotals(ctx, threadID); err != nil {
 		return nil, s.errOrReport(ctx, "run: thread totals", err)
-	}
-	for i := range runs {
-		out.Totals.Add(&runs[i])
 	}
 	return out, nil
 }

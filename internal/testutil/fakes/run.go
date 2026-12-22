@@ -929,6 +929,22 @@ func (f *RunStore) ThreadSummary(ctx context.Context, threadID uuid.UUID) (*run.
 	return &sum, nil
 }
 
+// ThreadTotals implements run.Store, pricing each run with run.Cost.
+func (f *RunStore) ThreadTotals(ctx context.Context, threadID uuid.UUID) (run.Totals, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if _, err := f.thread(ctx, threadID); err != nil {
+		return run.Totals{}, err
+	}
+	var out run.Totals
+	for _, r := range f.Runs {
+		if r.ThreadID == threadID {
+			out.Add(r)
+		}
+	}
+	return out, nil
+}
+
 // ListRuns implements run.Store.
 func (f *RunStore) ListRuns(ctx context.Context, threadID uuid.UUID, after run.Cursor, limit int) ([]run.Run, error) {
 	f.mu.Lock()
