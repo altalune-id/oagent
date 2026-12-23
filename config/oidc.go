@@ -14,12 +14,30 @@ type OIDCConfig struct {
 	Scopes       []string `yaml:"scopes"       mapstructure:"scopes"`
 	ButtonLabel  string   `yaml:"buttonLabel"  mapstructure:"buttonLabel"`
 	// AccountURL is where a signed-in person manages their account at the provider, linked from the console's user menu.
-	AccountURL  string `yaml:"accountURL"  mapstructure:"accountURL"  validate:"omitempty,http_url"`
-	CLIClientID string `yaml:"cliClientID" mapstructure:"cliClientID"`
+	AccountURL               string `yaml:"accountURL"               mapstructure:"accountURL"               validate:"omitempty,http_url"`
+	CLIClientID              string `yaml:"cliClientID"              mapstructure:"cliClientID"`
+	IntegrationsClientID     string `yaml:"integrationsClientID"     mapstructure:"integrationsClientID"`
+	IntegrationsClientSecret string `yaml:"integrationsClientSecret" mapstructure:"integrationsClientSecret" awareness:"secret"`
 }
 
 // Enabled reports whether a provider is configured.
 func (c OIDCConfig) Enabled() bool { return c.Issuer != "" }
+
+// GrantClientID is the client the integrations connect flow signs in with: IntegrationsClientID, else ClientID.
+func (c OIDCConfig) GrantClientID() string {
+	if c.IntegrationsClientID != "" {
+		return c.IntegrationsClientID
+	}
+	return c.ClientID
+}
+
+// GrantClientSecret is the secret of GrantClientID; the integrations secret is used only with the integrations id.
+func (c OIDCConfig) GrantClientSecret() string {
+	if c.IntegrationsClientID != "" {
+		return c.IntegrationsClientSecret
+	}
+	return c.ClientSecret
+}
 
 // NormalizedIssuer is Issuer without a trailing slash, the key every account link is stored under.
 func (c OIDCConfig) NormalizedIssuer() string { return strings.TrimSuffix(c.Issuer, "/") }
@@ -49,6 +67,9 @@ func (c *Config) validateOIDC() error {
 	}
 	if o.ClientID == "" {
 		return &MissingSettingError{Keys: "oidc.clientID", Reason: "oidc.issuer is set"}
+	}
+	if o.IntegrationsClientSecret != "" && o.IntegrationsClientID == "" {
+		return &MissingSettingError{Keys: "oidc.integrationsClientID", Reason: "oidc.integrationsClientSecret is set"}
 	}
 	scopes := NormalizeScopes(o.Scopes)
 	if slices.Contains(scopes, "") {

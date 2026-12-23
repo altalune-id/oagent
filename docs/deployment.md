@@ -91,6 +91,8 @@ OAGENT_OIDC_CLIENT_ID=...
 OAGENT_OIDC_CLIENT_SECRET=...
 OAGENT_OIDC_BUTTON_LABEL="Continue with Acme ID"   # default "Continue with SSO"
 OAGENT_OIDC_ACCOUNT_URL=https://idp.example.com/account/   # optional: "Your account" in the user menu
+OAGENT_OIDC_INTEGRATIONS_CLIENT_ID=...              # optional: own client for Integrations connects, default the client above
+OAGENT_OIDC_INTEGRATIONS_CLIENT_SECRET=...          # optional: needs the id; default the secret above
 ```
 
 At the provider, register a web client with:
