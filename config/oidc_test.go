@@ -86,3 +86,15 @@ func TestValidate_IntegrationsSecretWithoutIDIsMissingSetting(t *testing.T) {
 	c.OIDC.IntegrationsClientID = "integrations"
 	assert.NoError(t, c.Validate())
 }
+
+func TestValidate_IntegrationsIDWithoutSecretIsMissingSetting(t *testing.T) {
+	c := validConfig(t)
+	oidcOn(c)
+	c.Env = EnvDevelopment
+	c.OIDC.IntegrationsClientID = "integrations"
+	err := c.Validate()
+	require.Error(t, err)
+	var missing *MissingSettingError
+	require.ErrorAs(t, err, &missing)
+	assert.Equal(t, "oidc.integrationsClientSecret", missing.Keys)
+}

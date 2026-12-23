@@ -71,6 +71,9 @@ func (c *Config) validateOIDC() error {
 	if o.IntegrationsClientSecret != "" && o.IntegrationsClientID == "" {
 		return &MissingSettingError{Keys: "oidc.integrationsClientID", Reason: "oidc.integrationsClientSecret is set"}
 	}
+	if o.IntegrationsClientID != "" && o.IntegrationsClientSecret == "" {
+		return &MissingSettingError{Keys: "oidc.integrationsClientSecret", Reason: "oidc.integrationsClientID is set"}
+	}
 	scopes := NormalizeScopes(o.Scopes)
 	if slices.Contains(scopes, "") {
 		return &InvalidSettingError{Key: "oidc.scopes", Reason: "must not hold an empty scope"}
