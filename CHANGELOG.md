@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.4](https://github.com/altalune-id/oagent/compare/v0.1.3...v0.1.4) (2026-12-23)
+
+
+### Features
+
+* **config:** separate oidc client for integrations ([cba859b](https://github.com/altalune-id/oagent/commit/cba859b23592b20eeae1a915e748db63fbeae388))
+
 ## [0.1.3](https://github.com/altalune-id/oagent/compare/v0.1.2...v0.1.3) (2026-12-22)
 
 
