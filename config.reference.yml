@@ -187,6 +187,10 @@ oidc:
   clientID: ""
   # [secret] env: OAGENT_OIDC_CLIENT_SECRET
   clientSecret: ""
+  # env: OAGENT_OIDC_INTEGRATIONS_CLIENT_ID
+  integrationsClientID: ""
+  # [secret] env: OAGENT_OIDC_INTEGRATIONS_CLIENT_SECRET
+  integrationsClientSecret: ""
   # env: OAGENT_OIDC_ISSUER
   issuer: ""
   # env: OAGENT_OIDC_SCOPES

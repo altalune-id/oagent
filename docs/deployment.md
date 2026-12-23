@@ -91,7 +91,13 @@ OAGENT_OIDC_CLIENT_ID=...
 OAGENT_OIDC_CLIENT_SECRET=...
 OAGENT_OIDC_BUTTON_LABEL="Continue with Acme ID"   # default "Continue with SSO"
 OAGENT_OIDC_ACCOUNT_URL=https://idp.example.com/account/   # optional: "Your account" in the user menu
+OAGENT_OIDC_INTEGRATIONS_CLIENT_ID=...              # optional: own client for Integrations connects, default the client above
+OAGENT_OIDC_INTEGRATIONS_CLIENT_SECRET=...          # optional: set with the id; default the secret above
 ```
+
+The integrations client is a web client with redirect URI `<http.baseURL>/integrations/oauth/callback`, the same
+flow and client authentication as below, and refresh tokens on. Setting its id ends every live grant, because grants
+are bound to the client that made them: disconnect each integration and channel first, then reconnect after.
 
 At the provider, register a web client with:
 
