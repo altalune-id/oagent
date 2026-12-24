@@ -28,7 +28,7 @@ func drainSink(s *run.Sink) []runtime.EventType {
 func (f *svcFixture) holdLease(t *testing.T, text string) string {
 	t.Helper()
 	token := uuid.NewString()
-	got, _, err := f.store.ClaimAndAppend(f.ctx, f.thread, token, time.Minute, userMsg(text, ""))
+	got, _, err := f.store.ClaimAndAppend(f.ctx, f.thread, token, time.Minute, userMsg(text, ""), nil)
 	require.NoError(t, err)
 	require.Equal(t, run.Claimed, got)
 	return token

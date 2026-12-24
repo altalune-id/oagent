@@ -117,6 +117,14 @@ const (
 	CodeRunInProgress          Code = "RUN007"
 	CodeRunIdempotencyConflict Code = "RUN008"
 
+	CodeWidgetDailyCap           Code = "WGT001"
+	CodeWidgetNotFound           Code = "WGT002"
+	CodeWidgetAlreadyExists      Code = "WGT003"
+	CodeWidgetInvalidOrigin      Code = "WGT004"
+	CodeWidgetInvalidLink        Code = "WGT005"
+	CodeWidgetSigningSecretUnset Code = "WGT006"
+	CodeWidgetCostLimitRequired  Code = "WGT007"
+
 	CodeThreadNotFound Code = "THR001"
 
 	CodeConnectionNotFound              Code = "CHN001"
@@ -293,6 +301,14 @@ var kinds = map[Code]Kind{
 	CodeRunRuntimeFailed:       KindFailedPrecondition,
 	CodeRunInProgress:          KindFailedPrecondition,
 	CodeRunIdempotencyConflict: KindInvalid,
+
+	CodeWidgetDailyCap:           KindResourceExhausted,
+	CodeWidgetNotFound:           KindNotFound,
+	CodeWidgetAlreadyExists:      KindAlreadyExists,
+	CodeWidgetInvalidOrigin:      KindInvalid,
+	CodeWidgetInvalidLink:        KindInvalid,
+	CodeWidgetSigningSecretUnset: KindFailedPrecondition,
+	CodeWidgetCostLimitRequired:  KindFailedPrecondition,
 
 	CodeThreadNotFound: KindNotFound,
 

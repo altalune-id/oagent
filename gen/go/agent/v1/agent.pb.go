@@ -354,12 +354,15 @@ func (x *AgentDefaults) GetMaxWebMaxCallsPerTurn() int32 {
 	return 0
 }
 
-// AgentTool is a tool the agent may call; require_approval makes a person approve each call, and free_when lets a call run without asking when every condition holds.
+// AgentTool is a tool the agent may call; require_approval makes a person approve each call, and free_when lets a call run without asking when every condition holds. visitors opens it to website visitors who are not signed in, and is refused with either; the labels are what a visitor reads while it runs and after.
 type AgentTool struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	Name            string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	RequireApproval bool                   `protobuf:"varint,2,opt,name=require_approval,json=requireApproval,proto3" json:"require_approval,omitempty"`
 	FreeWhen        []*FreeCondition       `protobuf:"bytes,3,rep,name=free_when,json=freeWhen,proto3" json:"free_when,omitempty"`
+	Visitors        bool                   `protobuf:"varint,4,opt,name=visitors,proto3" json:"visitors,omitempty"`
+	LabelRunning    string                 `protobuf:"bytes,5,opt,name=label_running,json=labelRunning,proto3" json:"label_running,omitempty"`
+	LabelDone       string                 `protobuf:"bytes,6,opt,name=label_done,json=labelDone,proto3" json:"label_done,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -413,6 +416,27 @@ func (x *AgentTool) GetFreeWhen() []*FreeCondition {
 		return x.FreeWhen
 	}
 	return nil
+}
+
+func (x *AgentTool) GetVisitors() bool {
+	if x != nil {
+		return x.Visitors
+	}
+	return false
+}
+
+func (x *AgentTool) GetLabelRunning() string {
+	if x != nil {
+		return x.LabelRunning
+	}
+	return ""
+}
+
+func (x *AgentTool) GetLabelDone() string {
+	if x != nil {
+		return x.LabelDone
+	}
+	return ""
 }
 
 // FreeCondition holds when the call's argument arg equals one of values, each a JSON value such as false or "draft", or when the argument is absent and absent is true.
@@ -1895,11 +1919,15 @@ const file_agent_v1_agent_proto_rawDesc = "" +
 	"\x12max_web_timeout_ms\x18\b \x01(\x05R\x0fmaxWebTimeoutMs\x122\n" +
 	"\x16web_max_calls_per_turn\x18\t \x01(\x05R\x12webMaxCallsPerTurn\x129\n" +
 	"\x1amax_web_max_calls_per_turn\x18\n" +
-	" \x01(\x05R\x15maxWebMaxCallsPerTurn\"\xa9\x01\n" +
+	" \x01(\x05R\x15maxWebMaxCallsPerTurn\"\x9b\x02\n" +
 	"\tAgentTool\x121\n" +
 	"\x04name\x18\x01 \x01(\tB\x1d\xbaH\x1ar\x182\x16^[a-zA-Z0-9_.-]{1,64}$R\x04name\x12)\n" +
 	"\x10require_approval\x18\x02 \x01(\bR\x0frequireApproval\x12>\n" +
-	"\tfree_when\x18\x03 \x03(\v2\x17.agent.v1.FreeConditionB\b\xbaH\x05\x92\x01\x02\x10\bR\bfreeWhen\"\x8a\x01\n" +
+	"\tfree_when\x18\x03 \x03(\v2\x17.agent.v1.FreeConditionB\b\xbaH\x05\x92\x01\x02\x10\bR\bfreeWhen\x12\x1a\n" +
+	"\bvisitors\x18\x04 \x01(\bR\bvisitors\x12,\n" +
+	"\rlabel_running\x18\x05 \x01(\tB\a\xbaH\x04r\x02\x18<R\flabelRunning\x12&\n" +
+	"\n" +
+	"label_done\x18\x06 \x01(\tB\a\xbaH\x04r\x02\x18<R\tlabelDone\"\x8a\x01\n" +
 	"\rFreeCondition\x126\n" +
 	"\x03arg\x18\x01 \x01(\tB$\xbaH!r\x1f2\x1d^[A-Za-z_][A-Za-z0-9_]{0,63}$R\x03arg\x12)\n" +
 	"\x06values\x18\x02 \x03(\tB\x11\xbaH\x0e\x92\x01\v\x10\x10\"\ar\x05\x10\x01(\x80\x02R\x06values\x12\x16\n" +

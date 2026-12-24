@@ -49,3 +49,23 @@ describe('web tools in the agent config', () => {
     expect(limitsOf({ ...d, webTimeoutMs: 0 }).webTimeoutMs).toBeUndefined();
   });
 });
+
+describe('tools open to visitors in the agent config', () => {
+  const open = { name: 'list_wallets', requireApproval: false, freeWhen: [], visitors: true, labelRunning: 'Looking up', labelDone: 'Found' };
+  const withTool = (tool: object): AgentConfig => fromWire({ ...wire, mcpServers: [{ serverId: 's', tools: [{ ...open, ...tool }], missing: false }] });
+
+  it('round-trips the visitor mark and its labels, so a save keeps them', () => {
+    expect(toWire(withTool({})).mcpServers[0]!.tools[0]).toEqual(open);
+  });
+
+  it('never sends the mark on a tool that asks for approval', () => {
+    expect(toWire(withTool({ requireApproval: true })).mcpServers[0]!.tools[0]!.visitors).toBeUndefined();
+  });
+
+  it('lists a change to the mark or a label alone', () => {
+    const live = withTool({ visitors: false });
+    expect(changes(withTool({}), live, money, names)).toEqual([{ key: 'configure.change_tool_visitors_on', params: { tool: 's__list_wallets' } }]);
+    expect(changes(live, withTool({}), money, names)).toEqual([{ key: 'configure.change_tool_visitors_off', params: { tool: 's__list_wallets' } }]);
+    expect(changes(withTool({ labelDone: 'Done' }), withTool({}), money, names)).toEqual([{ key: 'configure.change_tool_labels', params: { tool: 's__list_wallets' } }]);
+  });
+});

@@ -45,7 +45,7 @@ message Approval {
   string run_id = 5;
   // status is pending, approved, rejected or expired.
   string status = 6;
-  // channel is whatsapp, api or console.
+  // channel is whatsapp, api, console or widget.
   string channel = 7;
   repeated string tools = 8;
   string preview = 9;
@@ -59,7 +59,7 @@ message Approval {
   google.protobuf.Timestamp created_at = 15;
   google.protobuf.Timestamp expires_at = 16;
   google.protobuf.Timestamp decided_at = 17;
-  // decided_via is where the decision came from: console, mcp, whatsapp or api; empty while pending and for an expiry.
+  // decided_via is where the decision came from: console, mcp, whatsapp, api or widget; empty while pending and for an expiry.
   string decided_via = 18;
 }
 

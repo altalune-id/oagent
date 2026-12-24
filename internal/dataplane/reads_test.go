@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -168,6 +169,30 @@ func TestIdempotency_SettledReplays(t *testing.T) {
 	assert.Contains(t, again.Body, `"type":"TEXT_MESSAGE_CONTENT"`)
 	assert.Contains(t, again.Body, `"type":"RUN_FINISHED"`)
 	assert.Len(t, p.store.AllRuns(), 1, "no second run")
+	assert.Equal(t, 1, p.rt.Calls(), "no second turn")
+}
+
+type lateEndUsers struct {
+	dataplane.EndUsers
+	missNext atomic.Bool
+}
+
+func (e *lateEndUsers) Find(ctx context.Context, project uuid.UUID, a dataplane.Actor) (uuid.UUID, bool, error) {
+	if e.missNext.CompareAndSwap(true, false) {
+		return uuid.Nil, false, nil
+	}
+	return e.EndUsers.Find(ctx, project, a)
+}
+
+func TestIdempotency_ARetryRacingTheFirstRequestReplays(t *testing.T) {
+	late := &lateEndUsers{}
+	p := newPlane(t, 4, func(d *dataplane.Deps) { late.EndUsers, d.EndUsers = d.EndUsers, late })
+	r := p.settledTurn(t, projectKey, dataplane.IdempotencyHeader, "k-race")
+	late.missNext.Store(true)
+	again := p.post(t, projectKey, "AGENTpub", body(clientThread, "hello"), dataplane.IdempotencyHeader, "k-race")
+	require.Equal(t, http.StatusOK, again.StatusCode, again.Body)
+	assert.False(t, late.missNext.Load(), "the retry looked its user up before the first request committed")
+	assert.Contains(t, again.Body, `"runId":"`+r.PublicID+`"`)
 	assert.Equal(t, 1, p.rt.Calls(), "no second turn")
 }
 

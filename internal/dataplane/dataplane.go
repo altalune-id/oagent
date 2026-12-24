@@ -35,10 +35,10 @@ type Names interface {
 	UserPublicID(ctx context.Context, userID uuid.UUID) (string, error)
 }
 
-// EndUsers resolves an api_user identity of a project to its end user; FindAPIUser never creates one.
+// EndUsers resolves an actor of a project to its end user; Find never creates one.
 type EndUsers interface {
-	UpsertAPIUser(ctx context.Context, projectID uuid.UUID, value string) (uuid.UUID, error)
-	FindAPIUser(ctx context.Context, projectID uuid.UUID, value string) (uuid.UUID, bool, error)
+	Upsert(ctx context.Context, projectID uuid.UUID, a Actor) (uuid.UUID, error)
+	Find(ctx context.Context, projectID uuid.UUID, a Actor) (uuid.UUID, bool, error)
 }
 
 // Canceller stops a run, settling it at once when no turn holds its thread.
@@ -112,8 +112,9 @@ func New(d Deps) *Handler {
 
 // Register mounts the data plane routes under basePath on mux. SECURITY: no CORS on any route; it is a server-to-server API.
 func (h *Handler) Register(mux *http.ServeMux, basePath string) {
-	mux.HandleFunc("POST "+basePath+"/api/v1/agents/{agent}/runs", h.postRuns)
-	mux.HandleFunc("GET "+basePath+"/api/v1/agents/{agent}/runs/{run}", h.getRun)
-	mux.HandleFunc("POST "+basePath+"/api/v1/agents/{agent}/runs/{run}/cancel", h.cancelRun)
-	mux.HandleFunc("GET "+basePath+"/api/v1/agents/{agent}/threads/{thread}/messages", h.getMessages)
+	keys := keyDoor{h}
+	mux.HandleFunc("POST "+basePath+"/api/v1/agents/{agent}/runs", h.postRuns(keys))
+	mux.HandleFunc("GET "+basePath+"/api/v1/agents/{agent}/runs/{run}", h.getRun(keys))
+	mux.HandleFunc("POST "+basePath+"/api/v1/agents/{agent}/runs/{run}/cancel", h.cancelRun(keys))
+	mux.HandleFunc("GET "+basePath+"/api/v1/agents/{agent}/threads/{thread}/messages", h.getMessages(keys))
 }

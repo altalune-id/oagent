@@ -66,8 +66,8 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 }
 
 // SECURITY: the caller's actor must be the thread's bound actor; anything else reads exactly like a missing thread.
-func (h *Handler) boundThread(c caller, actor string, th *run.Thread) error {
-	endUser, found, err := h.d.EndUsers.FindAPIUser(c.ctx, c.agent.ProjectID, actor)
+func (h *Handler) boundThread(c caller, th *run.Thread) error {
+	endUser, found, err := h.d.EndUsers.Find(c.ctx, c.agent.ProjectID, c.actor)
 	if err != nil {
 		return err
 	}
@@ -77,17 +77,8 @@ func (h *Handler) boundThread(c caller, actor string, th *run.Thread) error {
 	return nil
 }
 
-// SECURITY: the actor header is checked before any lookup, so a bad header answers the same whether the run exists.
-func (h *Handler) boundRun(c caller, r *http.Request) (*run.Run, *run.Thread, error) {
-	actor, err := h.actorValue(c.ctx, r, c.principal)
-	if err != nil {
-		return nil, nil, err
-	}
-	return h.actorRun(c, actor, r.PathValue("run"), "")
-}
-
-// SECURITY: a run on another actor's thread, or on a thread of another kind when kind is set, reads as not found.
-func (h *Handler) actorRun(c caller, actor, runID, kind string) (*run.Run, *run.Thread, error) {
+// SECURITY: a run on another actor's thread, or on a thread outside the caller's scope, reads as not found.
+func (h *Handler) actorRun(c caller, runID string) (*run.Run, *run.Thread, error) {
 	found, err := h.d.Store.RunByPublicID(c.ctx, runID)
 	if err != nil {
 		if run.IsNotFoundError(err) {
@@ -99,44 +90,48 @@ func (h *Handler) actorRun(c caller, actor, runID, kind string) (*run.Run, *run.
 	if err != nil {
 		return nil, nil, err
 	}
-	if err := h.boundThread(c, actor, th); err != nil {
+	if err := h.boundThread(c, th); err != nil {
 		if run.IsThreadNotFoundError(err) {
 			return nil, nil, errRunNotFound
 		}
 		return nil, nil, err
 	}
-	if kind != "" && th.Kind != kind {
+	if th.Kind != c.threads.Kind {
 		return nil, nil, errRunNotFound
 	}
 	return found, th, nil
 }
 
-func (h *Handler) getRun(w http.ResponseWriter, r *http.Request) {
-	c, err := h.authorize(r, scope.RunRead)
-	if err != nil {
-		h.writeError(w, r, err)
-		return
+func (h *Handler) getRun(d door) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		c, err := d.admit(r, scope.RunRead)
+		if err != nil {
+			h.writeError(w, r, err)
+			return
+		}
+		found, th, err := h.actorRun(c, r.PathValue("run"))
+		if err != nil {
+			h.writeError(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, viewOf(found, th.ExternalKey))
 	}
-	found, th, err := h.boundRun(c, r)
-	if err != nil {
-		h.writeError(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, viewOf(found, th.ExternalKey))
 }
 
-func (h *Handler) cancelRun(w http.ResponseWriter, r *http.Request) {
-	c, err := h.authorize(r, scope.RunCreate)
-	if err != nil {
-		h.writeError(w, r, err)
-		return
+func (h *Handler) cancelRun(d door) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		c, err := d.admit(r, scope.RunCreate)
+		if err != nil {
+			h.writeError(w, r, err)
+			return
+		}
+		found, th, err := h.actorRun(c, r.PathValue("run"))
+		if err != nil {
+			h.writeError(w, r, err)
+			return
+		}
+		h.cancel(w, r, c, found, th)
 	}
-	found, th, err := h.boundRun(c, r)
-	if err != nil {
-		h.writeError(w, r, err)
-		return
-	}
-	h.cancel(w, r, c, found, th)
 }
 
 func (h *Handler) cancel(w http.ResponseWriter, r *http.Request, c caller, found *run.Run, th *run.Thread) {
@@ -163,50 +158,38 @@ type messagesPage struct {
 	Next     int64         `json:"next_after"`
 }
 
-func (h *Handler) getMessages(w http.ResponseWriter, r *http.Request) {
-	c, err := h.authorize(r, scope.RunRead)
-	if err != nil {
-		h.writeError(w, r, err)
-		return
-	}
-	after, limit, err := pageOf(r)
-	if err != nil {
-		h.writeError(w, r, err)
-		return
-	}
-	actor, err := h.actorValue(c.ctx, r, c.principal)
-	if err != nil {
-		h.writeError(w, r, err)
-		return
-	}
-	th, err := h.d.Store.ThreadByExternalKey(c.ctx, c.agent.ID, r.PathValue("thread"))
-	h.messages(w, r, c, actor, th, err, after, limit)
-}
-
-func (h *Handler) messages(
-	w http.ResponseWriter, r *http.Request, c caller, actor string, th *run.Thread, err error, after int64, limit int,
-) {
-	if err == nil {
-		err = h.boundThread(c, actor, th)
-	}
-	if err != nil {
-		if run.IsThreadNotFoundError(err) {
-			err = errThreadNotFound
+func (h *Handler) getMessages(d door) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		c, err := d.admit(r, scope.RunRead)
+		if err != nil {
+			h.writeError(w, r, err)
+			return
 		}
-		h.writeError(w, r, err)
-		return
+		after, limit, err := pageOf(r)
+		if err != nil {
+			h.writeError(w, r, err)
+			return
+		}
+		th, err := h.ownThread(c, r.PathValue("thread"))
+		if err != nil {
+			if run.IsThreadNotFoundError(err) {
+				err = errThreadNotFound
+			}
+			h.writeError(w, r, err)
+			return
+		}
+		msgs, err := h.d.Store.ThreadMessages(c.ctx, th.ID, after, limit)
+		if err != nil {
+			h.writeError(w, r, err)
+			return
+		}
+		page := messagesPage{Messages: make([]messageView, 0, len(msgs)), Next: after}
+		for _, m := range msgs {
+			page.Messages = append(page.Messages, messageView{Seq: m.Seq, Status: string(m.Status), Message: m.AGUIBody()})
+			page.Next = m.Seq
+		}
+		writeJSON(w, http.StatusOK, page)
 	}
-	msgs, err := h.d.Store.ThreadMessages(c.ctx, th.ID, after, limit)
-	if err != nil {
-		h.writeError(w, r, err)
-		return
-	}
-	page := messagesPage{Messages: make([]messageView, 0, len(msgs)), Next: after}
-	for _, m := range msgs {
-		page.Messages = append(page.Messages, messageView{Seq: m.Seq, Status: string(m.Status), Message: m.AGUIBody()})
-		page.Next = m.Seq
-	}
-	writeJSON(w, http.StatusOK, page)
 }
 
 func pageOf(r *http.Request) (after int64, limit int, err error) {

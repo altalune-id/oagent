@@ -239,7 +239,7 @@ components:
         kind:
           type: string
           title: kind
-          description: kind is dm, group or api.
+          description: kind is dm, group, api, try, widget or openai.
         lastActivityAt:
           title: last_activity_at
           $ref: '#/components/schemas/google.protobuf.Timestamp'

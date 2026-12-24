@@ -19,7 +19,7 @@ export const runStatuses = Object.keys(runStatusTone) as RunStatus[];
 export const channelFilters: ChannelFilter[] = ['whatsapp', 'api', 'try'];
 
 // channelOf groups a thread kind under the channel filter it belongs to.
-export function channelOf(kind: ThreadKind): ChannelFilter {
+export function channelOf(kind: ThreadKind): ChannelFilter | 'widget' | 'openai' {
   return kind === 'whatsapp_dm' || kind === 'whatsapp_group' ? 'whatsapp' : kind;
 }
 

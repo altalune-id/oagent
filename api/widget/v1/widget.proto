@@ -1,0 +1,263 @@
+syntax = "proto3";
+
+package widget.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/timestamp.proto";
+import "mcp/v1/annotations.proto";
+import "oagent/v1/rules.proto";
+
+option go_package = "altalune.id/oagent/gen/go/widget/v1;widgetv1";
+
+// WidgetService manages the chat widget that puts an agent on a website; an agent has at most one widget. Every id is a public id.
+service WidgetService {
+  rpc GetWidget(GetWidgetRequest) returns (GetWidgetResponse) {
+    option (mcp.v1.tool) = {
+      name: "widget_get"
+      description: "Get an agent's website widget: whether it is on, who may chat, the sites that may load it, its daily cap and its look."
+      required: ["agent_id"]
+    };
+  }
+  rpc CreateWidget(CreateWidgetRequest) returns (CreateWidgetResponse) {
+    option (mcp.v1.tool) = {
+      name: "widget_create"
+      description: "Create an agent's website widget. Turning it on lets visitors of the listed sites chat with the agent; anonymous visitors need a daily cap and a published agent with a cost limit per run."
+      required: ["agent_id", "name"]
+      mutation: true
+    };
+  }
+  rpc UpdateWidget(UpdateWidgetRequest) returns (UpdateWidgetResponse) {
+    option (mcp.v1.tool) = {
+      name: "widget_update"
+      description: "Replace a widget's settings; every field left unset is reset, so send the whole settings read with widget_get. Changes are live at once."
+      required: ["id", "name"]
+      mutation: true
+      destructive: true
+    };
+  }
+  rpc DeleteWidget(DeleteWidgetRequest) returns (DeleteWidgetResponse) {
+    option (mcp.v1.tool) = {
+      name: "widget_delete"
+      description: "Delete a widget by id; its snippet stops working."
+      required: ["id"]
+      mutation: true
+      destructive: true
+    };
+  }
+  rpc EndWidgetSessions(EndWidgetSessionsRequest) returns (EndWidgetSessionsResponse) {
+    option (mcp.v1.tool) = {
+      name: "widget_end_sessions"
+      description: "End every open chat session on a widget now; anonymous visitors lose their chat and start a new one."
+      required: ["id"]
+      mutation: true
+      destructive: true
+    };
+  }
+  rpc GetWidgetUsage(GetWidgetUsageRequest) returns (GetWidgetUsageResponse) {
+    option (mcp.v1.tool) = {
+      name: "widget_usage"
+      description: "Get how many anonymous replies a widget has used of today's cap; the day is in UTC."
+      required: ["id"]
+    };
+  }
+}
+
+// WidgetLayout is how the chat is placed on a page; unspecified is the recommended layout.
+enum WidgetLayout {
+  WIDGET_LAYOUT_UNSPECIFIED = 0;
+  WIDGET_LAYOUT_BUBBLE = 1;
+  WIDGET_LAYOUT_PANEL = 2;
+  WIDGET_LAYOUT_CONTAINER = 3;
+  WIDGET_LAYOUT_PAGE = 4;
+}
+
+// WidgetSide is the page edge the launcher and panel sit on; unspecified is the recommended side.
+enum WidgetSide {
+  WIDGET_SIDE_UNSPECIFIED = 0;
+  WIDGET_SIDE_LEFT = 1;
+  WIDGET_SIDE_RIGHT = 2;
+}
+
+// WidgetFont is the widget's typeface; unspecified is the recommended one.
+enum WidgetFont {
+  WIDGET_FONT_UNSPECIFIED = 0;
+  WIDGET_FONT_SITE = 1;
+  WIDGET_FONT_SYSTEM = 2;
+}
+
+// WidgetPalette is the colors of one scheme as #rrggbb; an empty color is the recommended one.
+message WidgetPalette {
+  string accent = 1 [(buf.validate.field).cel = {id: "widget.color.format", expression: "this == '' || this.matches('^#[0-9a-fA-F]{6}$') ? '' : 'must be a color like #1f5c4a'"}];
+  string surface = 2 [(buf.validate.field).cel = {id: "widget.color.format", expression: "this == '' || this.matches('^#[0-9a-fA-F]{6}$') ? '' : 'must be a color like #1f5c4a'"}];
+  string text = 3 [(buf.validate.field).cel = {id: "widget.color.format", expression: "this == '' || this.matches('^#[0-9a-fA-F]{6}$') ? '' : 'must be a color like #1f5c4a'"}];
+}
+
+// WidgetTheme is the widget's colors and shape.
+message WidgetTheme {
+  WidgetPalette light = 1;
+  WidgetPalette dark = 2;
+  optional int32 radius = 3 [
+    (buf.validate.field).int32 = {gte: 0, lte: 24}
+  ];
+  WidgetFont font = 4 [(buf.validate.field).enum.defined_only = true];
+}
+
+// WidgetTexts is the copy of one language; an empty field is the widget's own text.
+message WidgetTexts {
+  string title = 1 [(buf.validate.field).string.max_len = 40];
+  string greeting = 2 [(buf.validate.field).string.max_len = 80];
+  string lead = 3 [(buf.validate.field).string.max_len = 120];
+  repeated string suggestions = 4 [
+    (buf.validate.field).repeated.max_items = 4,
+    (buf.validate.field).repeated.items.string = {min_len: 1, max_len: 80}
+  ];
+}
+
+// WidgetConfig is the widget's look, copy and links; it takes no raw CSS or HTML.
+message WidgetConfig {
+  WidgetLayout layout = 1 [(buf.validate.field).enum.defined_only = true];
+  WidgetSide side = 2 [(buf.validate.field).enum.defined_only = true];
+  string launcher_text = 3 [(buf.validate.field).string.max_len = 24];
+  optional int32 edge_offset = 4 [
+    (buf.validate.field).int32 = {gte: 0, lte: 100}
+  ];
+  WidgetTheme theme = 5;
+  map<string, WidgetTexts> texts = 6 [(buf.validate.field).map.keys.string = {in: ["en-US", "id-ID"]}];
+  string privacy_url = 7 [(buf.validate.field).string.max_len = 2048];
+  string contact_url = 8 [(buf.validate.field).string.max_len = 2048];
+  string sign_in_url = 9 [(buf.validate.field).string.max_len = 2048];
+  string logo_url = 10 [(buf.validate.field).string.max_len = 2048];
+}
+
+// Widget is an agent's website widget; its id is the public key a page's snippet names.
+message Widget {
+  string id = 1;
+  string org_id = 2;
+  string project_id = 3;
+  string agent_id = 4;
+  string name = 5;
+  bool enabled = 6;
+  bool allow_anonymous = 7;
+  bool allow_signed = 8;
+  bool direct_link = 9;
+  repeated string allowed_origins = 10;
+  optional int32 daily_run_cap = 11;
+  WidgetConfig config = 12;
+  WidgetConfig effective_config = 13;
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.Timestamp updated_at = 15;
+}
+
+// WidgetDefaults are the recommended settings and their ranges.
+message WidgetDefaults {
+  WidgetConfig config = 1;
+  int32 daily_run_cap = 2;
+  int32 max_daily_run_cap = 3;
+  int32 max_origins = 4;
+}
+
+message GetWidgetRequest {
+  string agent_id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.public_id) = true
+  ];
+}
+
+message GetWidgetResponse {
+  Widget widget = 1;
+  WidgetDefaults defaults = 2;
+}
+
+// CreateWidgetRequest creates the widget of an agent; allowed_origins are exact origins such as https://shop.example.com.
+message CreateWidgetRequest {
+  string agent_id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.public_id) = true
+  ];
+  string name = 2 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.name) = true
+  ];
+  bool enabled = 3;
+  bool allow_anonymous = 4;
+  bool allow_signed = 5;
+  bool direct_link = 6;
+  repeated string allowed_origins = 7 [
+    (buf.validate.field).repeated.max_items = 20,
+    (buf.validate.field).repeated.unique = true,
+    (buf.validate.field).repeated.items.string = {min_len: 1, max_len: 262}
+  ];
+  optional int32 daily_run_cap = 8 [
+    (buf.validate.field).int32 = {gte: 1, lte: 1000000}
+  ];
+  WidgetConfig config = 9;
+}
+
+message CreateWidgetResponse {
+  Widget widget = 1;
+  WidgetDefaults defaults = 2;
+}
+
+// UpdateWidgetRequest replaces every editable setting of a widget; an unset field is reset.
+message UpdateWidgetRequest {
+  string id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.public_id) = true
+  ];
+  string name = 2 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.name) = true
+  ];
+  bool enabled = 3;
+  bool allow_anonymous = 4;
+  bool allow_signed = 5;
+  bool direct_link = 6;
+  repeated string allowed_origins = 7 [
+    (buf.validate.field).repeated.max_items = 20,
+    (buf.validate.field).repeated.unique = true,
+    (buf.validate.field).repeated.items.string = {min_len: 1, max_len: 262}
+  ];
+  optional int32 daily_run_cap = 8 [
+    (buf.validate.field).int32 = {gte: 1, lte: 1000000}
+  ];
+  WidgetConfig config = 9;
+}
+
+message UpdateWidgetResponse {
+  Widget widget = 1;
+  WidgetDefaults defaults = 2;
+}
+
+message DeleteWidgetRequest {
+  string id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.public_id) = true
+  ];
+}
+
+message DeleteWidgetResponse {}
+
+message EndWidgetSessionsRequest {
+  string id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.public_id) = true
+  ];
+}
+
+message EndWidgetSessionsResponse {
+  Widget widget = 1;
+}
+
+message GetWidgetUsageRequest {
+  string id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.public_id) = true
+  ];
+}
+
+message GetWidgetUsageResponse {
+  string day = 1;
+  int32 runs = 2;
+  optional int32 daily_run_cap = 3;
+  google.protobuf.Timestamp resets_at = 4;
+}

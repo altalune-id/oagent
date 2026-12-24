@@ -12,10 +12,6 @@ import (
 	"github.com/google/uuid"
 
 	"altalune.id/oagent/apperror"
-	"altalune.id/oagent/internal/kernel/authn"
-	"altalune.id/oagent/internal/kernel/authz"
-	"altalune.id/oagent/internal/kernel/session"
-	"altalune.id/oagent/internal/kernel/tenant"
 	"altalune.id/oagent/internal/run"
 	"altalune.id/oagent/scope"
 )
@@ -38,65 +34,26 @@ func forbidden(permission string) error {
 		WithMeta(map[string]string{"permission": permission})
 }
 
-type caller struct {
-	ctx       context.Context
-	principal session.Principal
-	agent     AgentRef
+func (h *Handler) postRuns(d door) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		c, err := d.admit(r, scope.RunCreate)
+		if err != nil {
+			h.writeError(w, r, err)
+			return
+		}
+		h.run(w, r, c)
+	}
 }
 
-func (h *Handler) authorize(r *http.Request, permission string) (caller, error) {
-	if err := h.d.Limits.ip(r); err != nil {
-		return caller{}, err
-	}
-	cred, present := authn.FromHeader(r.Header, h.d.KeyPrefix, nil)
-	if !present || cred.Kind != authn.KindAPIKey {
-		return caller{}, errNoKey
-	}
-	p, err := h.d.Keys.Authenticate(r.Context(), cred)
-	if err != nil {
-		return caller{}, err
-	}
-	if err := h.d.Limits.key(r.Context(), p.KeyID.String()); err != nil {
-		return caller{}, err
-	}
-	return h.reachAgent(session.PrincipalInto(r.Context(), p), r, p, permission)
-}
-
-func (h *Handler) reachAgent(ctx context.Context, r *http.Request, p session.Principal, permission string) (caller, error) {
-	ref, found, err := h.d.Agents.Resolve(ctx, r.PathValue("agent"))
-	if err != nil {
-		return caller{}, err
-	}
-	// SECURITY: an agent of another org or project, or one the key does not reach, is not found, never forbidden.
-	if !found || ref.OrgID != p.ActiveOrgID || !authz.ReachResource(ctx, ref.OrgID, ref.ProjectID, ref.ID) {
-		return caller{}, errAgentNotFound
-	}
-	if !scope.Grants(p.Scopes, permission) {
-		return caller{}, forbidden(permission)
-	}
-	ctx = tenant.Into(ctx, tenant.Context{OrgID: ref.OrgID, ProjectID: ref.ProjectID})
-	return caller{ctx: ctx, principal: p, agent: ref}, nil
-}
-
-func (h *Handler) postRuns(w http.ResponseWriter, r *http.Request) {
-	c, err := h.authorize(r, scope.RunCreate)
-	if err != nil {
-		h.writeError(w, r, err)
-		return
-	}
+func (h *Handler) run(w http.ResponseWriter, r *http.Request, c caller) {
 	in, err := decodeInput(r)
 	if err != nil {
 		h.writeError(w, r, err)
 		return
 	}
 	h.keepReading(w, r)
-	actor, err := h.actorValue(c.ctx, r, c.principal)
-	if err != nil {
-		h.writeError(w, r, err)
-		return
-	}
 	if in.Resume != nil {
-		stream, err := h.resume(c, in, actor, h.d.Store.ThreadByExternalKey)
+		stream, err := h.resume(c, in)
 		if err != nil {
 			h.writeError(w, r, err)
 			return
@@ -104,11 +61,11 @@ func (h *Handler) postRuns(w http.ResponseWriter, r *http.Request) {
 		h.relay(w, r, stream, in.ThreadID)
 		return
 	}
-	if err := h.refusePending(c, in, actor, h.d.Store.ThreadByExternalKey); err != nil {
+	if err := h.refusePending(c, in); err != nil {
 		h.writeError(w, r, err)
 		return
 	}
-	stream, err := h.start(c, r, in, actor)
+	stream, err := h.begin(c, r, in)
 	if replay, ok := errors.AsType[*settledReplay](err); ok {
 		if err := h.replay(c.ctx, w, in.ThreadID, replay.run.ThreadID, replay.run); err != nil {
 			h.d.Log.WarnContext(r.Context(), "dataplane: replay", "err", err.Error())
@@ -120,6 +77,16 @@ func (h *Handler) postRuns(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.relay(w, r, stream, in.ThreadID)
+}
+
+func (h *Handler) begin(c caller, r *http.Request, in turnInput) (*run.Sink, error) {
+	if c.draftBy == uuid.Nil {
+		return h.start(c, r, in)
+	}
+	if err := h.d.Drafts.Pin(c.ctx, c.agent.ID, c.draftBy); err != nil {
+		return nil, err
+	}
+	return h.open(c, in, "")
 }
 
 // NOTE: net/http clears the read deadline once the body hits EOF; this keeps a stream past ReadTimeout even if that changes.
@@ -137,7 +104,7 @@ func (h *Handler) relay(w http.ResponseWriter, r *http.Request, stream *run.Sink
 }
 
 // NOTE: every refusal that needs no stored state comes before the first write, so a refused POST leaves no rows.
-func (h *Handler) start(c caller, r *http.Request, in turnInput, actor string) (*run.Sink, error) {
+func (h *Handler) start(c caller, r *http.Request, in turnInput) (*run.Sink, error) {
 	if c.agent.Draft {
 		return nil, errNotPublished
 	}
@@ -146,20 +113,18 @@ func (h *Handler) start(c caller, r *http.Request, in turnInput, actor string) (
 		return nil, invalid(IdempotencyHeader, apperror.FieldInvalidFormat)
 	}
 	if key != "" {
-		if err := h.knownBeforeWriting(c, in, actor, key); err != nil {
+		if err := h.knownBeforeWriting(c, in, key); err != nil {
 			return nil, err
 		}
 	}
-	return h.open(c, in, actor, key, h.d.Store.UpsertAPIThread)
+	return h.open(c, in, key)
 }
 
-type upsertThread func(ctx context.Context, projectID, agentID uuid.UUID, externalKey string, actor uuid.UUID) (*run.Thread, error)
-
-func (h *Handler) open(c caller, in turnInput, actor, key string, upsert upsertThread) (*run.Sink, error) {
+func (h *Handler) open(c caller, in turnInput, key string) (*run.Sink, error) {
 	if !h.d.RuntimeReady() {
 		return nil, retryLater(http.StatusServiceUnavailable, errNoRuntime)
 	}
-	if err := h.d.Rate.Allow(c.ctx, c.agent.ProjectID); err != nil {
+	if err := h.d.Rate.AllowFor(c.ctx, c.agent.ProjectID, c.threads.Visitor); err != nil {
 		if limited, ok := errors.AsType[*run.RateLimitedError](err); ok {
 			return nil, tooMany(limited.RetryAfter, err)
 		}
@@ -175,11 +140,11 @@ func (h *Handler) open(c caller, in turnInput, actor, key string, upsert upsertT
 			slot.Release()
 		}
 	}()
-	endUser, err := h.d.EndUsers.UpsertAPIUser(c.ctx, c.agent.ProjectID, actor)
+	endUser, err := h.d.EndUsers.Upsert(c.ctx, c.agent.ProjectID, c.actor)
 	if err != nil {
 		return nil, err
 	}
-	thread, err := upsert(c.ctx, c.agent.ProjectID, c.agent.ID, in.ThreadID, endUser)
+	thread, err := h.d.Store.UpsertThread(c.ctx, c.threads, c.agent.ProjectID, c.agent.ID, in.ThreadID, endUser)
 	if err != nil {
 		return nil, err
 	}
@@ -191,11 +156,14 @@ func (h *Handler) open(c caller, in turnInput, actor, key string, upsert upsertT
 		msg.ExternalMessageID, msg.RequestHash = run.IdempotencyPrefix+key, requestHash(in)
 	}
 	token := uuid.NewString()
-	claim, _, err := h.d.Store.ClaimAndAppend(c.ctx, thread.ID, token, h.d.LeaseTTL, msg)
+	claim, _, err := h.d.Store.ClaimAndAppend(c.ctx, thread.ID, token, h.d.LeaseTTL, msg, nil)
 	switch {
 	case err != nil:
 		if dup, ok := errors.AsType[*run.DuplicateMessageError](err); ok {
 			return nil, h.duplicate(c.ctx, thread.ID, msg, dup)
+		}
+		if capped, ok := errors.AsType[*run.DailyCapError](err); ok {
+			return nil, tooMany(capped.RetryAfter, err)
 		}
 		return nil, err
 	case claim == run.LeaseLive:
@@ -213,20 +181,13 @@ func (h *Handler) open(c caller, in turnInput, actor, key string, upsert upsertT
 }
 
 // SECURITY: a read-only look for a retried request; a thread bound to another actor, or to none, reads as not found.
-func (h *Handler) knownBeforeWriting(c caller, in turnInput, actor, key string) error {
-	thread, err := h.d.Store.ThreadByExternalKey(c.ctx, c.agent.ID, in.ThreadID)
-	if run.IsThreadNotFoundError(err) {
+func (h *Handler) knownBeforeWriting(c caller, in turnInput, key string) error {
+	thread, err := h.ownThread(c, in.ThreadID)
+	if _, mismatch := errors.AsType[*run.ThreadActorMismatchError](err); !mismatch && run.IsThreadNotFoundError(err) {
 		return nil
 	}
 	if err != nil {
 		return err
-	}
-	endUser, found, err := h.d.EndUsers.FindAPIUser(c.ctx, c.agent.ProjectID, actor)
-	if err != nil {
-		return err
-	}
-	if !found || thread.ActorEndUserID != endUser {
-		return &run.ThreadActorMismatchError{ThreadID: thread.ID.String()}
 	}
 	return h.knownRequest(c.ctx, thread.ID, run.Message{ExternalMessageID: run.IdempotencyPrefix + key, RequestHash: requestHash(in)})
 }

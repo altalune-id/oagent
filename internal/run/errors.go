@@ -74,6 +74,19 @@ func IsRateLimitedError(err error) bool {
 	return ok
 }
 
+// DailyCapError reports that a widget used up its runs for the UTC day.
+type DailyCapError struct{ RetryAfter time.Duration }
+
+func (e *DailyCapError) Error() string {
+	return "run: daily cap reached; retry after " + e.RetryAfter.String()
+}
+
+// IsDailyCapError reports whether err's tree contains a *DailyCapError.
+func IsDailyCapError(err error) bool {
+	_, ok := errors.AsType[*DailyCapError](err)
+	return ok
+}
+
 // RuntimeUnavailableError reports that the agent runtime could not take the turn.
 type RuntimeUnavailableError struct{ Cause error }
 
@@ -106,7 +119,8 @@ func (e *RuntimeFailedError) Error() string { return "run: runtime failed: " + e
 // IsExpectedError reports whether err is a typed domain error a service returns as-is.
 func IsExpectedError(err error) bool {
 	for _, is := range []func(error) bool{
-		IsNotFoundError, IsRateLimitedError, IsThreadNotFoundError, IsIllegalMoveError, IsInProgressError, IsIdempotencyConflictError,
+		IsNotFoundError, IsRateLimitedError, IsDailyCapError, IsThreadNotFoundError, IsIllegalMoveError, IsInProgressError,
+		IsIdempotencyConflictError,
 		IsInvalidPageTokenError,
 		func(err error) bool { _, ok := errors.AsType[*RuntimeUnavailableError](err); return ok },
 		func(err error) bool { _, ok := errors.AsType[*TimedOutError](err); return ok },
@@ -129,6 +143,11 @@ func (e *NotFoundError) ToAppError() *apperror.AppError {
 // ToAppError maps RateLimitedError to its own code.
 func (e *RateLimitedError) ToAppError() *apperror.AppError {
 	return apperror.New(apperror.CodeRunRateLimited, "Too many runs in this project").WithCause(e)
+}
+
+// ToAppError maps DailyCapError to its own code.
+func (e *DailyCapError) ToAppError() *apperror.AppError {
+	return apperror.New(apperror.CodeWidgetDailyCap, "The daily limit for this chat is used up").WithCause(e)
 }
 
 // ToAppError maps RuntimeUnavailableError to its own code; the cause stays server-side.

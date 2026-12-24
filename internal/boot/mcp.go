@@ -26,6 +26,7 @@ import (
 	projectv1mcp "altalune.id/oagent/gen/go/project/v1/projectv1mcp"
 	threadv1mcp "altalune.id/oagent/gen/go/thread/v1/threadv1mcp"
 	webhookv1mcp "altalune.id/oagent/gen/go/webhook/v1/webhookv1mcp"
+	widgetv1mcp "altalune.id/oagent/gen/go/widget/v1/widgetv1mcp"
 	"altalune.id/oagent/internal/agent"
 	"altalune.id/oagent/internal/approval"
 	"altalune.id/oagent/internal/auth"
@@ -46,6 +47,7 @@ import (
 	"altalune.id/oagent/internal/project"
 	"altalune.id/oagent/internal/run"
 	"altalune.id/oagent/internal/webhook"
+	"altalune.id/oagent/internal/widget"
 	rootmcp "altalune.id/oagent/mcp"
 	"altalune.id/oagent/scope"
 	"altalune.id/oagent/version"
@@ -76,6 +78,8 @@ func mcpRegistry(svcs *Services) *rootmcp.Registry {
 	people := enduser.NewControlPlane(svcs.EndUsers, refs, endUserActivity{store: svcs.RunStore})
 	enduserv1mcp.RegisterEndUserServiceTools(registry, people, permission.For, validate)
 	memoryv1mcp.RegisterMemoryServiceTools(registry, memory.NewControlPlane(svcs.Memory, refs), permission.For, validate)
+	widgetv1mcp.RegisterWidgetServiceTools(registry, widget.NewControlPlane(svcs.Widgets, widgetAgents{agents: svcs.Agents}, refs),
+		permission.For, validate)
 	approvals := approval.NewControlPlane(svcs.Approvals, approvalRefs{publicIDs: refs, svcs: svcs}, approvalNames{svcs: svcs})
 	approvalv1mcp.RegisterApprovalServiceTools(registry, approvals, permission.For, validate)
 	threads := run.NewControlPlane(svcs.Runs, refs, runPeople{users: svcs.EndUsers})

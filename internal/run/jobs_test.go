@@ -1,6 +1,7 @@
 package run_test
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -61,4 +62,19 @@ func TestJobs_DefaultCadence(t *testing.T) {
 		assert.False(t, j.Singleton, "both jobs are safe on every replica")
 		assert.Equal(t, 15*time.Second, j.Timeout)
 	}
+}
+
+type prunes struct{ calls int }
+
+func (p *prunes) PruneThreads(context.Context) error { p.calls++; return nil }
+
+func TestPruneJobs_RunsDailyPerTenant(t *testing.T) {
+	p := &prunes{}
+	j := job(t, run.PruneJobs(p), "thread-prune")
+	assert.Equal(t, scheduler.ScopeTenant, j.Scope)
+	from := time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)
+	next := j.Schedule.Next(from)
+	assert.Equal(t, 24*time.Hour, j.Schedule.Next(next).Sub(next))
+	require.NoError(t, j.Run(context.Background()))
+	assert.Equal(t, 1, p.calls)
 }

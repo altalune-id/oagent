@@ -3,8 +3,8 @@ import type { ApprovalArg, ApprovalCall, ApprovalChannel, ApprovalItem, Approval
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 
 const statuses: ApprovalStatus[] = ['pending', 'approved', 'rejected', 'expired'];
-const channels: ApprovalChannel[] = ['whatsapp', 'api', 'console'];
-const vias: DecidedVia['channel'][] = ['console', 'mcp', 'whatsapp', 'api'];
+const channels: ApprovalChannel[] = ['whatsapp', 'api', 'console', 'widget'];
+const vias: DecidedVia['channel'][] = ['console', 'mcp', 'whatsapp', 'api', 'widget'];
 const row = /^([A-Z_][\w.-]*): (.*)$/i;
 
 // previewCalls splits the server's plain-text preview ("<server> · <tool>", then "key: value" lines) back into calls; "…" means more were cut.

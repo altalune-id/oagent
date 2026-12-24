@@ -26,6 +26,8 @@ const (
 	KnowledgeWrite = "knowledge:write"
 	MemoryRead     = "memory:read"
 	MemoryWrite    = "memory:write"
+	WidgetRead     = "widget:read"
+	WidgetWrite    = "widget:write"
 	EnduserWrite   = "enduser:write"
 	MemberRead     = "member:read"
 	MemberWrite    = "member:write"

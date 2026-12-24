@@ -16,7 +16,7 @@ service ThreadService {
   rpc ListThreads(ListThreadsRequest) returns (ListThreadsResponse) {
     option (mcp.v1.tool) = {
       name: "thread_list"
-      description: "List a project's conversation threads, newest activity first, optionally of one agent or one kind (dm, group, api or try): each with its kind, the end user's masked label, its last activity and the status of its open run. Pages hold 50 threads unless page_size says otherwise, at most 200; pass next_page_token back as page_token for the next page."
+      description: "List a project's conversation threads, newest activity first, optionally of one agent or one kind (dm, group, api, try, widget or openai): each with its kind, the end user's masked label, its last activity and the status of its open run. Pages hold 50 threads unless page_size says otherwise, at most 200; pass next_page_token back as page_token for the next page."
       required: ["project_id"]
     };
   }
@@ -76,7 +76,7 @@ message Thread {
   string id = 1;
   string project_id = 2;
   string agent_id = 3;
-  // kind is dm, group, api or try (a console Try it conversation).
+  // kind is dm, group, api, try (a console Try it conversation), widget or openai.
   string kind = 4;
   // end_user_label is the display name, else the masked hint ("…90"); never a phone number or LID. Prefer the structured end_user_* fields.
   string end_user_label = 5;
@@ -179,7 +179,7 @@ message ListThreadsRequest {
   string kind = 5 [
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE,
     (buf.validate.field).string = {
-      in: ["dm", "group", "api", "try"]
+      in: ["dm", "group", "api", "try", "widget", "openai"]
     }
   ];
 }

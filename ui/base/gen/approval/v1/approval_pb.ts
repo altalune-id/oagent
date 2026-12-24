@@ -56,7 +56,7 @@ export type Approval = Message<"approval.v1.Approval"> & {
   status: string;
 
   /**
-   * channel is whatsapp, api or console.
+   * channel is whatsapp, api, console or widget.
    *
    * @generated from field: string channel = 7;
    */
@@ -117,7 +117,7 @@ export type Approval = Message<"approval.v1.Approval"> & {
   decidedAt?: Timestamp;
 
   /**
-   * decided_via is where the decision came from: console, mcp, whatsapp or api; empty while pending and for an expiry.
+   * decided_via is where the decision came from: console, mcp, whatsapp, api or widget; empty while pending and for an expiry.
    *
    * @generated from field: string decided_via = 18;
    */

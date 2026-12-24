@@ -21,7 +21,7 @@ import (
 )
 
 type rlsTenant struct {
-	org, project, user, key, endpoint, agent, endUser, version, thread, run, connection, provider, file, source, document, memoryStore uuid.UUID
+	org, project, user, key, endpoint, agent, endUser, version, thread, run, connection, provider, file, source, document, memoryStore, widget uuid.UUID
 }
 
 type rlsFixture struct {
@@ -43,7 +43,7 @@ func (f *rlsFixture) seed(t *testing.T, tag string) rlsTenant {
 	t.Helper()
 	tn := rlsTenant{org: uuid.New(), project: uuid.New(), user: uuid.New(), key: uuid.New(), endpoint: uuid.New(), agent: uuid.New(), endUser: uuid.New(),
 		version: uuid.New(), thread: uuid.New(), run: uuid.New(), connection: uuid.New(), provider: uuid.New(), file: uuid.New(), source: uuid.New(),
-		document: uuid.New(), memoryStore: uuid.New()}
+		document: uuid.New(), memoryStore: uuid.New(), widget: uuid.New()}
 	for _, ins := range rlsInserts() {
 		_, err := f.admin.ExecContext(t.Context(), ins.sql(f.schema), ins.args(tn, tag)...)
 		require.NoError(t, err, ins.table)
@@ -87,6 +87,18 @@ func rlsInserts() []rlsInsert {
 		}, func(tn rlsTenant, _ string) []any {
 			return []any{tn.version, "v" + id()[:12], tn.org, tn.project, tn.agent, now}
 		}},
+		{"widgets", func(s string) string {
+			return `INSERT INTO ` + s + `.widgets (id, public_id, org_id, project_id, agent_id, name, enabled, allow_anonymous, allow_signed, direct_link, allowed_origins, config, created_at, updated_at)
+				VALUES ($1, $2, $3, $4, $5, 'W', false, false, true, false, '{}', '{}', $6, $6)`
+		}, func(tn rlsTenant, _ string) []any {
+			return []any{tn.widget, "g" + id()[:12], tn.org, tn.project, tn.agent, now}
+		}},
+		{"widget_daily_runs", func(s string) string {
+			return `INSERT INTO ` + s + `.widget_daily_runs (org_id, project_id, widget_id, day, runs) VALUES ($1, $2, $3, $4::date, 1)`
+		}, func(tn rlsTenant, _ string) []any { return []any{tn.org, tn.project, tn.widget, now} }},
+		{"widget_revoked_visitors", func(s string) string {
+			return `INSERT INTO ` + s + `.widget_revoked_visitors (org_id, project_id, widget_id, visitor_hash, revoked_at) VALUES ($1, $2, $3, md5($4) || md5($4), $5)`
+		}, func(tn rlsTenant, _ string) []any { return []any{tn.org, tn.project, tn.widget, id(), now} }},
 		{"model_providers", func(s string) string {
 			return `INSERT INTO ` + s + `.model_providers (id, public_id, org_id, project_id, name, kind, base_url, api_key_sealed, models, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, 'openai_compatible', 'https://e.com/v1', '\x01', '[]', $6, $6)`
 		}, func(tn rlsTenant, _ string) []any {
@@ -339,7 +351,7 @@ func TestRLS_EveryOrgOwnedTableIsolatesTenants(t *testing.T) {
 			assert.Positive(t, before)
 		})
 	}
-	assert.Equal(t, 35, tables, "every org-owned table is covered")
+	assert.Equal(t, 38, tables, "every org-owned table is covered")
 }
 
 // SECURITY: a user-only scope reads its own memberships and orgs, but every write needs the org itself.

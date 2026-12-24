@@ -162,7 +162,7 @@ await auth.load();
                 </summary>
                 <div class="collapse-content flex flex-col gap-2">
                   <ApprovalCard
-                    class="max-w-xl" :approval="i.approval" :read-only="!canDecide" :answered-by-app="i.channel === 'api'" :busy="deciding === i.approval.id"
+                    class="max-w-xl" :approval="i.approval" :read-only="!canDecide" :answered-by-app="i.channel === 'api' || i.channel === 'widget'" :busy="deciding === i.approval.id"
                     :note="notes[i.approval.id]" @approve="decide(i, true)" @reject="decide(i, false, $event)"
                   />
                   <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-ui">

@@ -132,8 +132,8 @@ func (s *ApprovalService) DecideApproval(
 	if err != nil {
 		return nil, err
 	}
-	// SECURITY: an API conversation's approval is answered only by its own actor, through the resume on the data plane.
-	if cur.Channel == ChannelAPI {
+	// SECURITY: an API or widget conversation's approval is answered only by its own actor, through that conversation's resume.
+	if cur.Channel == ChannelAPI || cur.Channel == ChannelWidget {
 		return nil, &AnsweredByAppError{}
 	}
 	a, err := s.approvals.Decide(ctx, ref.ID, Answer{

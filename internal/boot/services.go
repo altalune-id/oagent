@@ -48,6 +48,7 @@ import (
 	"altalune.id/oagent/internal/user"
 	"altalune.id/oagent/internal/webhook"
 	"altalune.id/oagent/internal/webtool"
+	"altalune.id/oagent/internal/widget"
 	"altalune.id/oagent/mailer"
 	"altalune.id/oagent/sealer"
 )
@@ -85,6 +86,7 @@ type Services struct {
 	MemoryDrivers      map[memory.Backend]memory.Facts
 	MemoryStores       memory.Store
 	Memory             *memory.Service
+	Widgets            *widget.Service
 	Files              *storage.Service
 	MCPServerStore     mcpserver.Store
 	Channels           *channel.Service
@@ -97,7 +99,11 @@ type Services struct {
 	EndUsers        *enduser.Service
 	Approvals       *approval.Service
 	RunStore        run.Store
-	Runs            *run.Service
+	// RunPruner deletes idle openai and anonymous widget threads.
+	RunPruner run.Pruner
+	// RunRate is the project run rate, shared by the run core and the data plane.
+	RunRate run.RateCap
+	Runs    *run.Service
 	// RunTurns is the run-turns worker; RunKicker reaches it, through the queue when it is on.
 	RunTurns  *run.Runner
 	RunKicker run.Kicker
@@ -314,6 +320,8 @@ func buildServices(k kernel.Kernel, cfg config.Config) *Services {
 	wireGrants(svcs.OAuthGrants, servers, roles, svcs.Integrations, svcs.Channels, svcs.ChannelStore, provider)
 	members.WithEffects(memberEffects(cfg, svcs)).WithDirectory(memberDirectory{users: users, orgs: orgs})
 	installer.WithTerms(svcs.Legal)
+	svcs.Widgets = widget.NewService(widget.NewStore(k.Pool, cfg.Postgres.Schema, cfg.Postgres.TablePrefix), uow, k.Reporter.Unexpected).
+		WithAgents(widgetAgents{agents: agents}).WithAuditor(auditor).WithSigningSecret(cfg.StateSecretUsable())
 	svcs.Memory = memoryService(svcs, cfg, uow, k.Reporter.Unexpected)
 	svcs.Agents.WithMemory(grantMemory{memory: svcs.Memory})
 	authn.WithSupport(auditor, newPublicIDs(svcs))

@@ -111,6 +111,8 @@ func buildAPIHandler(
 		EndUsers:       runPeople{users: svcs.EndUsers},
 		People:         svcs.EndUsers,
 		Memory:         svcs.Memory,
+		Widgets:        svcs.Widgets,
+		WidgetAgents:   widgetAgents{agents: svcs.Agents},
 		PeopleActivity: endUserActivity{store: svcs.RunStore},
 		Approvals:      svcs.Approvals,
 		ApprovalRefs:   approvalRefs{publicIDs: newPublicIDs(svcs), svcs: svcs},

@@ -653,6 +653,8 @@ components:
             - group
             - api
             - try
+            - widget
+            - openai
       title: ListThreadsRequest
       required:
         - projectId
@@ -774,7 +776,7 @@ components:
         kind:
           type: string
           title: kind
-          description: kind is dm, group, api or try (a console Try it conversation).
+          description: kind is dm, group, api, try (a console Try it conversation), widget or openai.
         endUserLabel:
           type: string
           title: end_user_label

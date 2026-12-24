@@ -30,6 +30,7 @@ import (
 	projectv1 "altalune.id/oagent/gen/go/project/v1"
 	threadv1 "altalune.id/oagent/gen/go/thread/v1"
 	webhookv1 "altalune.id/oagent/gen/go/webhook/v1"
+	widgetv1 "altalune.id/oagent/gen/go/widget/v1"
 )
 
 const committedParameter = "paths=source_relative,ui_prefix=ui://oagent"
@@ -51,6 +52,7 @@ func committedFiles() []protoreflect.FileDescriptor {
 		projectv1.File_project_v1_project_proto,
 		threadv1.File_thread_v1_thread_proto,
 		webhookv1.File_webhook_v1_webhook_proto,
+		widgetv1.File_widget_v1_widget_proto,
 	}
 }
 

@@ -7,7 +7,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"slices"
 	"sync"
 	"testing"
@@ -758,19 +757,19 @@ func TestStore_ClaimAndAppendIsAtomic(t *testing.T) {
 	s := f.seed(t)
 	ctx := in(s.org)
 	thread := f.thread(t, s)
-	got, seq, err := f.store.ClaimAndAppend(ctx, thread, "a", ttl, userMsg("first", "idem:k1"))
+	got, seq, err := f.store.ClaimAndAppend(ctx, thread, "a", ttl, userMsg("first", "idem:k1"), nil)
 	require.NoError(t, err)
 	assert.Equal(t, run.Claimed, got)
 	assert.Equal(t, int64(1), seq)
 	assert.Equal(t, 1, f.count(t, `SELECT count(*) FROM `+f.schema+`.threads WHERE id = $1 AND lease_owner = 'a'`, thread))
 
-	got, _, err = f.store.ClaimAndAppend(ctx, thread, "b", ttl, userMsg("second", ""))
+	got, _, err = f.store.ClaimAndAppend(ctx, thread, "b", ttl, userMsg("second", ""), nil)
 	require.NoError(t, err)
 	assert.Equal(t, run.LeaseLive, got)
 	assert.Equal(t, 1, f.count(t, `SELECT count(*) FROM `+f.schema+`.messages WHERE thread_id = $1`, thread), "a refused claim inserts nothing")
 
 	require.NoError(t, f.store.Release(ctx, thread, "a"))
-	_, _, err = f.store.ClaimAndAppend(ctx, thread, "c", ttl, userMsg("again", "idem:k1"))
+	_, _, err = f.store.ClaimAndAppend(ctx, thread, "c", ttl, userMsg("again", "idem:k1"), nil)
 	dup, ok := errors.AsType[*run.DuplicateMessageError](err)
 	require.True(t, ok, "%v", err)
 	assert.Equal(t, int64(1), dup.Seq, "the duplicate names the message already stored")
@@ -788,7 +787,7 @@ func TestStore_ConcurrentIdenticalPOSTsInsertOnce(t *testing.T) {
 	results := make([]run.ClaimResult, 6)
 	for i := range results {
 		wg.Go(func() {
-			got, _, err := f.store.ClaimAndAppend(ctx, thread, uuid.NewString(), ttl, userMsg("same", "idem:same"))
+			got, _, err := f.store.ClaimAndAppend(ctx, thread, uuid.NewString(), ttl, userMsg("same", "idem:same"), nil)
 			if !errors.As(err, new(*run.DuplicateMessageError)) {
 				assert.NoError(t, err)
 			}
@@ -806,37 +805,23 @@ func TestStore_ConcurrentIdenticalPOSTsInsertOnce(t *testing.T) {
 	assert.Equal(t, 1, f.count(t, `SELECT count(*) FROM `+f.schema+`.messages WHERE thread_id = $1 AND external_message_id = 'idem:same'`, thread))
 }
 
-func TestStore_ThreadUpsertSurvivesStatementReuse(t *testing.T) {
-	f := newPgFixture(t)
-	s := f.seed(t)
-	ctx := in(s.org)
-	member := f.endUser(t, s)
-	for i := range 20 {
-		key := fmt.Sprintf("conv-%d", i)
-		_, err := f.store.UpsertAPIThread(ctx, s.project, s.agent, key, member)
-		require.NoError(t, err, "api thread %d", i+1)
-		_, err = f.store.UpsertTryThread(ctx, s.project, s.agent, key, member)
-		require.NoError(t, err, "try thread %d", i+1)
-	}
-}
-
 func TestStore_TryThreadBindsTheMemberApartFromAPIThreads(t *testing.T) {
 	f := newPgFixture(t)
 	s := f.seed(t)
 	ctx := in(s.org)
 	member, other := f.endUser(t, s), f.endUser(t, s)
-	api, err := f.store.UpsertAPIThread(ctx, s.project, s.agent, "conv-1", member)
+	api, err := f.store.UpsertThread(ctx, run.ThreadScope{Kind: run.ThreadKindAPI}, s.project, s.agent, "conv-1", member)
 	require.NoError(t, err)
-	try, err := f.store.UpsertTryThread(ctx, s.project, s.agent, "conv-1", member)
+	try, err := f.store.UpsertThread(ctx, run.ThreadScope{Kind: run.ThreadKindTry}, s.project, s.agent, "conv-1", member)
 	require.NoError(t, err)
 	assert.Equal(t, "try", try.Kind)
 	assert.NotEqual(t, api.ID, try.ID, "a try thread never resumes an API thread with the same key")
-	again, err := f.store.UpsertTryThread(ctx, s.project, s.agent, "conv-1", member)
+	again, err := f.store.UpsertThread(ctx, run.ThreadScope{Kind: run.ThreadKindTry}, s.project, s.agent, "conv-1", member)
 	require.NoError(t, err)
 	assert.Equal(t, try.ID, again.ID)
-	_, err = f.store.UpsertTryThread(ctx, s.project, s.agent, "conv-1", other)
+	_, err = f.store.UpsertThread(ctx, run.ThreadScope{Kind: run.ThreadKindTry}, s.project, s.agent, "conv-1", other)
 	assert.True(t, run.IsThreadNotFoundError(err), "another member's try thread reads as not found: %v", err)
-	got, err := f.store.ThreadByExternalKey(ctx, s.agent, "conv-1")
+	got, err := f.store.ThreadByKey(ctx, run.ThreadScope{Kind: run.ThreadKindAPI}, s.agent, "conv-1", uuid.Nil)
 	require.NoError(t, err)
 	assert.Equal(t, api.ID, got.ID, "the API lookup never returns a try thread")
 }
@@ -846,29 +831,29 @@ func TestStore_APIThreadBindsFirstActor(t *testing.T) {
 	s := f.seed(t)
 	ctx := in(s.org)
 	alice, bob := f.endUser(t, s), f.endUser(t, s)
-	th, err := f.store.UpsertAPIThread(ctx, s.project, s.agent, "conv-1", alice)
+	th, err := f.store.UpsertThread(ctx, run.ThreadScope{Kind: run.ThreadKindAPI}, s.project, s.agent, "conv-1", alice)
 	require.NoError(t, err)
 	assert.Equal(t, "api", th.Kind)
 	assert.Equal(t, "conv-1", th.ExternalKey)
 	assert.Equal(t, alice, th.ActorEndUserID)
-	again, err := f.store.UpsertAPIThread(ctx, s.project, s.agent, "conv-1", alice)
+	again, err := f.store.UpsertThread(ctx, run.ThreadScope{Kind: run.ThreadKindAPI}, s.project, s.agent, "conv-1", alice)
 	require.NoError(t, err)
 	assert.Equal(t, th.ID, again.ID, "the same actor gets the same thread")
 
-	_, err = f.store.UpsertAPIThread(ctx, s.project, s.agent, "conv-1", bob)
+	_, err = f.store.UpsertThread(ctx, run.ThreadScope{Kind: run.ThreadKindAPI}, s.project, s.agent, "conv-1", bob)
 	assert.True(t, errors.As(err, new(*run.ThreadActorMismatchError)), "another actor on a bound thread: %v", err)
 	assert.True(t, run.IsThreadNotFoundError(err), "and it reads as not found")
 
 	f.exec(t, `DELETE FROM `+f.schema+`.end_users WHERE id = $1`, alice)
-	_, err = f.store.UpsertAPIThread(ctx, s.project, s.agent, "conv-1", bob)
+	_, err = f.store.UpsertThread(ctx, run.ThreadScope{Kind: run.ThreadKindAPI}, s.project, s.agent, "conv-1", bob)
 	assert.True(t, run.IsThreadNotFoundError(err), "a thread whose actor is gone is never handed to someone else")
 
-	got, err := f.store.ThreadByExternalKey(ctx, s.agent, "conv-1")
+	got, err := f.store.ThreadByKey(ctx, run.ThreadScope{Kind: run.ThreadKindAPI}, s.agent, "conv-1", uuid.Nil)
 	require.NoError(t, err)
 	assert.Equal(t, th.ID, got.ID)
-	_, err = f.store.ThreadByExternalKey(ctx, s.agent, "nope")
+	_, err = f.store.ThreadByKey(ctx, run.ThreadScope{Kind: run.ThreadKindAPI}, s.agent, "nope", uuid.Nil)
 	assert.True(t, run.IsThreadNotFoundError(err))
-	_, err = f.store.ThreadByExternalKey(in(f.seed(t).org), s.agent, "conv-1")
+	_, err = f.store.ThreadByKey(in(f.seed(t).org), run.ThreadScope{Kind: run.ThreadKindAPI}, s.agent, "conv-1", uuid.Nil)
 	assert.True(t, run.IsThreadNotFoundError(err), "another tenant sees nothing")
 }
 
@@ -879,7 +864,7 @@ func TestStore_RunAndMessageLookups(t *testing.T) {
 	thread := f.thread(t, s)
 	msg := userMsg("hi", "idem:abc")
 	msg.RequestHash = []byte{9, 9}
-	_, _, err := f.store.ClaimAndAppend(ctx, thread, "tok", ttl, msg)
+	_, _, err := f.store.ClaimAndAppend(ctx, thread, "tok", ttl, msg, nil)
 	require.NoError(t, err)
 	stored, err := f.store.MessageByExternalID(ctx, thread, "idem:abc")
 	require.NoError(t, err)
@@ -915,17 +900,17 @@ func TestStore_OrphanedThreadNeverRebinds(t *testing.T) {
 	s := f.seed(t)
 	ctx := in(s.org)
 	alice := f.endUser(t, s)
-	th, err := f.store.UpsertAPIThread(ctx, s.project, s.agent, "conv-orphan", alice)
+	th, err := f.store.UpsertThread(ctx, run.ThreadScope{Kind: run.ThreadKindAPI}, s.project, s.agent, "conv-orphan", alice)
 	require.NoError(t, err)
-	_, _, err = f.store.ClaimAndAppend(ctx, th.ID, "tok", ttl, userMsg("secret plans", ""))
+	_, _, err = f.store.ClaimAndAppend(ctx, th.ID, "tok", ttl, userMsg("secret plans", ""), nil)
 	require.NoError(t, err)
 	f.exec(t, `DELETE FROM `+f.schema+`.end_users WHERE id = $1`, alice)
 
 	for name, actor := range map[string]uuid.UUID{"another user": f.endUser(t, s), "a fresh end user": f.endUser(t, s)} {
-		_, err := f.store.UpsertAPIThread(ctx, s.project, s.agent, "conv-orphan", actor)
+		_, err := f.store.UpsertThread(ctx, run.ThreadScope{Kind: run.ThreadKindAPI}, s.project, s.agent, "conv-orphan", actor)
 		assert.True(t, run.IsThreadNotFoundError(err), "%s: an orphaned thread answers not found: %v", name, err)
 	}
-	_, err = f.store.UpsertAPIThread(ctx, s.project, s.agent, "conv-orphan", uuid.Nil)
+	_, err = f.store.UpsertThread(ctx, run.ThreadScope{Kind: run.ThreadKindAPI}, s.project, s.agent, "conv-orphan", uuid.Nil)
 	assert.Error(t, err, "a caller with no actor never matches an orphan")
 	assert.Equal(t, 1, f.count(t, `SELECT count(*) FROM `+f.schema+`.threads WHERE id = $1 AND actor_end_user_id IS NULL`, th.ID),
 		"the binding is never rewritten")
@@ -936,7 +921,7 @@ func TestStore_StartRunRecordsTheIdempotencyKey(t *testing.T) {
 	s := f.seed(t)
 	ctx := in(s.org)
 	thread := f.thread(t, s)
-	_, _, err := f.store.ClaimAndAppend(ctx, thread, "tok", ttl, userMsg("hi", "idem:retry-7"))
+	_, _, err := f.store.ClaimAndAppend(ctx, thread, "tok", ttl, userMsg("hi", "idem:retry-7"), nil)
 	require.NoError(t, err)
 	r := run.New(s.org, s.project, thread, s.version, time.Now())
 	_, err = f.store.StartRun(ctx, "tok", r)

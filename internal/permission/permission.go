@@ -22,6 +22,7 @@ import (
 	threadv1connect "altalune.id/oagent/gen/go/thread/v1/threadv1connect"
 	webhookv1connect "altalune.id/oagent/gen/go/webhook/v1/webhookv1connect"
 	"altalune.id/oagent/gen/go/webtool/v1/webtoolv1connect"
+	"altalune.id/oagent/gen/go/widget/v1/widgetv1connect"
 	"altalune.id/oagent/internal/kernel/authz"
 	"altalune.id/oagent/scope"
 )
@@ -75,6 +76,12 @@ func Table() map[string][]string {
 		knowledgev1connect.KnowledgeServiceDeleteKnowledgeDocumentProcedure:   {scope.KnowledgeWrite},
 		knowledgev1connect.KnowledgeServiceSetEmbeddingModelProcedure:         {scope.KnowledgeWrite},
 		knowledgev1connect.KnowledgeServiceTestSearchProcedure:                {scope.KnowledgeRead},
+		widgetv1connect.WidgetServiceGetWidgetProcedure:                       {scope.WidgetRead},
+		widgetv1connect.WidgetServiceCreateWidgetProcedure:                    {scope.WidgetWrite},
+		widgetv1connect.WidgetServiceUpdateWidgetProcedure:                    {scope.WidgetWrite},
+		widgetv1connect.WidgetServiceDeleteWidgetProcedure:                    {scope.WidgetWrite},
+		widgetv1connect.WidgetServiceEndWidgetSessionsProcedure:               {scope.WidgetWrite},
+		widgetv1connect.WidgetServiceGetWidgetUsageProcedure:                  {scope.WidgetRead},
 		memoryv1connect.MemoryServiceListMemoriesProcedure:                    {scope.MemoryRead},
 		memoryv1connect.MemoryServiceDeleteMemoryProcedure:                    {scope.MemoryWrite},
 		memoryv1connect.MemoryServiceClearMemoriesProcedure:                   {scope.MemoryWrite},

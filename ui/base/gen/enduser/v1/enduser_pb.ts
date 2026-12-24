@@ -88,7 +88,7 @@ export type EndUserThread = Message<"enduser.v1.EndUserThread"> & {
   agentId: string;
 
   /**
-   * kind is dm, group or api.
+   * kind is dm, group, api, try, widget or openai.
    *
    * @generated from field: string kind = 3;
    */

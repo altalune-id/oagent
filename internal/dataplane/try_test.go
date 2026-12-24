@@ -128,7 +128,7 @@ func TestTry_RunsTheDraftAsTheMember(t *testing.T) {
 	assert.Equal(t, "try", th.Kind)
 	assert.Equal(t, []uuid.UUID{tp.agent}, tp.drafts.pinned, "the draft is pinned, refused like a publish, before any write")
 	alicePub := "person:U" + tp.members[alice].UserID.String()[:8]
-	id, ok, err := tp.eu.FindAPIUser(context.Background(), tp.project, alicePub)
+	id, ok, err := tp.eu.Find(context.Background(), tp.project, apiUser(alicePub))
 	require.NoError(t, err)
 	require.True(t, ok, "the member speaks as person:<user public id>, the same actor as their personal key")
 	assert.Equal(t, id, th.ActorEndUserID)
@@ -174,7 +174,7 @@ func TestTry_DraftBlockerRefusesBeforeAnyWrite(t *testing.T) {
 	assert.Equal(t, apperror.CodeAgentInvalidGrant, code, "the same AGT error publish gives")
 	assert.Equal(t, "config.model", meta["field"])
 	assert.Empty(t, tp.store.AllRuns())
-	_, err := tp.store.TryThreadByExternalKey(tp.ctx(), tp.agent, "try-1")
+	_, err := tp.store.ThreadByKey(tp.ctx(), run.ThreadScope{Kind: run.ThreadKindTry}, tp.agent, "try-1", uuid.Nil)
 	assert.True(t, run.IsThreadNotFoundError(err), "no thread was written")
 }
 

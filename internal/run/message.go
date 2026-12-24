@@ -154,14 +154,31 @@ type Thread struct {
 	ActorEndUserID uuid.UUID
 	// ConnectionID is a channel thread's connection; uuid.Nil for an API thread or once the connection is deleted.
 	ConnectionID uuid.UUID
+	// WidgetID is a widget thread's widget; uuid.Nil on any other thread or once the widget is deleted.
+	WidgetID uuid.UUID
+	// Visitor says who a widget thread's visitor is, set once at creation; empty on any other thread.
+	Visitor string
 }
 
 const (
-	threadKindAPI   = "api"
+	// ThreadKindAPI is a thread opened with an API key.
+	ThreadKindAPI   = "api"
 	threadKindDM    = "dm"
 	threadKindGroup = "group"
-	threadKindTry   = "try"
+	// ThreadKindTry is a console Try it thread.
+	ThreadKindTry = "try"
+	// ThreadKindWidget is a thread opened by a website visitor through a widget.
+	ThreadKindWidget = "widget"
 )
+
+// The visitor values of a widget thread this package acts on.
+const (
+	VisitorAnonymous = "anonymous"
+	VisitorSigned    = "signed"
+)
+
+// SECURITY: fails closed: any widget visitor but a signed one gets the visitor rules.
+func (t *Thread) restricted() bool { return t.Kind == ThreadKindWidget && t.Visitor != VisitorSigned }
 
 // ClaimResult says whether a claim won the lease, and why not.
 type ClaimResult int

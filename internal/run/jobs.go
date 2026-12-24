@@ -14,6 +14,7 @@ import (
 const (
 	reconcileBatch    = 100
 	defaultSweepEvery = 15 * time.Second
+	pruneTimeout      = 5 * time.Minute
 )
 
 // Jobs returns the per-tenant jobs run-sweep (reclaims expired leases) and run-reconcile (kicks what a kick missed), every 15 s by default.
@@ -64,4 +65,17 @@ func kick(ctx context.Context, k Kicker, threadID uuid.UUID) error {
 		return err
 	}
 	return k.Kick(ctx, Kick{OrgID: tc.OrgID, ThreadID: threadID})
+}
+
+// Pruner deletes what idle visitors and API callers of the org on ctx leave behind.
+type Pruner interface {
+	PruneThreads(ctx context.Context) error
+}
+
+// PruneJobs returns the daily per-tenant job thread-prune.
+func PruneJobs(p Pruner) []scheduler.Job {
+	return []scheduler.Job{{
+		Name: "thread-prune", Scope: scheduler.ScopeTenant, Schedule: scheduler.MustDailyAt(3, 0, time.UTC), Timeout: pruneTimeout,
+		Run: p.PruneThreads,
+	}}
 }

@@ -20,11 +20,11 @@ export interface ApprovalCall {
 }
 
 export type ApprovalStatus = 'pending' | 'approved' | 'rejected' | 'expired';
-export type ApprovalChannel = 'whatsapp' | 'api' | 'console';
+export type ApprovalChannel = 'whatsapp' | 'api' | 'console' | 'widget';
 export type ApprovalTab = 'pending' | 'decided' | 'expired';
 
 export interface DecidedVia {
-  channel: 'whatsapp' | 'console' | 'mcp' | 'api' | 'try';
+  channel: 'whatsapp' | 'console' | 'mcp' | 'api' | 'try' | 'widget';
   reply?: string;
 }
 

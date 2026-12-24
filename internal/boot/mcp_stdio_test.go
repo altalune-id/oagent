@@ -92,11 +92,13 @@ func TestStdioRegistry_ServesOnlyTheAllowlist(t *testing.T) {
 		"run_get", "run_list",
 		"thread_get", "thread_list", "thread_messages",
 		"webhook_deliveries", "webhook_list",
+		"widget_get", "widget_usage",
 	}, got)
 	for _, never := range []string{
 		"agent_publish", "approval_decide", "member_invite", "webhook_create", "webhook_retry_failed",
 		"knowledge_source_create_url", "knowledge_source_refresh", "knowledge_test_search", "mcp_server_tools",
 		"org_create", "run_cancel", "memory_clear", "agent_delete",
+		"widget_create", "widget_update", "widget_delete", "widget_end_sessions",
 	} {
 		assert.NotContains(t, got, never)
 	}

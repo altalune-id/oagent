@@ -177,17 +177,17 @@ func TestStore_APIThreadLookupsSeeOnlyAPIThreads(t *testing.T) {
 	s := f.seed(t)
 	ctx := in(s.org)
 	channel := f.channelThread(t, s, "cht_Gr5Tn8Vc1Hs6Jq0b")
-	_, err := f.store.ThreadByExternalKey(ctx, s.agent, "cht_Gr5Tn8Vc1Hs6Jq0b")
+	_, err := f.store.ThreadByKey(ctx, run.ThreadScope{Kind: run.ThreadKindAPI}, s.agent, "cht_Gr5Tn8Vc1Hs6Jq0b", uuid.Nil)
 	assert.True(t, run.IsThreadNotFoundError(err), "a WhatsApp thread is never an API client's thread: %v", err)
 
 	actor := uuid.New()
 	f.exec(t, `INSERT INTO `+f.schema+`.end_users (id, public_id, org_id, project_id, created_at, updated_at) VALUES ($1, $2, $3, $4, now(), now())`,
 		actor, "e"+actor.String()[:12], s.org, s.project)
-	th, err := f.store.UpsertAPIThread(ctx, s.project, s.agent, "cht_Gr5Tn8Vc1Hs6Jq0b", actor)
+	th, err := f.store.UpsertThread(ctx, run.ThreadScope{Kind: run.ThreadKindAPI}, s.project, s.agent, "cht_Gr5Tn8Vc1Hs6Jq0b", actor)
 	require.NoError(t, err)
 	assert.NotEqual(t, channel, th.ID, "the API client gets its own thread with the same key")
 	assert.Equal(t, "api", th.Kind)
-	got, err := f.store.ThreadByExternalKey(ctx, s.agent, "cht_Gr5Tn8Vc1Hs6Jq0b")
+	got, err := f.store.ThreadByKey(ctx, run.ThreadScope{Kind: run.ThreadKindAPI}, s.agent, "cht_Gr5Tn8Vc1Hs6Jq0b", uuid.Nil)
 	require.NoError(t, err)
 	assert.Equal(t, th.ID, got.ID)
 }

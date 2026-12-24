@@ -63,7 +63,7 @@ message EndUser {
 message EndUserThread {
   string id = 1;
   string agent_id = 2;
-  // kind is dm, group or api.
+  // kind is dm, group, api, try, widget or openai.
   string kind = 3;
   google.protobuf.Timestamp last_activity_at = 4;
 }

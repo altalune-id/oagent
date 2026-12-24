@@ -37,7 +37,7 @@ func (s *Service) request(ctx context.Context, t *turn) (runtime.TurnRequest, []
 		Knowledge:     t.knowledge,
 	}
 	t.grants = map[string]ToolGrant{}
-	servers, err := s.mcpServers(ctx, v, t.grants)
+	servers, err := s.mcpServers(ctx, t.thread, v, t.grants)
 	if err != nil {
 		return req, nil, err
 	}
@@ -131,19 +131,22 @@ func (s *Service) budget(t *turn) *runtime.Budget {
 }
 
 // SECURITY: every granted tool goes to the runtime with its approval spec (contract v3); the runtime asks before a gated call runs.
-func (s *Service) mcpServers(ctx context.Context, v *AgentVersion, grants map[string]ToolGrant) ([]runtime.MCPServerSpec, error) {
+func (s *Service) mcpServers(
+	ctx context.Context, th *Thread, v *AgentVersion, grants map[string]ToolGrant,
+) ([]runtime.MCPServerSpec, error) {
 	out := []runtime.MCPServerSpec{}
 	for _, g := range v.MCPServers {
-		if len(g.Tools) == 0 {
+		granted := offered(th, g.Tools)
+		if len(granted) == 0 {
 			continue
 		}
 		srv, err := s.servers.Open(ctx, g.ServerID)
 		if err != nil {
 			return nil, fmt.Errorf("run: open mcp server %s: %w", g.ServerID, err)
 		}
-		grant(grants, srv.Name, g.Tools)
-		tools := make([]runtime.ToolGrant, 0, len(g.Tools))
-		for _, tool := range g.Tools {
+		grant(grants, srv.Name, granted)
+		tools := make([]runtime.ToolGrant, 0, len(granted))
+		for _, tool := range granted {
 			tools = append(tools, runtime.ToolGrant{Name: tool.Name, Approval: approvalSpec(tool)})
 		}
 		out = append(out, runtime.MCPServerSpec{
@@ -153,6 +156,14 @@ func (s *Service) mcpServers(ctx context.Context, v *AgentVersion, grants map[st
 		})
 	}
 	return out, nil
+}
+
+// SECURITY: a restricted widget visitor gets only the tools opened to visitors.
+func offered(th *Thread, tools []ToolGrant) []ToolGrant {
+	if !th.restricted() {
+		return tools
+	}
+	return slices.DeleteFunc(slices.Clone(tools), func(t ToolGrant) bool { return !t.Visitors })
 }
 
 // SECURITY: a free_when that doesn't decode makes the tool always ask, never free.

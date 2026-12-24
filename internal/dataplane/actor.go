@@ -18,7 +18,7 @@ var errPersonalKeyUser = apperror.New(apperror.CodeForbidden, "A personal key al
 	WithMeta(map[string]string{"permission": UserHeader})
 
 // actorValue is the api_user identity the caller speaks as. SECURITY: never taken from the body.
-func (h *Handler) actorValue(ctx context.Context, r *http.Request, p session.Principal) (string, error) {
+func (d keyDoor) actorValue(ctx context.Context, r *http.Request, p session.Principal) (string, error) {
 	named := r.Header.Get(UserHeader)
 	personal := p.OwnerID != uuid.Nil
 	if named != "" {
@@ -31,7 +31,7 @@ func (h *Handler) actorValue(ctx context.Context, r *http.Request, p session.Pri
 		return named, nil
 	}
 	if personal {
-		id, err := h.d.Names.UserPublicID(ctx, p.OwnerID)
+		id, err := d.h.d.Names.UserPublicID(ctx, p.OwnerID)
 		if err != nil {
 			return "", err
 		}

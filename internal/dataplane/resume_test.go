@@ -115,7 +115,7 @@ func TestDecide_NoApprovalScopeIs403(t *testing.T) {
 
 func TestDecide_KeyBoundToThreadUser(t *testing.T) {
 	p, ap := parked(t)
-	_, err := p.eu.UpsertAPIUser(t.Context(), p.project, "bob")
+	_, err := p.eu.Upsert(t.Context(), p.project, apiUser("bob"))
 	require.NoError(t, err, "bob is a known end user of the project, just not this thread's")
 	resp := p.post(t, decideKey, "AGENTpub", resumeBody(approveAll), dataplane.UserHeader, "bob")
 	require.Equal(t, http.StatusNotFound, resp.StatusCode, "another actor's thread is not found")

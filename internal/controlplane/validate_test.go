@@ -168,10 +168,10 @@ func TestValidate_BoundsTheVersionsLimit(t *testing.T) {
 
 func TestValidate_ThreadKindFilter(t *testing.T) {
 	v := newTestValidator(t)
-	for _, kind := range []string{"", "dm", "group", "api", "try"} {
+	for _, kind := range []string{"", "dm", "group", "api", "try", "widget", "openai"} {
 		assert.NoError(t, v.Validate(&threadv1.ListThreadsRequest{ProjectId: "abcdefghjkmnpqrstuvwx", Kind: kind}), kind)
 	}
-	for _, kind := range []string{"TRY", "widget", " api"} {
+	for _, kind := range []string{"TRY", "other", " api"} {
 		assert.Error(t, v.Validate(&threadv1.ListThreadsRequest{ProjectId: "abcdefghjkmnpqrstuvwx", Kind: kind}), kind)
 	}
 }

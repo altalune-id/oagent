@@ -139,3 +139,11 @@ describe('thread wire mapping', () => {
     expect(items[0]).toMatchObject({ speaker: 'Budi', voice: { status: 'done', text: 'oke', seconds: 2 } });
   });
 });
+
+describe('widget and OpenAI threads', () => {
+  it('keeps their own kinds and names them when no person is known', () => {
+    for (const kind of ['widget', 'openai']) {
+      expect(threadOf(create(ThreadSchema, { id: 't', kind }), t)).toMatchObject({ kind, title: `threads.kind_${kind}` });
+    }
+  });
+});

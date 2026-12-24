@@ -32,6 +32,7 @@ import (
 	projectv1mcp "altalune.id/oagent/gen/go/project/v1/projectv1mcp"
 	threadv1mcp "altalune.id/oagent/gen/go/thread/v1/threadv1mcp"
 	webhookv1mcp "altalune.id/oagent/gen/go/webhook/v1/webhookv1mcp"
+	widgetv1mcp "altalune.id/oagent/gen/go/widget/v1/widgetv1mcp"
 	"altalune.id/oagent/internal/apikey"
 	"altalune.id/oagent/internal/auth"
 	"altalune.id/oagent/internal/controlplane"
@@ -277,6 +278,12 @@ func TestMCPTools_PermissionsComeFromTheTable(t *testing.T) {
 		agentv1mcp.AgentUpdateDraftToolName:     {scope.AgentWrite},
 		agentv1mcp.AgentPublishToolName:         {scope.AgentWrite, authz.NoToken},
 		agentv1mcp.AgentVersionListToolName:     {scope.AgentRead},
+		widgetv1mcp.WidgetGetToolName:           {scope.WidgetRead},
+		widgetv1mcp.WidgetCreateToolName:        {scope.WidgetWrite},
+		widgetv1mcp.WidgetUpdateToolName:        {scope.WidgetWrite},
+		widgetv1mcp.WidgetDeleteToolName:        {scope.WidgetWrite},
+		widgetv1mcp.WidgetEndSessionsToolName:   {scope.WidgetWrite},
+		widgetv1mcp.WidgetUsageToolName:         {scope.WidgetRead},
 		webhookv1mcp.WebhookCreateToolName:      {scope.WebhookWrite},
 		webhookv1mcp.WebhookListToolName:        {scope.WebhookRead},
 		webhookv1mcp.WebhookDeliveriesToolName:  {scope.WebhookRead},

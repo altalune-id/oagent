@@ -100,6 +100,7 @@ func stdioTools() []string {
 		"run_get", "run_list",
 		"thread_get", "thread_list", "thread_messages",
 		"webhook_deliveries", "webhook_list",
+		"widget_get", "widget_usage",
 	}
 }
 

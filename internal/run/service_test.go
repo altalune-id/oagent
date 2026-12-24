@@ -748,7 +748,7 @@ func TestResume_AfterACrashSendsTheToolRoundNotTheAskAgain(t *testing.T) {
 func TestStartRun_FakeRecordsTheIdempotencyKey(t *testing.T) {
 	f := newSvc(t)
 	token := uuid.NewString()
-	_, _, err := f.store.ClaimAndAppend(f.ctx, f.thread, token, time.Minute, userMsg("hi", "idem:k9"))
+	_, _, err := f.store.ClaimAndAppend(f.ctx, f.thread, token, time.Minute, userMsg("hi", "idem:k9"), nil)
 	require.NoError(t, err)
 	r := run.New(f.org, f.project, f.thread, f.version.ID, time.Now())
 	_, err = f.store.StartRun(f.ctx, token, r)
