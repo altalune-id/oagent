@@ -371,6 +371,11 @@ func (s *postgresStore) UpsertTryThread(
 	return s.upsertBoundThread(ctx, threadKindTry, projectID, agentID, externalKey, actor)
 }
 
+// NOTE: literals; as a parameter the kind stops matching the partial index once Postgres tries a generic plan.
+//
+//nolint:gochecknoglobals // read-only table.
+var keyedKinds = map[string]string{threadKindAPI: "kind = 'api'", threadKindTry: "kind = 'try'"}
+
 func (s *postgresStore) upsertBoundThread(
 	ctx context.Context, kind string, projectID, agentID uuid.UUID, externalKey string, actor uuid.UUID,
 ) (*Thread, error) {
@@ -388,7 +393,7 @@ func (s *postgresStore) upsertBoundThread(
 		now := time.Now().UTC()
 		insert := t.INSERT(t.ID, t.PublicID, t.OrgID, t.ProjectID, t.AgentID, t.Kind, t.ExternalKey, t.ActorEndUserID, t.CreatedAt, t.UpdatedAt).
 			VALUES(uuid.Must(uuid.NewV7()), nanoid.MustNew(21), tc.OrgID, projectID, agentID, kind, externalKey, actor, now, now).
-			ON_CONFLICT(t.AgentID, t.ExternalKey).WHERE(t.Kind.EQ(postgres.String(kind))).DO_NOTHING()
+			ON_CONFLICT(t.AgentID, t.ExternalKey).WHERE(postgres.RawBool(keyedKinds[kind])).DO_NOTHING()
 		if _, err := insert.ExecContext(ctx, tx); err != nil {
 			return fmt.Errorf("run.postgres: upsert %s thread: %w", kind, err)
 		}

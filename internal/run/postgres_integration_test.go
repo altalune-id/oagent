@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"sync"
 	"testing"
@@ -803,6 +804,20 @@ func TestStore_ConcurrentIdenticalPOSTsInsertOnce(t *testing.T) {
 	}
 	assert.Equal(t, 1, claimed, "exactly one POST holds the thread")
 	assert.Equal(t, 1, f.count(t, `SELECT count(*) FROM `+f.schema+`.messages WHERE thread_id = $1 AND external_message_id = 'idem:same'`, thread))
+}
+
+func TestStore_ThreadUpsertSurvivesStatementReuse(t *testing.T) {
+	f := newPgFixture(t)
+	s := f.seed(t)
+	ctx := in(s.org)
+	member := f.endUser(t, s)
+	for i := range 20 {
+		key := fmt.Sprintf("conv-%d", i)
+		_, err := f.store.UpsertAPIThread(ctx, s.project, s.agent, key, member)
+		require.NoError(t, err, "api thread %d", i+1)
+		_, err = f.store.UpsertTryThread(ctx, s.project, s.agent, key, member)
+		require.NoError(t, err, "try thread %d", i+1)
+	}
 }
 
 func TestStore_TryThreadBindsTheMemberApartFromAPIThreads(t *testing.T) {
