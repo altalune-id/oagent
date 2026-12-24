@@ -14,8 +14,9 @@ const endpoint = computed(() => new URL(`${(apiUrl || '/api').replace(/\/$/, '')
 const curl = computed(() => [
   `curl -N ${endpoint.value} \\`,
   '  -H "Authorization: Bearer $OAGENT_KEY" \\',
+  '  -H "Oagent-User: cust_0001" \\',
   '  -H "Content-Type: application/json" \\',
-  '  -d \'{"threadId":"rumah-001","user":"cust_0001","messages":[{"role":"user","content":"beli kopi 40rb pakai cash"}]}\'',
+  '  -d \'{"threadId":"rumah-001","messages":[{"id":"m1","role":"user","content":"beli kopi 40rb pakai cash"}]}\'',
 ]);
 
 useHead({ title: () => `${agent.value?.name ?? ''} · ${t('channels.api')} · OAgent` });

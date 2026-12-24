@@ -269,7 +269,7 @@ func (s *ThreadService) GetRun(
 	return connect.NewResponse(&threadv1.GetRunResponse{Run: out}), nil
 }
 
-// CancelRun cancels a run the way the data plane does: a live run stops at its next step, an ended one is returned as it is.
+// CancelRun cancels a run the way the data plane does: a live run is stopped, an ended one is returned as it is.
 func (s *ThreadService) CancelRun(
 	ctx context.Context,
 	req *connect.Request[threadv1.CancelRunRequest],

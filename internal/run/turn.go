@@ -359,10 +359,14 @@ func input(
 }
 
 func cutLong(text string) string {
-	if utf8.RuneCountInString(text) <= maxMessageRunes {
+	if len(text) <= turnMaxBytes {
 		return text
 	}
-	return string([]rune(text)[:maxMessageRunes]) + " [message cut]"
+	end := turnMaxBytes
+	for !utf8.RuneStart(text[end]) {
+		end--
+	}
+	return text[:end] + " [message cut]"
 }
 
 func quote(s string) json.RawMessage {
@@ -470,6 +474,9 @@ func checkpointMessage(cp *runtime.Checkpoint) Message {
 
 func (s *Service) stream(ctx context.Context, t *turn, req runtime.TurnRequest, history []json.RawMessage) (*Run, error) {
 	if err := s.markExecuting(ctx, t); err != nil {
+		if cancelRequested(ctx) {
+			return s.cancelled(ctx, t, t.run.Usage)
+		}
 		return nil, s.errOrReport(ctx, "run: mark executing", err)
 	}
 	st, err := s.rt.Turn(ctx, req)
@@ -532,6 +539,9 @@ func (s *Service) refused(ctx context.Context, t *turn, err error) (*Run, error)
 	if rerr := s.undelivered(context.WithoutCancel(ctx), t, err); rerr != nil {
 		return nil, s.errOrReport(ctx, "run: undelivered", rerr)
 	}
+	if cancelRequested(ctx) {
+		return s.cancelled(ctx, t, t.run.Usage)
+	}
 	if runtime.IsContractError(err) || (runtime.IsStatusError(err) && !transientStatus(err)) || runtime.IsSnapshotUnloadableError(err) {
 		s.log.ErrorContext(ctx, "run: runtime refused the turn", "run", t.run.PublicID, "err", err.Error())
 		return s.fail(ctx, t, apperror.CodeRunRuntimeFailed)
@@ -546,7 +556,7 @@ func (s *Service) refused(ctx context.Context, t *turn, err error) (*Run, error)
 
 func (s *Service) cut(ctx context.Context, t *turn, est estimate, cause error) (*Run, error) {
 	to := StatusInterrupted
-	if errors.Is(context.Cause(ctx), ErrCancelRequested) {
+	if cancelRequested(ctx) {
 		to = StatusCancelled
 	}
 	if ctx.Err() == nil {

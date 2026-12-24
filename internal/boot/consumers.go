@@ -27,4 +27,11 @@ func queueHandlers(s *Services) []queue.Handler {
 	return []queue.Handler{s.RunTurns.Handler()}
 }
 
-func queueListeners(_ *Services) []queue.Listener { return nil }
+func queueBroadcasts() []queue.Broadcast { return []queue.Broadcast{run.CancelBroadcast} }
+
+func queueListeners(s *Services) []queue.Listener {
+	if s.Runs == nil {
+		return nil
+	}
+	return s.Runs.Listeners()
+}

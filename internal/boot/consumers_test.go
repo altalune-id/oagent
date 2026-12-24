@@ -37,5 +37,9 @@ func TestQueueHandlersAndListeners(t *testing.T) {
 	require.Len(t, hs, 1)
 	assert.Equal(t, run.TurnJob, hs[0].Job)
 	assert.Equal(t, []queue.Job{run.TurnJob}, queueJobs(), "every handled job is declared")
-	assert.Nil(t, queueListeners(nil))
+	assert.Nil(t, queueListeners(&Services{}), "no run service, no listener")
+	ls := queueListeners(&Services{Runs: run.NewService(nil, nil, nil)})
+	require.Len(t, ls, 1)
+	assert.Equal(t, []queue.Broadcast{run.CancelBroadcast}, queueBroadcasts(), "every heard broadcast is declared")
+	assert.Equal(t, run.CancelBroadcast, ls[0].Broadcast)
 }

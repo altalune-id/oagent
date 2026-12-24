@@ -858,6 +858,9 @@ func (s *postgresStore) Settle(ctx context.Context, token string, r *Run, u Usag
 		if err := s.settleRun(ctx, tx, tc.OrgID, r, u); err != nil {
 			return err
 		}
+		if !r.Status.Terminal() {
+			return nil
+		}
 		return s.clearCancel(ctx, tx, r.ThreadID)
 	})
 }

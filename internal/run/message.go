@@ -52,7 +52,7 @@ const (
 	senderWindow    = time.Minute
 	turnMaxMessages = 20
 	turnMaxBytes    = 32 << 10
-	maxMessageRunes = 4000
+	maxVoiceRunes   = 4000
 	turnMaxImages   = 3
 	maxImageBytes   = 5 << 20
 	notePhotoUnread = "[photo not read]"

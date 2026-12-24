@@ -53,7 +53,7 @@ func buildRun(k kernel.Kernel, cfg config.Config, s *Services, limiter ratelimit
 	if s.EndUsers != nil {
 		svc.WithNames(endUserNames{users: s.EndUsers})
 	}
-	svc.WithKeyPrefix(s.KeyScheme.Prefix())
+	svc.WithKeyPrefix(s.KeyScheme.Prefix()).WithCancelBroadcast(k.Queue)
 	if s.Memory != nil {
 		svc.WithMemory(runMemory{memory: s.Memory}, runRememberers{users: s.EndUsers})
 	}

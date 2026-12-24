@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 import type { VueWrapper } from '@vue/test-utils';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { create } from '@bufbuild/protobuf';
 import { timestampFromDate } from '@bufbuild/protobuf/wkt';
 import { flushPromises, RouterLinkStub } from '@vue/test-utils';
@@ -258,6 +260,22 @@ describe('channels page', () => {
     await flushPromises();
     return { w };
   }
+
+  it('shows only curl examples the data plane accepts, with the end user in the Oagent-User header', async () => {
+    const source = readFileSync(join(import.meta.dirname, '../../../internal/dataplane/decode.go'), 'utf8');
+    const struct = /type runAgentInput struct \{([^}]*)\}/.exec(source)![1]!;
+    const accepted = [...struct.matchAll(/json:"(\w+)"/g)].map(m => m[1]!);
+    expect(accepted).toContain('messages');
+    const { w } = await apiPage();
+    const examples = w.findAll('[role="region"]').map(r => r.findAll('pre code').map(c => c.text()).join('\n'));
+    expect(examples).not.toHaveLength(0);
+    for (const example of examples) {
+      const body = JSON.parse(/-d '(.*)'/.exec(example)![1]!) as Record<string, unknown>;
+      expect(accepted).toEqual(expect.arrayContaining(Object.keys(body)));
+      expect(example).toContain('-H "Oagent-User: ');
+    }
+    w.unmount();
+  });
 
   it('connects WhatsApp: before you start, then details and key, then the server\'s webhook URL, the pasted secret and a check', async () => {
     vi.useFakeTimers();
