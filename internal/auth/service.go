@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"crypto/subtle"
+	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -310,15 +311,10 @@ func (s *Service) SignOutEverywhere(ctx context.Context, userID uuid.UUID) error
 // Logout deletes the session sid, ending its support session first so the visit is recorded as exited.
 func (s *Service) Logout(ctx context.Context, sid string) error {
 	stored, ok, err := s.deps.Sessions.Load(ctx, sid)
-	if err != nil {
-		return err
-	}
 	if ok && stored.Support != nil {
-		if _, err := s.EndSupport(ctx, sid, stored.Support, SupportExit); err != nil {
-			return err
-		}
+		_, err = s.EndSupport(ctx, sid, stored.Support, SupportExit)
 	}
-	return s.deps.Sessions.Delete(ctx, sid)
+	return errors.Join(err, s.deps.Sessions.Delete(ctx, sid))
 }
 
 // SECURITY: hashing first gives equal-length inputs, so the compare time does not leak the expected length.

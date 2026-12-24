@@ -3,6 +3,7 @@ package middleware
 import (
 	"context"
 	"net/http"
+	"slices"
 
 	"altalune.id/oagent/apperror"
 	"altalune.id/oagent/internal/kernel/db"
@@ -20,8 +21,8 @@ type SessionConfig struct {
 	Secret     []byte
 	Auth       Refresher
 	Unexpected apperror.UnexpectedFunc
-	// AcceptTermsPath is the POST that records the person's own terms acceptance; it stays writable in a support session.
-	AcceptTermsPath string
+	// OwnPaths are the POSTs that change only the person's own session or terms; they stay writable in a support session.
+	OwnPaths []string
 }
 
 // Session puts the cookie's Principal (authority rebuilt) and session id on the request context; any failure leaves it anonymous.
@@ -47,7 +48,7 @@ func Session(cfg SessionConfig) func(http.Handler) http.Handler {
 				next.ServeHTTP(w, r)
 				return
 			}
-			if p.ReadOnly() && !cfg.acceptsTerms(r) {
+			if p.ReadOnly() && !cfg.own(r) {
 				ctx = db.WithReadOnly(ctx)
 			}
 			next.ServeHTTP(w, r.WithContext(session.SIDInto(session.PrincipalInto(ctx, p), sid)))
@@ -55,8 +56,8 @@ func Session(cfg SessionConfig) func(http.Handler) http.Handler {
 	}
 }
 
-func (cfg SessionConfig) acceptsTerms(r *http.Request) bool {
-	return cfg.AcceptTermsPath != "" && r.Method == http.MethodPost && r.URL.Path == cfg.AcceptTermsPath
+func (cfg SessionConfig) own(r *http.Request) bool {
+	return r.Method == http.MethodPost && slices.Contains(cfg.OwnPaths, r.URL.Path)
 }
 
 func (cfg SessionConfig) report(ctx context.Context, msg string, err error) {
