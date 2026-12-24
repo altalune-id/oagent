@@ -2,6 +2,7 @@ package auth
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -197,4 +198,16 @@ func TestLogout_EndsSupportFirst(t *testing.T) {
 	require.NoError(t, f.sessions.Save(ctx, "plain", principalOf(f.staff, time.Now()), time.Now().Add(time.Hour)))
 	require.NoError(t, f.svc.Logout(ctx, "plain"))
 	assert.Len(t, f.audit.Events, 1, "no visit, no exit row")
+}
+
+// SECURITY: signing out always kills the session, also when the visit cannot be recorded as exited.
+func TestLogout_DeletesTheSessionWhenEndSupportFails(t *testing.T) {
+	f := newSupportFixture(t)
+	ctx := context.Background()
+	require.NoError(t, f.sessions.Save(ctx, "sid", f.visiting(time.Now().Add(time.Hour)), time.Now().Add(time.Hour)))
+	f.audit.Err = errors.New("audit down")
+	require.Error(t, f.svc.Logout(ctx, "sid"))
+	_, ok, err := f.sessions.Load(ctx, "sid")
+	require.NoError(t, err)
+	assert.False(t, ok)
 }

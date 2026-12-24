@@ -165,7 +165,7 @@ func TestSession_AcceptingTermsIsNotReadOnly(t *testing.T) {
 	store := session.NewMemoryStore()
 	require.NoError(t, store.Save(context.Background(), "sid-1", stored, time.Now().Add(time.Hour)))
 	h := Session(SessionConfig{Store: store, Secret: secret, Auth: refresher(func(p session.Principal) (session.Principal, error) { return p, nil }),
-		AcceptTermsPath: "/base/welcome"})(next)
+		OwnPaths: []string{"/base/welcome"}})(next)
 	serve := func(method, path string) bool {
 		req := httptest.NewRequest(method, path, nil)
 		req.AddCookie(&http.Cookie{Name: session.CookieName, Value: session.Sign(secret, "sid-1")})

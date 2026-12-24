@@ -345,3 +345,29 @@ func msgOf[T any, M interface {
 	}
 	return M(r.Msg), nil
 }
+
+// SECURITY: signing out during a read-only visit ends the visit and the session; the old cookie answers as no one.
+func TestSupport_SignOutEndsTheVisitAndTheSession(t *testing.T) {
+	for _, path := range []string{"/logout", "/invite/switch"} {
+		t.Run(path, func(t *testing.T) {
+			f := newCloudAPIFixture(t)
+			s := seedReach(t, f)
+			staff := f.sessionOf(t, f.ownerPrincipal(t))
+			f.enterSupport(t, staff, s.pub.org)
+			require.NoError(t, f.getOrg(staff.cookie, s.pub.org), "the visit is open")
+
+			req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, f.url[:len(f.url)-len("/api")]+path, nil)
+			require.NoError(t, err)
+			req.Header.Set("Cookie", staff.cookie)
+			req.Header.Set("Sec-Fetch-Site", "same-origin")
+			c := http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+			resp, err := c.Do(req)
+			require.NoError(t, err)
+			require.NoError(t, resp.Body.Close())
+			require.Equal(t, http.StatusSeeOther, resp.StatusCode)
+
+			assert.Equal(t, connect.CodeUnauthenticated, connect.CodeOf(f.getOrg(staff.cookie, s.pub.org)), "the old cookie is dead")
+			assert.Equal(t, 1, f.auditCount(t, s.orgB, "support.exited"))
+		})
+	}
+}

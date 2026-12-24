@@ -342,11 +342,11 @@ func buildSessionMiddleware(basePath string, svcs *Services, unexpected apperror
 		return nil
 	}
 	return middleware.Session(middleware.SessionConfig{
-		Store:           svcs.Sessions,
-		Secret:          svcs.StateSecret,
-		Auth:            svcs.Auth,
-		Unexpected:      unexpected,
-		AcceptTermsPath: layout.Path(basePath, "/welcome"),
+		Store:      svcs.Sessions,
+		Secret:     svcs.StateSecret,
+		Auth:       svcs.Auth,
+		Unexpected: unexpected,
+		OwnPaths:   []string{layout.Path(basePath, "/welcome"), layout.Path(basePath, "/logout"), layout.Path(basePath, "/invite/switch")},
 	})
 }
 
