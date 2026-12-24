@@ -114,7 +114,8 @@ func (s *postgresStore) UpsertDraftVersion(ctx context.Context, v *Version) (*Ve
 	}
 	t := s.versions
 	draft := t.Kind.EQ(postgres.String(string(VersionDraft)))
-	insert := s.insertVersion(v, cfg, by).ON_CONFLICT(t.AgentID, t.ConfigHash).WHERE(draft).DO_NOTHING()
+	// NOTE: a literal; as a parameter it stops matching the partial index once Postgres tries a generic plan.
+	insert := s.insertVersion(v, cfg, by).ON_CONFLICT(t.AgentID, t.ConfigHash).WHERE(postgres.RawBool("kind = 'draft'")).DO_NOTHING()
 	sel := postgres.SELECT(t.AllColumns).FROM(t).WHERE(
 		t.AgentID.EQ(postgres.UUID(v.AgentID)).AND(draft).AND(t.ConfigHash.EQ(postgres.Bytea(v.ConfigHash))),
 	)

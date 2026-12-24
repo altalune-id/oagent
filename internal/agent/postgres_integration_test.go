@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -658,6 +659,18 @@ func (f *pgFixture) draft(t *testing.T, ctx context.Context, a *agent.Agent, cfg
 	got, err := f.store.UpsertDraftVersion(ctx, v)
 	require.NoError(t, err)
 	return got
+}
+
+func TestPostgres_DraftUpsertSurvivesStatementReuse(t *testing.T) {
+	f := newPgFixture(t)
+	orgID, projectID := f.seedScope(t)
+	ctx := in(orgID)
+	a := newAgent(t, orgID, projectID, "drafts")
+	require.NoError(t, f.store.Save(ctx, a))
+	provider := uuid.New()
+	for i := range 20 {
+		f.draft(t, ctx, a, agent.Config{ProviderID: provider, Model: "m", Instructions: fmt.Sprintf("draft %d", i)})
+	}
 }
 
 func TestPostgres_DraftVersionsAreDedupedByConfig(t *testing.T) {
