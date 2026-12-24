@@ -1,0 +1,72 @@
+{
+  "scope": "agent",
+  "schemaVersion": "1.0",
+  "createdAt": "2026-12-24T14:57:14.865Z",
+  "data": {
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "text": "record lunch 25000 from cash"
+          }
+        ],
+        "trackingId": "195c26a2-0d77-481c-8059-7bf83155dec2"
+      }
+    ],
+    "state": {},
+    "systemPrompt": "You record expenses for the user. Be brief.",
+    "modelState": {},
+    "interrupts": {
+      "interrupts": {
+        "hook:beforeToolCall:call_1:oagent:approval": {
+          "id": "hook:beforeToolCall:call_1:oagent:approval",
+          "name": "oagent:approval",
+          "reason": {
+            "toolUseId": "call_1",
+            "server": "yasaku",
+            "tool": "record_expense",
+            "input": {
+              "amount": 25000,
+              "account": "cash",
+              "note": "lunch"
+            },
+            "argsHash": "777cf0f5ce1d68bc115620bab4ebb58740e0ab5e340aeff6e9e6551d1e298149",
+            "keys": [
+              "account",
+              "amount",
+              "note"
+            ]
+          },
+          "source": "hook"
+        }
+      },
+      "activated": true,
+      "pendingToolExecution": {
+        "assistantMessageData": {
+          "role": "assistant",
+          "content": [
+            {
+              "toolUse": {
+                "name": "yasaku__record_expense",
+                "toolUseId": "call_1",
+                "input": {
+                  "amount": 25000,
+                  "account": "cash",
+                  "note": "lunch"
+                }
+              }
+            }
+          ],
+          "trackingId": "8733389f-ee81-45d2-b53c-c4122e17dbd2"
+        },
+        "completedToolResults": {}
+      }
+    }
+  },
+  "appData": {
+    "thread": "t0193a2b4c5d67e8f9a0b1c2d3e4f5a6b",
+    "agentVersion": 3,
+    "sdk": "1.23.0"
+  }
+}

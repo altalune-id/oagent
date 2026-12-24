@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiError, fakeAnthropic, messagesStream } from '../test/anthropic-api.ts';
 import { fakeMcp, goldenRequest, quiet } from '../test/turn-fixtures.ts';
 import { createRunTurn } from '../turn/index.ts';
+import { SDK_VERSION } from '../turn/snapshot.ts';
 import { anthropicClient, anthropicModel, supportsAdaptiveThinking } from './anthropic.ts';
 import { ClientCache } from './cache.ts';
 import { createModels } from './index.ts';
@@ -14,12 +15,28 @@ const BINDING_ERROR = 'messages.1.content.0: thinking block is bound to a differ
 
 type Event = Record<string, unknown>;
 
-async function runTurnEvents(modelId?: string): Promise<Event[]> {
+function snapshotWithThinking(): Event {
+  return {
+    scope: 'agent',
+    schemaVersion: '1.0',
+    createdAt: '2026-11-06T00:00:00.000Z',
+    data: { messages: [
+      { role: 'user', content: [{ text: 'hello' }] },
+      { role: 'assistant', content: [{ reasoning: { text: 'greet', signature: 'sig_1' } }, { text: 'Hi.' }] },
+    ] },
+    appData: { thread: 't0193a2b4c5d67e8f9a0b1c2d3e4f5a6b', agentVersion: 3, sdk: SDK_VERSION },
+  };
+}
+
+async function runTurnEvents(modelId?: string, snapshot?: Event): Promise<Event[]> {
   const events: Event[] = [];
   const runTurn = createRunTurn({ models: createModels(), log: quiet, openMcp: fakeMcp([]) });
   const request = goldenRequest('anthropic_reply', (r) => {
     if (modelId) {
       r.agent.model.modelId = modelId;
+    }
+    if (snapshot) {
+      r.snapshot = snapshot as never;
     }
   });
   await runTurn(request, async (e) => {
@@ -28,8 +45,8 @@ async function runTurnEvents(modelId?: string): Promise<Event[]> {
   return events;
 }
 
-async function runOneTurn(modelId?: string): Promise<Event> {
-  return (await runTurnEvents(modelId)).find(e => e.type === 'OAGENT_TERMINAL')!;
+async function runOneTurn(modelId?: string, snapshot?: Event): Promise<Event> {
+  return (await runTurnEvents(modelId, snapshot)).find(e => e.type === 'OAGENT_TERMINAL')!;
 }
 
 afterEach(() => {
@@ -176,7 +193,7 @@ describe('an Anthropic turn on the wire', () => {
     const api = fakeAnthropic([() => apiError(400, BINDING_ERROR), () => messagesStream('Hi again.')]);
     vi.stubGlobal('fetch', api.fetch);
 
-    const terminal = await runOneTurn();
+    const terminal = await runOneTurn(undefined, snapshotWithThinking());
 
     expect(api.seen).toHaveLength(2);
     expect(api.seen[0]!.body.thinking).toEqual({ type: 'adaptive' });

@@ -27,7 +27,6 @@ export function supportsAdaptiveThinking(modelId: string): boolean {
 
 type CallSignal = { current?: AbortSignal };
 
-// NOTE: Strands' AnthropicModel does not pass its stream's cancelSignal to the SDK; this wrapper does, so a closed turn aborts the model call.
 class CancellableAnthropicModel extends AnthropicModel {
   readonly #call: CallSignal;
 

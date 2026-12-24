@@ -1,6 +1,7 @@
 import type { Snapshot } from '@strands-agents/sdk';
 import type { ToolResultReport } from './execute.ts';
 import { Buffer } from 'node:buffer';
+import { readFileSync } from 'node:fs';
 import { Agent, FunctionTool, Message, ModelThrottledError, TextBlock } from '@strands-agents/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,6 +13,7 @@ import { AskFirst, fakeMcp, goldenRequest, quiet, recordTool } from '../test/tur
 import { json, stubFetch } from '../test/web.ts';
 import { executeTurn } from './execute.ts';
 import { historyToMessages } from './history.ts';
+import { createRunTurn } from './index.ts';
 import { checkSnapshot, SDK_VERSION } from './snapshot.ts';
 import { WEB_LINE } from './web/index.ts';
 
@@ -175,6 +177,104 @@ describe('executeTurn', () => {
     });
     expect(out.notes).toEqual([{ kind: 'mcp_server_unavailable', server: 'yasaku' }]);
     expect(String(model.calls[0]!.systemPrompt)).toContain('\n\nTools from yasaku are unavailable in this turn.');
+  });
+});
+
+describe('an approval snapshot taken by Strands 1.23.0', () => {
+  const saved = JSON.parse(readFileSync(new URL('../test/fixtures/approval_pending_1.23.0.snapshot.json', import.meta.url), 'utf8')) as Snapshot;
+
+  async function resume(golden: string, snapshot: Snapshot) {
+    const calls: unknown[] = [];
+    const model = new ScriptedModel([{ text: ['Done.'] }]);
+    const events: Record<string, unknown>[] = [];
+    const runTurn = createRunTurn({ models: createModels(), log: quiet, modelFor: () => model, openMcp: fakeMcp([recordTool(calls)]) });
+    await runTurn(goldenRequest(golden, (r) => {
+      r.snapshot = snapshot as never;
+    }), async (e) => {
+      events.push(JSON.parse(JSON.stringify(e)) as Record<string, unknown>);
+    }, never);
+    return { calls, model, terminal: events.find(e => e.type === 'OAGENT_TERMINAL')! };
+  }
+
+  it('runs the approved call once', async () => {
+    expect(saved.appData.sdk).toBe('1.23.0');
+    const { calls, model, terminal } = await resume('approval_resume_approved', saved);
+    expect(terminal.status).toBe('completed');
+    expect(calls).toEqual([{ amount: 25000, account: 'cash', note: 'lunch' }]);
+    expect(model.calls[0]!.messages.map(m => `${m.role}:${m.content.map(c => c.type).join('+')}`)).toEqual(['user:textBlock', 'assistant:toolUseBlock', 'user:toolResultBlock']);
+    expect((terminal.messagesAppended as { role: string }[]).map(m => m.role)).toEqual(['assistant', 'tool', 'assistant']);
+    expect((terminal.snapshot as Snapshot).appData.sdk).toBe(SDK_VERSION);
+  });
+
+  it('does not run the rejected call', async () => {
+    const { calls, model, terminal } = await resume('approval_resume_rejected', saved);
+    expect(terminal.status).toBe('completed');
+    expect(calls).toEqual([]);
+    expect(JSON.stringify(model.calls[0]!.messages.at(-1))).toContain('no, it was 20000');
+  });
+
+  it('is refused under an unknown SDK version', async () => {
+    await expect(resume('approval_resume_approved', { ...saved, appData: { ...saved.appData, sdk: '1.22.0' } })).rejects.toMatchObject({ status: 422, code: 'snapshot_unloadable' });
+  });
+});
+
+describe('what a turn stores', () => {
+  const stored = (messages: Message[]) => messages.map(m => `${m.role}:${m.content.map(c => (c.type === 'textBlock' ? c.text : c.type)).join('+')}`);
+  const user = 'user:record lunch 25000 from cash';
+  const toolRound = ['assistant:toolUseBlock', 'user:toolResultBlock'];
+  const toolUse = { name: 'yasaku__record_expense', id: 'call_1', input: { amount: 25000 } };
+
+  async function run(steps: ConstructorParameters<typeof ScriptedModel>[0]) {
+    return executeTurn(goldenRequest('tool_call'), never, { model: new ScriptedModel(steps), log: quiet, openMcp: fakeMcp([recordTool([])]) });
+  }
+
+  it.each([
+    ['partial text', { text: ['Recorded lun'], stopReason: 'maxTokens' as const }],
+    ['a cut tool call', { toolUse: { ...toolUse, id: 'call_2' }, stopReason: 'maxTokens' as const }],
+  ])('leaves out the %s of a reply stopped on max tokens, keeping the earlier messages', async (_name, last) => {
+    const out = await run([{ toolUse }, last]);
+    expect(out.status).toBe('failed');
+    expect(stored(out.newMessages)).toEqual([user, ...toolRound]);
+  });
+
+  it('keeps only the user message when the first reply stops on max tokens', async () => {
+    const out = await run([{ text: ['Recorded lun'], stopReason: 'maxTokens' }]);
+    expect(out.status).toBe('failed');
+    expect(stored(out.newMessages)).toEqual([user]);
+  });
+
+  it('leaves out a refused reply', async () => {
+    const out = await run([{ toolUse }, { text: ['I can\'t'], stopReason: 'refusal' }]);
+    expect(out.status).toBe('failed');
+    expect(stored(out.newMessages)).toEqual([user, ...toolRound]);
+  });
+
+  it.each([
+    ['while the model is replying', 'modelContentBlockDeltaEvent', [...toolRound]],
+    ['while a tool is running', 'beforeToolCallEvent', [...toolRound]],
+  ])('keeps the finished messages of a turn cancelled %s', async (_name, at, kept) => {
+    const controller = new AbortController();
+    const model = new ScriptedModel([{ toolUse }, { text: ['Recorded lun'], hang: true }]);
+    const out = await executeTurn(goldenRequest('tool_call'), controller.signal, {
+      model,
+      log: quiet,
+      openMcp: fakeMcp([recordTool([])]),
+      onEvent: (e) => {
+        const type = e.type === 'modelStreamUpdateEvent' ? e.event.type : e.type;
+        const text = e.type === 'modelStreamUpdateEvent' && e.event.type === 'modelContentBlockDeltaEvent' && e.event.delta.type === 'textDelta';
+        if (type === at && (text || at === 'beforeToolCallEvent')) {
+          controller.abort();
+        }
+      },
+    });
+    expect(out.status).toBe('cancelled');
+    expect(stored(out.newMessages)).toEqual([user, ...kept]);
+  });
+
+  it('keeps the streamed text of a content-filtered reply, not the SDK placeholder', async () => {
+    const out = await run([{ text: ['Recorded lun'], stopReason: 'contentFiltered' }]);
+    expect(out.status).toBe('completed');
+    expect(stored(out.newMessages)).toEqual([user, 'assistant:Recorded lun']);
   });
 });
 
@@ -376,6 +476,25 @@ describe('anthropic model errors', () => {
     expect(seen).toHaveLength(1);
     const stream = model.stream([new Message({ role: 'user', content: [new TextBlock('hi')] })]);
     await expect(stream[Symbol.asyncIterator]().next()).rejects.toBeInstanceOf(ModelThrottledError);
+  });
+});
+
+describe('a context window overflow on an image turn', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ['an OpenAI-compatible', ModelProvider.OPENAI_COMPATIBLE, () => json({ error: { code: 'context_length_exceeded', message: 'This model\'s maximum context length is 128000 tokens.' } }, 400)],
+    ['an Anthropic', ModelProvider.ANTHROPIC, () => apiError(400, 'input length exceeds context window, counting image tokens')],
+  ])('stays a model_error on %s model', async (_name, provider, respond) => {
+    const sent = stubFetch(respond);
+    const request = imageRequest();
+    request.agent.model.provider = provider;
+    const model = createModels().model('p1', request.agent.model, 0);
+    const out = await executeTurn(request, never, { model, log: quiet, openMcp: fakeMcp([]) });
+    expect(sent.length).toBeGreaterThan(0);
+    expect(out.error).toEqual({ code: 'model_error' });
   });
 });
 

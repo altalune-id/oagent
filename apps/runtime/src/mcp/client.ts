@@ -34,6 +34,7 @@ export class TurnMcpClient extends McpClient {
       logHandler: () => log.info({ server: spec.name }, 'mcp server log'),
       prefix: `${spec.name}_`,
       continueOnError: true,
+      startupTimeout: spec.connectTimeoutMs,
       toolFilters: {
         allowed: spec.tools?.map(t => t.name) ?? spec.allowedTools ?? [],
         rejected: [(tool: McpTool) => !TOOL_NAME.test(tool.name)],

@@ -42,13 +42,17 @@ describe('cleanSnapshot', () => {
 });
 
 describe('tagsMatch', () => {
-  it('needs the thread, the agent version and the SDK version', () => {
-    expect(SDK_VERSION).toBe('1.23.0');
+  it('needs the thread, the agent version and a known SDK version', () => {
+    expect(SDK_VERSION).toBe('1.29.0');
     const tags = { thread: 't1', agentVersion: 3 };
-    expect(tagsMatch({ appData: { thread: 't1', agentVersion: 3, sdk: '1.23.0' } }, tags)).toBe(true);
-    expect(tagsMatch({ appData: { thread: 't2', agentVersion: 3, sdk: '1.23.0' } }, tags)).toBe(false);
-    expect(tagsMatch({ appData: { thread: 't1', agentVersion: 2, sdk: '1.23.0' } }, tags)).toBe(false);
-    expect(tagsMatch({ appData: { thread: 't1', agentVersion: 3, sdk: '1.22.0' } }, tags)).toBe(false);
+    const tagged = (sdk: string) => ({ appData: { thread: 't1', agentVersion: 3, sdk } });
+    expect(tagsMatch(tagged('1.29.0'), tags)).toBe(true);
+    expect(tagsMatch(tagged('1.23.0'), tags)).toBe(true);
+    expect(tagsMatch({ appData: { thread: 't2', agentVersion: 3, sdk: '1.29.0' } }, tags)).toBe(false);
+    expect(tagsMatch({ appData: { thread: 't1', agentVersion: 2, sdk: '1.29.0' } }, tags)).toBe(false);
+    for (const sdk of ['1.22.0', '1.24.0', '1.30.0', '']) {
+      expect(tagsMatch(tagged(sdk), tags), sdk).toBe(false);
+    }
     expect(tagsMatch({}, tags)).toBe(false);
   });
 });

@@ -12,7 +12,7 @@ import { strandsLogger } from '../log.ts';
 import { captureLogger } from '../test/logger.ts';
 import { ScriptedModel } from '../test/scripted-model.ts';
 import { RESERVED_HEADERS } from './auth.ts';
-import { originFetch } from './client.ts';
+import { originFetch, TurnMcpClient } from './client.ts';
 import { openMcpServers } from './index.ts';
 import { sanitizeDescription } from './sanitize.ts';
 
@@ -192,6 +192,22 @@ describe('openMcpServers', () => {
     expect(Date.now() - started).toBeLessThan(1500);
     expect(turn.notes).toEqual([{ kind: 'mcp_server_unavailable', server: 'slow' }]);
     await turn.close();
+  });
+
+  it('waits for the whole connect timeout when it is longer than the Strands startup default', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const client = new TurnMcpClient(spec({ url: `${base}/hang`, connectTimeoutMs: 60_000 }), quiet);
+    const connecting = client.connect(false);
+    try {
+      await vi.advanceTimersByTimeAsync(31_000);
+      expect(client.connectionState).not.toBe('failed');
+      await vi.advanceTimersByTimeAsync(30_000);
+      await connecting;
+      expect(client.connectionState).toBe('failed');
+    } finally {
+      vi.useRealTimers();
+      await client.disconnect().catch(() => {});
+    }
   });
 
   it('refuses a credential header with CR, LF or control characters before any request', async () => {
