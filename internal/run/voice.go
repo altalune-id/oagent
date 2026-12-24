@@ -118,8 +118,8 @@ func (s *Service) hear(ctx context.Context, t *turn, m ResolvedModel, model stri
 	if text == "" {
 		return failed("unreadable")
 	}
-	if utf8.RuneCountInString(text) > maxMessageRunes {
-		text = string([]rune(text)[:maxMessageRunes])
+	if utf8.RuneCountInString(text) > maxVoiceRunes {
+		text = string([]rune(text)[:maxVoiceRunes])
 	}
 	return transcript{Status: transcriptDone, Text: text, Seconds: billed}
 }

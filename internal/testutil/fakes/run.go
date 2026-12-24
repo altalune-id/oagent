@@ -621,7 +621,7 @@ func (f *RunStore) Settle(ctx context.Context, token string, r *run.Run, u run.U
 	r.Usage = u
 	saved := *r
 	f.Runs[r.ID] = &saved
-	th.CancelRequested = false
+	th.CancelRequested = th.CancelRequested && !r.Status.Terminal()
 	return nil
 }
 

@@ -159,7 +159,7 @@ func TestCancelRun_SamePathAsDataPlane(t *testing.T) {
 	require.Equal(t, run.Claimed, claim, "a live turn holds the thread")
 	resp, err := w.cp.CancelRun(ctx, connect.NewRequest(&threadv1.CancelRunRequest{RunId: w.running.PublicID}))
 	require.NoError(t, err)
-	assert.Equal(t, threadv1.RunStatus_RUN_STATUS_RUNNING, resp.Msg.GetRun().GetStatus(), "the turn stops at its next step")
+	assert.Equal(t, threadv1.RunStatus_RUN_STATUS_RUNNING, resp.Msg.GetRun().GetStatus(), "the answer does not wait for the turn to end")
 	th, err := w.store.Thread(tenant.Into(context.Background(), tenant.Context{OrgID: w.org}), w.thrd)
 	require.NoError(t, err)
 	assert.True(t, th.CancelRequested, "the held thread is asked to cancel, as the data plane's cancel does")

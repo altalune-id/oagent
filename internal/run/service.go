@@ -69,6 +69,9 @@ type Service struct {
 	maxAttempts int
 	// noRuntimeWarned holds the last no-runtime warning per thread, so a reconcile tick does not log it every time.
 	noRuntimeWarned sync.Map
+	broadcast       Broadcaster
+	// live maps a run id to the *liveTurn this instance is running for it.
+	live sync.Map
 }
 
 // NewService builds a Service over store; the With methods add the runtime and the lookups a turn needs.
@@ -277,6 +280,13 @@ func (s *Service) execute(ctx context.Context, threadID uuid.UUID, token string,
 	if err != nil || done != nil || t == nil {
 		return done, err
 	}
+	ctx, unregister := s.register(ctx, t.run.ID)
+	defer unregister()
+	if now, err := s.store.Thread(ctx, threadID); err != nil {
+		return s.abandon(ctx, t, t.run.Usage, err)
+	} else if now.CancelRequested {
+		return s.cancelled(ctx, t, t.run.Usage)
+	}
 	if t.thread.ConnectionID != uuid.Nil {
 		if t.texts, err = s.store.ReplyTexts(ctx, t.thread.ConnectionID); err != nil {
 			return s.abandon(ctx, t, t.run.Usage, err)
@@ -328,6 +338,9 @@ func (s *Service) abandon(ctx context.Context, t *turn, u Usage, err error) (*Ru
 	if IsLeaseLostError(err) {
 		return nil, err
 	}
+	if cancelRequested(ctx) {
+		return s.cancelled(ctx, t, u)
+	}
 	if code := domainCode(err); code != "" {
 		return s.fail(ctx, t, code)
 	}
@@ -345,7 +358,7 @@ func domainCode(err error) apperror.Code {
 	return ""
 }
 
-// Cancel stops run runID: a live turn is asked to stop at its next heartbeat, an idle open run is settled cancelled at once.
+// Cancel stops run runID: a live turn is stopped at once, an idle open run is settled cancelled.
 func (s *Service) Cancel(ctx context.Context, runID uuid.UUID) error {
 	target, err := s.store.RunByID(ctx, runID)
 	if err != nil {
@@ -365,7 +378,11 @@ func (s *Service) Cancel(ctx context.Context, runID uuid.UUID) error {
 		return s.errOrReport(ctx, "run: cancel claim", err)
 	}
 	if claim != Claimed {
-		return s.errOrReport(ctx, "run: request cancel", s.store.RequestCancel(ctx, threadID, runID))
+		if err := s.store.RequestCancel(ctx, threadID, runID); err != nil {
+			return s.errOrReport(ctx, "run: request cancel", err)
+		}
+		s.signalCancel(ctx, target.OrgID, runID)
+		return nil
 	}
 	defer func() {
 		if err := s.store.Release(context.WithoutCancel(ctx), threadID, token); err != nil && !IsLeaseLostError(err) {
@@ -373,8 +390,11 @@ func (s *Service) Cancel(ctx context.Context, runID uuid.UUID) error {
 		}
 	}()
 	r, err := s.store.OpenRun(ctx, threadID)
-	if err != nil || r == nil || r.ID != runID {
+	if err != nil {
 		return s.errOrReport(ctx, "run: cancel open run", err)
+	}
+	if r == nil || r.ID != runID {
+		return s.errOrReport(ctx, "run: request cancel", s.store.RequestCancel(ctx, threadID, runID))
 	}
 	t := &turn{run: r, thread: th, token: token, stored: map[string]bool{}}
 	if t.version, err = s.agents.Version(ctx, r.AgentVersionID); err != nil && !errors.Is(err, ErrResourceGone) {
@@ -590,19 +610,19 @@ func (s *Service) serverGone(ctx context.Context, v *AgentVersion) (bool, error)
 	return false, nil
 }
 
-// NOTE: rejectOnCancel rejects a pending approval with the cancel (by the system when bySystem); an approved one expires.
+// NOTE: rejectOnCancel rejects a pending approval with the cancel (by the system when bySystem); an approved one that never ran expires.
 func (s *Service) rejectOnCancel(ctx context.Context, t *turn, bySystem bool) error {
-	if t.run.Status != StatusAwaitingApproval || s.approvals == nil {
+	if s.approvals == nil {
 		return nil
 	}
 	a, err := s.approvals.Latest(ctx, t.run.ID)
 	if err != nil || a == nil {
 		return err
 	}
-	switch a.Status {
-	case approvalPending:
+	switch {
+	case a.Status == approvalPending && t.run.Status == StatusAwaitingApproval:
 		t.rejectApproval, t.rejectBySystem = &a.ID, bySystem
-	case "approved":
+	case a.Status == "approved" && voidable(a):
 		t.voidApproval = &a.ID
 	}
 	return nil

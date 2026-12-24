@@ -808,15 +808,18 @@ func TestRun_GroupRunHasNoMemories(t *testing.T) {
 	assert.True(t, r.Group, "memories are withheld from runs this flag marks")
 }
 
-func TestRun_LongMessageCutWithNote(t *testing.T) {
+func TestRun_LongMessageReachesTheModelWholeUpToTheLimit(t *testing.T) {
+	const limit = 32 << 10
 	f := newSvc(t)
-	f.say(t, strings.Repeat("é", 4001))
-	f.execute(t, fakes.RuntimeReply{Stream: stream(t, "plain_reply")})
-	got := inputContent(t, f.rt.LastRequest())
-	assert.Equal(t, strings.Repeat("é", 4000)+" [message cut]", got)
-	f.say(t, strings.Repeat("a", 4000))
-	f.execute(t, fakes.RuntimeReply{Stream: stream(t, "plain_reply")})
-	assert.Equal(t, strings.Repeat("a", 4000), inputContent(t, f.rt.LastRequest()), "4,000 runes fit")
+	for _, tc := range []struct{ name, sent, want string }{
+		{"at the limit", strings.Repeat("a", limit), strings.Repeat("a", limit)},
+		{"over the limit", strings.Repeat("a", limit+1), strings.Repeat("a", limit) + " [message cut]"},
+		{"never splits a rune", "a" + strings.Repeat("é", limit/2), "a" + strings.Repeat("é", limit/2-1) + " [message cut]"},
+	} {
+		f.say(t, tc.sent)
+		f.execute(t, fakes.RuntimeReply{Stream: stream(t, "plain_reply")})
+		assert.Equal(t, tc.want, inputContent(t, f.rt.LastRequest()), tc.name)
+	}
 }
 
 func TestRun_ChannelRunCarriesGatedToolsBehindApproval(t *testing.T) {

@@ -547,6 +547,31 @@ func TestStore_LateCancelDoesNotKillTheNextRun(t *testing.T) {
 	assert.False(t, cancel, "a new run starts with no stale request")
 }
 
+func TestStore_SettleKeepsTheCancelFlagUntilTheRunEnds(t *testing.T) {
+	for _, to := range []run.Status{run.StatusInterrupted, run.StatusAwaitingApproval} {
+		f := newPgFixture(t)
+		s := f.seed(t)
+		thread := f.thread(t, s)
+		ctx := in(s.org)
+		f.say(t, s, thread)
+		token := f.claimed(t, s, thread)
+		r := run.New(s.org, s.project, thread, s.version, time.Now())
+		_, err := f.store.StartRun(ctx, token, r)
+		require.NoError(t, err)
+		require.NoError(t, f.store.RequestCancel(ctx, thread, r.ID))
+		require.NoError(t, r.Move(to, time.Now()))
+		require.NoError(t, f.store.Settle(ctx, token, r, run.Usage{}, nil))
+		th, err := f.store.Thread(ctx, thread)
+		require.NoError(t, err)
+		assert.True(t, th.CancelRequested, "settled %s", to)
+		require.NoError(t, r.Move(run.StatusCancelled, time.Now()))
+		require.NoError(t, f.store.Settle(ctx, token, r, run.Usage{}, nil))
+		th, err = f.store.Thread(ctx, thread)
+		require.NoError(t, err)
+		assert.False(t, th.CancelRequested, "ended")
+	}
+}
+
 func TestStore_CancelOnAnIdleThreadOnlyFlagsIt(t *testing.T) {
 	f := newPgFixture(t)
 	s := f.seed(t)
@@ -1294,4 +1319,35 @@ func TestStore_ThreadTotalsMatchEachRunPricedAlone(t *testing.T) {
 	other, err := f.store.ThreadTotals(in(f.seed(t).org), threadA)
 	require.NoError(t, err)
 	assert.Equal(t, run.Totals{}, other, "another tenant sums nothing")
+}
+
+func TestStore_AnAwaitingRunWithTheCancelFlagEndsCancelled(t *testing.T) {
+	p := newPgRunner(t)
+	approvals := &fakes.RunApprovals{}
+	p.svc.WithApprovals(approvals)
+	thread := p.thread(t, p.s)
+	ctx := in(p.s.org)
+	_, err := p.store.AppendMessage(ctx, thread, userMsg("record lunch", ""))
+	require.NoError(t, err)
+	p.rt.BeforeTurn = func() {
+		p.rt.BeforeTurn = nil
+		var id uuid.UUID
+		require.NoError(t, p.admin.QueryRowContext(t.Context(), `SELECT id FROM `+p.schema+`.runs WHERE thread_id = $1`, thread).Scan(&id))
+		require.NoError(t, p.store.RequestCancel(ctx, thread, id))
+	}
+	parked, err := p.turn(t, thread, fakes.RuntimeReply{Stream: awaitStream(t, "call_1")})
+	require.NoError(t, err)
+	require.Equal(t, run.StatusAwaitingApproval, parked.Status)
+
+	got, err := p.turn(t, thread)
+	require.NoError(t, err)
+	require.NotNil(t, got)
+	assert.Equal(t, parked.ID, got.ID)
+	assert.Equal(t, run.StatusCancelled, got.Status)
+
+	_, err = p.store.AppendMessage(ctx, thread, userMsg("next", ""))
+	require.NoError(t, err)
+	next, err := p.turn(t, thread, fakes.RuntimeReply{Stream: stream(t, "plain_reply")})
+	require.NoError(t, err)
+	assert.Equal(t, run.StatusCompleted, next.Status, "the flag never reaches a later run")
 }

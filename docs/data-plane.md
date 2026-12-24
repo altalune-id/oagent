@@ -133,7 +133,7 @@ Returns `{id, thread_id, status, attempt, usage:{input_tokens, output_tokens, ca
 
 Answers `202` with the run.
 
-- **A live run** stops at its next step, and its stream ends with `RUN_ERROR` `cancelled`.
+- **A live run** stops at once, and its stream ends with `RUN_ERROR` `cancelled`.
 - **A run that already ended** is returned as it is, so cancel is safe to retry.
 
 ### `GET /threads/{thread}/messages?after=<seq>&limit=<n>`
