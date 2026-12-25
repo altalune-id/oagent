@@ -1,4 +1,4 @@
-import type { BaseModelConfig, Message, ModelStreamEvent, StreamOptions } from '@strands-agents/sdk';
+import type { BaseModelConfig, Message, ModelStreamEvent, StopReason, StreamOptions } from '@strands-agents/sdk';
 import { Model } from '@strands-agents/sdk';
 
 export type Step = {
@@ -9,6 +9,7 @@ export type Step = {
   hang?: boolean,
   error?: Error,
   failAfterText?: Error,
+  stopReason?: StopReason,
 };
 
 export type Call = {
@@ -78,7 +79,7 @@ export class ScriptedModel extends Model<BaseModelConfig> {
       yield { type: 'modelContentBlockDeltaEvent', delta: { type: 'toolUseInputDelta', input: JSON.stringify(use.input) } };
       yield { type: 'modelContentBlockStopEvent' };
     }
-    yield { type: 'modelMessageStopEvent', stopReason: step.toolUse || step.toolUses?.length ? 'toolUse' : 'endTurn' };
+    yield { type: 'modelMessageStopEvent', stopReason: step.stopReason ?? (step.toolUse || step.toolUses?.length ? 'toolUse' : 'endTurn') };
     if (step.usage) {
       yield { type: 'modelMetadataEvent', usage: { totalTokens: step.usage.inputTokens + step.usage.outputTokens, ...step.usage } };
     }

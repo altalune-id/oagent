@@ -25,6 +25,8 @@ function sdkVersion(): string {
 
 export const SDK_VERSION = sdkVersion();
 
+const LOADABLE_SDK_VERSIONS = new Set([SDK_VERSION, '1.23.0']);
+
 type Block = Record<string, unknown>;
 type MessageJson = { role: string, content: Block[] };
 
@@ -62,7 +64,7 @@ export type SnapshotTags = {
 
 export function tagsMatch(snapshot: Record<string, unknown>, want: SnapshotTags): boolean {
   const app = snapshot.appData as Record<string, unknown> | undefined;
-  return app?.thread === want.thread && app.agentVersion === want.agentVersion && app.sdk === SDK_VERSION;
+  return app?.thread === want.thread && app.agentVersion === want.agentVersion && LOADABLE_SDK_VERSIONS.has(app.sdk as string);
 }
 
 export function checkSnapshot(request: TurnRequest): void {

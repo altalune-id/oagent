@@ -9,7 +9,9 @@ import {
   AfterToolCallEvent,
   Agent,
   BeforeModelCallEvent,
+  ContextWindowOverflowError,
   ExecuteToolStage,
+  MaxTokensError,
   Message,
   MessageAddedEvent,
   SlidingWindowConversationManager,
@@ -89,6 +91,9 @@ function anthropicImageError(http: HttpError): boolean {
 }
 
 function imageRefused(request: TurnRequest, error: unknown): boolean {
+  if (error instanceof ContextWindowOverflowError) {
+    return false;
+  }
   const http = httpErrorOf(error);
   if (!http || !IMAGE_REFUSAL_STATUSES.has(http.status) || !inputParts(request).some(p => 'image' in p)) {
     return false;
@@ -245,8 +250,13 @@ export async function executeTurn(request: TurnRequest, signal: AbortSignal, dep
     meter.closeCutCall();
     const interrupts = (result.interrupts ?? []).map(i => ({ id: i.id, name: i.name, reason: (i.reason ?? null) as JSONValue }));
     const status = statusOf(result.stopReason, interrupts.length > 0, budgetHit);
+    // NOTE: for these stop reasons the last appended message is a Strands placeholder, not result.lastMessage.
+    if (result.stopReason === 'contentFiltered') {
+      added.splice(-1, 1, result.lastMessage);
+    }
     if (status === 'failed') {
-      return await remember(outcome(status, result.stopReason, { newMessages: added.filter(m => m !== result.lastMessage), error: { code: 'model_error' } }));
+      added.pop();
+      return await remember(outcome(status, result.stopReason, { error: { code: 'model_error' } }));
     }
     const snapshot = cleanSnapshot(agent.takeSnapshot({ preset: 'session', appData: { thread: request.ids.thread, agentVersion: request.ids.agentVersion, sdk: SDK_VERSION } }), budgetHit ? BUDGET_REFUSAL : undefined);
     const done = outcome(status, budgetHit ? 'budget' : result.stopReason, { snapshot, interrupts });
@@ -262,6 +272,13 @@ export async function executeTurn(request: TurnRequest, signal: AbortSignal, dep
     return await remember(done);
   } catch (error) {
     meter.closeFailedCall();
+    // NOTE: Strands appends the cut-off reply before throwing; a failed run does not store it.
+    if (error instanceof MaxTokensError) {
+      const cut = added.findIndex(m => m.trackingId === error.partialMessage.trackingId);
+      if (cut !== -1) {
+        added.splice(cut, 1);
+      }
+    }
     deps.log.error({ run: request.ids.run, error }, 'turn failed');
     return await remember(outcome('failed', 'error', { error: { code: imageRefused(request, error) ? 'image_unsupported' : 'model_error' } }));
   } finally {
