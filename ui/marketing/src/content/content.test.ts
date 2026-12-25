@@ -29,13 +29,13 @@ const tabs = {
 
 const replaced = {
   en: {
-    channels: 'Link your WhatsApp number through GOpenWA. Developers can call the same agent from any website or app with one API.',
+    channels: 'Link your WhatsApp number through GOpenWA, or add a chat to your website with one snippet of code. Developers can call the same agent from their own app, through our API or an OpenAI SDK.',
     faq5: 'No. OAgent connects through GOpenWA, an unofficial client, and WhatsApp can ban a linked number.',
     heroAlt: 'A prompt builds a shop support agent and publishes it to WhatsApp and, through the API, your app',
     banRisk: ['unofficial', 'ban'],
   },
   id: {
-    channels: 'Tautkan nomor WhatsApp Anda lewat GOpenWA. Developer bisa memanggil agen yang sama dari situs atau aplikasi mana pun dengan satu API.',
+    channels: 'Tautkan nomor WhatsApp Anda lewat GOpenWA, atau pasang chat di situs Anda dengan satu potongan kode. Developer bisa memanggil agen yang sama dari aplikasi mereka, lewat API kami atau SDK OpenAI.',
     faq5: 'Tidak. OAgent terhubung lewat GOpenWA, klien tidak resmi, dan WhatsApp bisa memblokir nomor yang ditautkan.',
     heroAlt: 'Sebuah perintah membuat agen toko lalu menerbitkannya ke WhatsApp dan, lewat API, ke aplikasi Anda',
     banRisk: ['tidak resmi', 'memblokir'],
@@ -59,25 +59,25 @@ const aiAllowed = [/^plugIn\.names\[/, /^footer\.trademarks$/];
 
 const review = {
   en: {
-    sub: 'Your agent answers customers on WhatsApp from your website and files. Refunds and other actions you choose wait for your yes.',
+    sub: 'Your agent answers customers on WhatsApp and your website, using your own pages and files. Refunds and other actions you choose wait for approval.',
     spendTitle: 'A cost limit on every reply.',
     spendBody: 'Set a max cost per run, which is one customer message and the agent\'s reply. The agent stops when it reaches the limit, though one model call can run slightly over.',
     approvals: 'Set actions like a refund to "Ask every time". The agent shows exactly what it will do, then waits. Approve it in the console or reply YES on WhatsApp.',
     knowledge: 'Add your website or upload PDFs, Word files and notes. The agent searches them before it answers. Chat with it in Try it before any customer sees it.',
     mistakes: 'Yes, like any AI. Test it in Try it before you publish, tell it in Instructions to say "I don\'t know" instead of guessing, read its conversations, and require approval for actions that matter.',
     apps: 'Any AI app or coding tool that supports MCP servers with OAuth sign-in. Some need a paid plan for this.',
-    tagline: 'OAgent lets you build an AI agent in plain words, teach it your business, and put it on WhatsApp, with your approval on the actions you choose.',
+    tagline: 'OAgent lets you build an AI agent in plain words, teach it your business, and put it on WhatsApp or your website. You choose which actions wait for approval.',
     pricingNote: 'Each agent has a max cost per run, so one chat can\'t run up your bill.',
   },
   id: {
-    sub: 'Agen Anda menjawab pelanggan di WhatsApp dari situs dan file Anda. Refund dan tindakan lain yang Anda pilih menunggu persetujuan Anda.',
+    sub: 'Agen Anda menjawab pelanggan di WhatsApp dan di situs Anda, berdasarkan halaman dan file Anda. Refund dan tindakan lain yang Anda pilih menunggu persetujuan.',
     spendTitle: 'Batas biaya untuk setiap balasan.',
     spendBody: 'Atur biaya maksimal per run, yaitu satu pesan pelanggan dan balasan agen. Agen berhenti saat batas tercapai, walau satu panggilan model bisa sedikit melewatinya.',
     approvals: 'Atur tindakan seperti refund ke "Selalu tanya". Agen menunjukkan persis apa yang akan dilakukan, lalu menunggu. Setujui di konsol atau balas YA di WhatsApp.',
     knowledge: 'Tambahkan situs Anda atau unggah PDF, file Word, dan catatan. Agen mencarinya sebelum menjawab. Coba ngobrol dengannya di Coba sebelum pelanggan melihatnya.',
     mistakes: 'Bisa, seperti AI mana pun. Uji di Coba sebelum terbit, tulis di Instruksi agar ia bilang "tidak tahu" daripada menebak, baca percakapannya, dan wajibkan persetujuan untuk tindakan penting.',
     apps: 'Aplikasi AI atau alat coding apa pun yang mendukung server MCP dengan masuk OAuth. Sebagian perlu paket berbayar untuk ini.',
-    tagline: 'OAgent membantu Anda membuat agen AI dengan bahasa sehari‑hari, mengajarinya bisnis Anda, dan memasangnya di WhatsApp, dengan persetujuan Anda untuk tindakan yang Anda pilih.',
+    tagline: 'OAgent membantu Anda membuat agen AI dengan bahasa sehari‑hari, mengajarinya bisnis Anda, dan memasangnya di WhatsApp atau situs Anda. Anda yang memilih tindakan mana yang menunggu persetujuan.',
     pricingNote: 'Setiap agen punya biaya maksimal per run, jadi satu percakapan tidak bisa membengkakkan tagihan.',
   },
 };
@@ -166,9 +166,9 @@ describe.each(['en', 'id'] as const)('copy %s', (locale) => {
     expect(c.meta.description.length).toBeLessThanOrEqual(155);
   });
 
-  it('has 4 phrases, 7 FAQ items and 4 console cards', () => {
-    expect(c.hero.phrases).toHaveLength(4);
-    expect(c.faq.items).toHaveLength(7);
+  it('has 5 phrases, 8 FAQ items and 4 console cards', () => {
+    expect(c.hero.phrases).toHaveLength(5);
+    expect(c.faq.items).toHaveLength(8);
     expect(c.console.cards.map(card => card.variant)).toEqual(['conversations', 'memory', 'tools', 'model']);
   });
 
@@ -264,8 +264,8 @@ describe.each(['en', 'id'] as const)('copy %s', (locale) => {
 
   it('marks the named AI apps as trademarks of their owners', () => {
     expect(c.footer.trademarks).toBe(locale === 'en'
-      ? 'ChatGPT and Claude are trademarks of their owners.'
-      : 'ChatGPT dan Claude adalah merek dagang milik pemiliknya masing-masing.');
+      ? 'ChatGPT, Claude and OpenAI are trademarks of their owners.'
+      : 'ChatGPT, Claude, dan OpenAI adalah merek dagang milik pemiliknya masing-masing.');
     for (const [path, value] of all) {
       expect(value, path).not.toMatch(/Cursor|Gemini/);
     }
@@ -407,10 +407,22 @@ describe.each(['en', 'id'] as const)('copy %s', (locale) => {
     }
   });
 
-  it('never promises a widget, an official API, a perfect agent or a built-in model', () => {
+  it('never says widget or web chat, and never promises an official API, a perfect agent or a built-in model', () => {
     const banned = /widget|web chat|obrolan web|business api|cloud api|always right|selalu benar|built-in model|model bawaan/i;
     for (const [path, value] of all) {
       expect(value, path).not.toMatch(banned);
+    }
+  });
+
+  it('offers the website chat and the OpenAI SDKs without claiming a tie to OpenAI', () => {
+    const website = locale === 'en' ? /website/ : /situs/;
+    expect(c.channels.body).toMatch(website);
+    expect(c.faq.items[0]!.a).toMatch(website);
+    const sdk = c.faq.items[7]!;
+    expect(sdk.q).toMatch(locale === 'en' ? /OpenAI SDKs/ : /SDK OpenAI/);
+    expect(sdk.a).toContain(locale === 'en' ? 'agent\'s ID' : 'ID agen');
+    for (const [path, value] of all) {
+      expect(value, path).not.toMatch(/official OpenAI|OpenAI partner|powered by OpenAI|resmi OpenAI|mitra OpenAI/i);
     }
   });
 

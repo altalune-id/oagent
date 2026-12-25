@@ -45,7 +45,11 @@ export interface ChannelsMockCopy {
   alt: string;
   voiceNote: string;
   photo: string;
-  api: string;
+  site: string;
+  app: string;
+  sdk: string;
+  key: string;
+  agentId: string;
 }
 
 export interface ConsoleMockCopy {
