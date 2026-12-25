@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.1.6](https://github.com/altalune-id/oagent/compare/v0.1.5...v0.1.6) (2026-12-25)
+
+
+### Features
+
+* **console:** add the website chat pages with a playground and snippets ([#191](https://github.com/altalune-id/oagent/issues/191)) ([26248f0](https://github.com/altalune-id/oagent/commit/26248f029c0caa86d9983e5ff273f95ddb82801f))
+* **widget:** add the browser API for website chats ([#188](https://github.com/altalune-id/oagent/issues/188)) ([72b404f](https://github.com/altalune-id/oagent/commit/72b404fef588d965d087ae30c23098dee425769d))
+* **widget:** add the website chat as a page script and an iframe ([#190](https://github.com/altalune-id/oagent/issues/190)) ([2558e6e](https://github.com/altalune-id/oagent/commit/2558e6e5a663080d712de85dec40a306b93da44a))
+* **widget:** add widget settings, visitor limits and the rules for website chats ([#185](https://github.com/altalune-id/oagent/issues/185)) ([82f465f](https://github.com/altalune-id/oagent/commit/82f465f5e89c0d01bbf43c2c4ffb5c1ee086ed0d))
+
+
+### Bug Fixes
+
+* **runtime:** give every message its own id within a thread ([#189](https://github.com/altalune-id/oagent/issues/189)) ([ebefef8](https://github.com/altalune-id/oagent/commit/ebefef879f4b8afb7385c7289a8459cfcb1f0e22))
+
+
+### Tests
+
+* **dataplane:** wait for the run slot before checking an idempotent retry ([#187](https://github.com/altalune-id/oagent/issues/187)) ([f1679db](https://github.com/altalune-id/oagent/commit/f1679dbfeeb4e460a022abba36b0f5181002bcf9))
+
 ## [0.1.5](https://github.com/altalune-id/oagent/compare/v0.1.4...v0.1.5) (2026-12-24)
 
 
