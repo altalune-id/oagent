@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { start } from './loader';
 
 const oagent = 'https://oagent.example/base';
+const scripts = 'https://scripts.example.com/oagent/widget/v1';
 const global = window as unknown as { oagentWidget?: any };
 const stops: (() => void)[] = [];
 
@@ -94,8 +95,34 @@ describe('the loader', () => {
     const gone = widget.logout();
     bundleTag()!.dispatchEvent(new Event('error'));
     expect(error).toHaveBeenCalledWith({ status: 'unavailable' });
-    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('inline.js'));
+    expect(console.error).toHaveBeenCalledWith(`oagent widget: ${oagent}/widget/v1/inline.js did not load, so the chat is not shown.`);
     await expect(gone).resolves.toBe(false);
+  });
+
+  it('loads the bundle from its own folder when data-api names another host', () => {
+    start(tag({ 'data-key': 'wg1', 'data-api': oagent }, `${scripts}/loader.js`));
+    expect(bundleTag()!.src).toBe(`${scripts}/inline.js?v=__INLINE_VERSION__`);
+    expect(bundle().init).toHaveBeenCalledWith(expect.objectContaining({ baseUrl: oagent }));
+  });
+
+  it('keeps its own folder with data-manual, and names it when the bundle does not load', () => {
+    start(tag({ 'data-key': 'wg1', 'data-api': oagent, 'data-manual': '' }, `${scripts}/loader.js?site=1`));
+    expect(bundleTag()).toBeNull();
+    global.oagentWidget.init();
+    expect(bundleTag()!.src).toBe(`${scripts}/inline.js?v=__INLINE_VERSION__`);
+    bundleTag()!.dispatchEvent(new Event('error'));
+    expect(console.error).toHaveBeenCalledWith(`oagent widget: ${scripts}/inline.js did not load, so the chat is not shown.`);
+  });
+
+  it('refuses an element a page passes off as its script', () => {
+    const image = document.createElement('img');
+    image.name = 'currentScript';
+    image.src = 'https://evil.example/x.png';
+    image.dataset.key = 'wg1';
+    start(image as unknown as HTMLScriptElement);
+    expect(bundleTag()).toBeNull();
+    expect(global.oagentWidget).toBeUndefined();
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('cannot tell where it was loaded from'));
   });
 
   it('is not replaced by a second tag, which still starts its own chat', () => {
@@ -275,7 +302,7 @@ describe('the iframe form', () => {
     vi.advanceTimersByTime(10_000);
     expect(frame()).toBeNull();
     expect(error).toHaveBeenCalledWith({ status: 'unavailable' });
-    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('/embed'));
+    expect(console.error).toHaveBeenCalledWith(`oagent widget: ${oagent}/embed did not answer. Check that data-api, or the loader's address without it, names a server that serves /embed (its embed host, if it has one), and that this site is in the widget's allowed sites.`);
   });
 
   it('waits for the frame’s page to load before it times the answer', () => {

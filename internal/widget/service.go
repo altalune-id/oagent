@@ -27,7 +27,9 @@ type Usage struct {
 // ServerInfo is how this server serves widgets, for the snippets and switches a member is offered.
 type ServerInfo struct {
 	// BaseURL has any base path and no trailing slash.
-	BaseURL               string
+	BaseURL string
+	// ScriptURL is the loader's address when a separate host serves it.
+	ScriptURL             string
 	PageEmbed, DirectLink bool
 }
 

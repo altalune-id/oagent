@@ -49,7 +49,7 @@ func (s *WidgetService) GetWidget(
 	}
 	info, canSwitchOn := s.widgets.Server()
 	return connect.NewResponse(&widgetv1.GetWidgetResponse{Widget: out, Defaults: defaultsToProto(), Server: &widgetv1.WidgetServer{
-		CanSwitchOn: canSwitchOn, BaseUrl: info.BaseURL, PageEmbed: info.PageEmbed, DirectLink: info.DirectLink,
+		CanSwitchOn: canSwitchOn, BaseUrl: info.BaseURL, ScriptUrl: info.ScriptURL, PageEmbed: info.PageEmbed, DirectLink: info.DirectLink,
 	}}), nil
 }
 

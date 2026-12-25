@@ -860,6 +860,10 @@ components:
           type: boolean
           title: direct_link
           description: True when a direct link can work.
+        scriptUrl:
+          type: string
+          title: script_url
+          description: The address of loader.js when a separate host serves it; empty when this server does.
       title: WidgetServer
       additionalProperties: false
       description: WidgetServer is what this server offers widgets.

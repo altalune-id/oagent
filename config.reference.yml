@@ -401,3 +401,5 @@ telemetry:
 widget:
   # env: OAGENT_WIDGET_EMBED_HOST
   embedHost: ""
+  # env: OAGENT_WIDGET_SCRIPT_URL
+  scriptURL: ""

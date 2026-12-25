@@ -777,7 +777,9 @@ type WidgetServer struct {
 	// True when the iframe page is served.
 	PageEmbed bool `protobuf:"varint,3,opt,name=page_embed,json=pageEmbed,proto3" json:"page_embed,omitempty"`
 	// True when a direct link can work.
-	DirectLink    bool `protobuf:"varint,4,opt,name=direct_link,json=directLink,proto3" json:"direct_link,omitempty"`
+	DirectLink bool `protobuf:"varint,4,opt,name=direct_link,json=directLink,proto3" json:"direct_link,omitempty"`
+	// The address of loader.js when a separate host serves it; empty when this server does.
+	ScriptUrl     string `protobuf:"bytes,5,opt,name=script_url,json=scriptUrl,proto3" json:"script_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -838,6 +840,13 @@ func (x *WidgetServer) GetDirectLink() bool {
 		return x.DirectLink
 	}
 	return false
+}
+
+func (x *WidgetServer) GetScriptUrl() string {
+	if x != nil {
+		return x.ScriptUrl
+	}
+	return ""
 }
 
 type GetWidgetResponse struct {
@@ -1680,14 +1689,16 @@ const file_widget_v1_widget_proto_rawDesc = "" +
 	"\vmax_origins\x18\x04 \x01(\x05R\n" +
 	"maxOrigins\";\n" +
 	"\x10GetWidgetRequest\x12'\n" +
-	"\bagent_id\x18\x01 \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\x88\xe42\x01R\aagentId\"\x8d\x01\n" +
+	"\bagent_id\x18\x01 \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\x88\xe42\x01R\aagentId\"\xac\x01\n" +
 	"\fWidgetServer\x12\"\n" +
 	"\rcan_switch_on\x18\x01 \x01(\bR\vcanSwitchOn\x12\x19\n" +
 	"\bbase_url\x18\x02 \x01(\tR\abaseUrl\x12\x1d\n" +
 	"\n" +
 	"page_embed\x18\x03 \x01(\bR\tpageEmbed\x12\x1f\n" +
 	"\vdirect_link\x18\x04 \x01(\bR\n" +
-	"directLink\"\xa6\x01\n" +
+	"directLink\x12\x1d\n" +
+	"\n" +
+	"script_url\x18\x05 \x01(\tR\tscriptUrl\"\xa6\x01\n" +
 	"\x11GetWidgetResponse\x12)\n" +
 	"\x06widget\x18\x01 \x01(\v2\x11.widget.v1.WidgetR\x06widget\x125\n" +
 	"\bdefaults\x18\x02 \x01(\v2\x19.widget.v1.WidgetDefaultsR\bdefaults\x12/\n" +

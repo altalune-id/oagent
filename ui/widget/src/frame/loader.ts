@@ -8,8 +8,8 @@ export type LoaderOptions = Partial<InitOptions> & { form?: string };
 
 interface Api { init: (options?: LoaderOptions) => Widget; }
 
-// NOTE: the server writes the bundle's content hash over this mark.
-const bundlePath = '/widget/v1/inline.js?v=__INLINE_VERSION__';
+// NOTE: the server writes the bundle's content hash over the mark; scripts/deploy/widget-scripts.sh replaces this whole literal.
+const bundlePath = 'inline.js?v=__INLINE_VERSION__';
 const answerWait = 10_000;
 const loadWait = 60_000;
 const phoneWidth = 480;
@@ -134,7 +134,7 @@ function deferred() {
   };
 }
 
-function inlineForm(base: string, nonce: string): (options: LoaderOptions, mine: Api) => Widget {
+function inlineForm(bundleUrl: URL, nonce: string): (options: LoaderOptions, mine: Api) => Widget {
   const waiting: { options: LoaderOptions, widget: ReturnType<typeof deferred> }[] = [];
   let bundle: Api | undefined;
   let tag: HTMLScriptElement | undefined;
@@ -144,7 +144,7 @@ function inlineForm(base: string, nonce: string): (options: LoaderOptions, mine:
     tag.dataset.oagentBundle = '';
     tag.nonce = nonce;
     const failed = (): void => {
-      console.error(`oagent widget: ${base}/widget/v1/inline.js did not load, so the chat is not shown.`);
+      console.error(`oagent widget: ${bundleUrl.origin}${bundleUrl.pathname} did not load, so the chat is not shown.`);
       tag!.remove();
       tag = undefined;
       waiting.splice(0).forEach(({ widget }) => widget.fail());
@@ -160,7 +160,7 @@ function inlineForm(base: string, nonce: string): (options: LoaderOptions, mine:
       waiting.splice(0).forEach(({ options, widget }) => widget.attach(bundle!.init(options)));
     });
     tag.addEventListener('error', failed);
-    tag.src = `${base}${bundlePath}`;
+    tag.src = bundleUrl.href;
     document.head.append(tag);
   }
 
@@ -219,7 +219,7 @@ function frameForm(options: LoaderOptions): Widget {
   function wait(ms: number, gone: () => void): void {
     clearTimeout(silent);
     silent = setTimeout(() => {
-      console.error(`oagent widget: ${baseUrl}/embed did not answer. Check that this server serves /embed (with an embed host, load the loader from it) and that this site is in the widget's allowed sites.`);
+      console.error(`oagent widget: ${baseUrl}/embed did not answer. Check that data-api, or the loader's address without it, names a server that serves /embed (its embed host, if it has one), and that this site is in the widget's allowed sites.`);
       gone();
       listeners.emit('error', { status: 'unavailable' });
     }, ms);
@@ -395,7 +395,8 @@ function frameForm(options: LoaderOptions): Widget {
 
 /** Runs what one loader tag asks for. */
 export function start(script: HTMLScriptElement | null): void {
-  if (!script?.src) {
+  // SECURITY: an element named currentScript in the page's HTML shadows document.currentScript.
+  if (!(script instanceof HTMLScriptElement) || !script.src) {
     console.error('oagent widget: the loader cannot tell where it was loaded from. Add it as a script tag, with data-manual and without async to call init yourself.');
     return;
   }
@@ -410,7 +411,7 @@ export function start(script: HTMLScriptElement | null): void {
     form: script.dataset.form,
   };
   if (!holder.oagentWidget) {
-    const inline = inlineForm(base, script.nonce ?? '');
+    const inline = inlineForm(new URL(bundlePath, script.src), script.nonce ?? '');
     const mine: Api = {
       init(options = {}) {
         const all = { ...defaults, ...options };

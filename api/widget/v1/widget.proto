@@ -175,6 +175,8 @@ message WidgetServer {
   bool page_embed = 3;
   // True when a direct link can work.
   bool direct_link = 4;
+  // The address of loader.js when a separate host serves it; empty when this server does.
+  string script_url = 5;
 }
 
 message GetWidgetResponse {
