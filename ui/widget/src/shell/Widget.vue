@@ -6,6 +6,7 @@ import type { Look, Scheme } from '../theme';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { translate } from '../i18n';
 import { renderMarkdown } from '../markdown';
+import CardView from './CardView.vue';
 import { icon } from './icons';
 
 const props = defineProps<{
@@ -322,6 +323,7 @@ defineExpose({
               <span v-else class="bad"><component :is="icon('alert')" /></span>
               {{ item.text }}
             </p>
+            <CardView v-else-if="item.kind === 'card'" :card="item.card" :locale="view.locale" />
             <p v-else-if="item.role === 'user'" class="me">
               <span class="sr">{{ t('you') }}</span>{{ item.text }}
             </p>

@@ -409,7 +409,7 @@ func (s *AgentService) configFrom(ctx context.Context, a *Agent, in *agentv1.Age
 	return cfg, nil
 }
 
-// SECURITY: a new tool, approval turned off, a tool opened to visitors, or a gated tool's free_when added or changed widens a bound grant.
+// SECURITY: these widen a bound grant: a new tool, approval off, visitors on, a card added or changed, a gated tool's new free_when.
 func widens(current, next MCPGrant) bool {
 	for _, t := range next.Tools {
 		i := slices.IndexFunc(current.Tools, func(c Tool) bool { return c.Name == t.Name })
@@ -421,6 +421,8 @@ func widens(current, next MCPGrant) bool {
 		case was.RequireApproval && !t.RequireApproval:
 			return true
 		case t.Visitors && !was.Visitors:
+			return true
+		case t.Card != nil && !sameCard(was.Card, t.Card):
 			return true
 		case was.RequireApproval && len(t.FreeWhen) > 0 && !slices.EqualFunc(was.FreeWhen, t.FreeWhen, FreeCondition.Equal):
 			return true

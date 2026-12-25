@@ -270,7 +270,7 @@ func TestWidgetApproval_AnAnonymousVisitorIsNeverShownOne(t *testing.T) {
 }
 
 func TestWidgetTools_APageThatSplitsACallKeepsTheState(t *testing.T) {
-	for status, state := range map[string]string{"success": "done", "error": "failed"} {
+	for status, want := range map[string]struct{ state, label string }{"success": {"done", "Expense saved"}, "error": {"failed", ""}} {
 		t.Run(status, func(t *testing.T) {
 			wp := newWidgetPlane(t, nil)
 			wp.grantTool("Saving your expense", "Expense saved")
@@ -300,7 +300,7 @@ func TestWidgetTools_APageThatSplitsACallKeepsTheState(t *testing.T) {
 			got := wp.as(t, s, http.MethodGet, "/threads/main/messages?after="+strconv.FormatInt(page.Messages[i-1].Seq, 10), "")
 
 			assertNoToolDetail(t, "page", got.body)
-			assert.Contains(t, string(got.body), `{\"state\":\"`+state+`\",\"label\":\"\"}`)
+			assert.Contains(t, string(got.body), `{\"state\":\"`+want.state+`\",\"label\":\"`+want.label+`\"}`)
 		})
 	}
 }

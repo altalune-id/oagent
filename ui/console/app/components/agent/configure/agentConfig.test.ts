@@ -62,6 +62,19 @@ describe('tools open to visitors in the agent config', () => {
     expect(toWire(withTool({ requireApproval: true })).mcpServers[0]!.tools[0]!.visitors).toBeUndefined();
   });
 
+  const card = { layout: 'detail', title: '', titlePath: '/name', rows: '', rowName: '', empty: '', fields: [{ label: 'Total', path: '/total', kind: 'money', currency: 'IDR', currencyPath: '' }], actions: [{ label: 'Open', path: '/url', hosts: ['a.example.com'] }] };
+
+  it('keeps a card set over MCP or the API through a save', () => {
+    expect(toWire(withTool({ card })).mcpServers[0]!.tools[0]!.card).toEqual(card);
+  });
+
+  it('lists a card added, changed or removed', () => {
+    const line = (key: string) => [{ key, params: { tool: 's__list_wallets' } }];
+    expect(changes(withTool({ card }), withTool({}), money, names)).toEqual(line('configure.change_tool_card'));
+    expect(changes(withTool({ card: { ...card, titlePath: '/id' } }), withTool({ card }), money, names)).toEqual(line('configure.change_tool_card'));
+    expect(changes(withTool({}), withTool({ card }), money, names)).toEqual(line('configure.change_tool_card_removed'));
+  });
+
   it('lists a change to the mark or a label alone', () => {
     const live = withTool({ visitors: false });
     expect(changes(withTool({}), live, money, names)).toEqual([{ key: 'configure.change_tool_visitors_on', params: { tool: 's__list_wallets' } }]);

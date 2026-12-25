@@ -9,6 +9,7 @@ export const eventTypes = new Set([
   'TOOL_CALL_ARGS',
   'TOOL_CALL_END',
   'TOOL_CALL_RESULT',
+  'ACTIVITY_SNAPSHOT',
 ]);
 
 export interface AgUiEvent {

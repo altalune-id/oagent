@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"altalune.id/oagent/internal/kernel/runtime"
+	"altalune.id/oagent/internal/kernel/toolcard"
 	"altalune.id/oagent/internal/run"
 	"altalune.id/oagent/scope"
 )
@@ -77,8 +78,11 @@ type widgetFilter struct {
 	known  map[string]run.ToolLabel
 	held   []*runtime.ToolCallResult
 	// settled loads how the calls a run already checkpointed ended, by call id.
-	settled func(runID string) map[string]string
-	ended   map[string]string
+	settled func(runID string) map[string]endedCall
+	ended   map[string]endedCall
+	// cards loads the run's card templates, by tool name.
+	cards     func(runID string) map[string]toolcard.Template
+	templates map[string]toolcard.Template
 	// decides is whether the visitor may be shown an approval.
 	decides bool
 	widget  uuid.UUID
@@ -88,12 +92,18 @@ func (h *Handler) filterFor(c caller) Filter {
 	if c.threads.Kind != run.ThreadKindWidget {
 		return nil
 	}
+	// NOTE: the labels, cards and results of a stream read its run once.
+	found := map[string]*run.Run{}
 	runOf := func(runID string) *run.Run {
+		if r := found[runID]; r != nil {
+			return r
+		}
 		r, err := h.d.Store.RunByPublicID(c.ctx, runID)
 		if err != nil {
 			h.d.Log.WarnContext(c.ctx, "dataplane: tool labels", "run", runID, "err", err.Error())
 			return nil
 		}
+		found[runID] = r
 		return r
 	}
 	return &widgetFilter{
@@ -104,7 +114,13 @@ func (h *Handler) filterFor(c caller) Filter {
 			}
 			return nil
 		},
-		settled: func(runID string) map[string]string {
+		cards: func(runID string) map[string]toolcard.Template {
+			if r := runOf(runID); r != nil {
+				return h.cardsOf(c.ctx, r, restricted(c.threads))
+			}
+			return nil
+		},
+		settled: func(runID string) map[string]endedCall {
 			if r := runOf(runID); r != nil {
 				return h.settledCalls(c.ctx, r)
 			}
@@ -113,19 +129,25 @@ func (h *Handler) filterFor(c caller) Filter {
 	}
 }
 
-func (h *Handler) settledCalls(ctx context.Context, r *run.Run) map[string]string {
+// NOTE: endedCall is how a checkpointed call ended, and its stored result.
+type endedCall struct {
+	state  string
+	result json.RawMessage
+}
+
+func (h *Handler) settledCalls(ctx context.Context, r *run.Run) map[string]endedCall {
 	stored, err := h.d.Store.StoredResults(ctx, r.ID)
 	if err != nil {
 		h.d.Log.WarnContext(ctx, "dataplane: stored results", "run", r.PublicID, "err", err.Error())
 	}
-	out := make(map[string]string, len(stored))
+	out := make(map[string]endedCall, len(stored))
 	for _, sr := range stored {
 		var sm storedMessage
 		if json.Unmarshal(sr.Body, &sm) != nil {
 			continue
 		}
 		text, _ := textOf(sm.Content)
-		out[sr.ToolUseID] = endedAs(text, len(sm.Error) > 0)
+		out[sr.ToolUseID] = endedCall{state: endedAs(text, len(sm.Error) > 0), result: sm.Result}
 	}
 	return out
 }
@@ -137,6 +159,9 @@ func (f *widgetFilter) Filter(e runtime.Event) []runtime.Event {
 		f.known = f.labels(ev.RunID)
 		if f.settled != nil {
 			f.ended = f.settled(ev.RunID)
+		}
+		if f.cards != nil {
+			f.templates = f.cards(ev.RunID)
 		}
 		return []runtime.Event{ev}
 	case *runtime.ToolCallStart:
@@ -152,8 +177,8 @@ func (f *widgetFilter) Filter(e runtime.Event) []runtime.Event {
 	case *runtime.ToolCallResult:
 		f.held = append(f.held, ev)
 		// NOTE: a call that already checkpointed is played again without one, so it is sent as it ended.
-		if state, ok := f.ended[ev.ToolCallID]; ok {
-			return f.release(ev.ToolCallID, state)
+		if call, ok := f.ended[ev.ToolCallID]; ok {
+			return f.release(ev.ToolCallID, call.state, call.result)
 		}
 	case *runtime.Checkpoint:
 		var res struct {
@@ -167,7 +192,7 @@ func (f *widgetFilter) Filter(e runtime.Event) []runtime.Event {
 		if ok && len(res.Content) == 1 {
 			text = res.Content[0].Text
 		}
-		return f.release(ev.ToolUseID, endedAs(text, ok && res.Status == "error"))
+		return f.release(ev.ToolUseID, endedAs(text, ok && res.Status == "error"), ev.Result)
 	case *runtime.TextMessageStart:
 		cp := *ev
 		cp.MessageID = f.id(ev.MessageID)
@@ -209,7 +234,7 @@ func (f *widgetFilter) finished(ev *runtime.RunFinished) runtime.Event {
 	return &cp
 }
 
-func (f *widgetFilter) release(callID, state string) []runtime.Event {
+func (f *widgetFilter) release(callID, state string, result json.RawMessage) []runtime.Event {
 	i := slices.IndexFunc(f.held, func(r *runtime.ToolCallResult) bool { return r.ToolCallID == callID })
 	if i < 0 {
 		return nil
@@ -218,14 +243,20 @@ func (f *widgetFilter) release(callID, state string) []runtime.Event {
 	f.held = slices.Delete(f.held, i, i+1)
 	cp.ToolCallID, cp.MessageID = f.id(callID), f.id(cp.MessageID)
 	cp.Content = toolView(f.known[f.names[callID]], state).content()
-	return []runtime.Event{&cp}
+	out := []runtime.Event{&cp}
+	if content, ok := cardContent(f.templates, f.names[callID], state, cp.ToolCallID, result); ok {
+		out = append(out, &activitySnapshot{
+			Type: eventActivity, MessageID: "card_" + cp.ToolCallID, ActivityType: cardActivity, Replace: true, Content: content,
+		})
+	}
+	return out
 }
 
 // NOTE: a result with no checkpoint is a stored one played again; it reads as done.
 func (f *widgetFilter) releaseAll() []runtime.Event {
 	var out []runtime.Event
 	for len(f.held) > 0 {
-		out = append(out, f.release(f.held[0].ToolCallID, toolDone)...)
+		out = append(out, f.release(f.held[0].ToolCallID, toolDone, nil)...)
 	}
 	return out
 }

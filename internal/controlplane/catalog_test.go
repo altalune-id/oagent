@@ -38,6 +38,7 @@ import (
 	"altalune.id/oagent/internal/kernel/events"
 	"altalune.id/oagent/internal/kernel/limits"
 	"altalune.id/oagent/internal/kernel/tenant"
+	"altalune.id/oagent/internal/kernel/toolcard"
 	"altalune.id/oagent/internal/knowledge"
 	"altalune.id/oagent/internal/mcpserver"
 	"altalune.id/oagent/internal/memory"
@@ -77,6 +78,8 @@ func samples() []error {
 		apperror.Validation([]apperror.Violation{{Field: "id", Reason: apperror.FieldInvalidFormat}}),
 		apperror.Validation([]apperror.Violation{{Field: "role", Reason: apperror.FieldNotAllowed}}),
 		apperror.Validation([]apperror.Violation{{Field: "events", Reason: apperror.FieldTooMany, Param: "20"}}),
+		// NOTE: a refused tool card names its tool.
+		agent.Config{MCPServers: []agent.MCPGrant{{ServerID: uuid.New(), Tools: []agent.Tool{{Name: "list_orders", Card: &toolcard.Template{}}}}}}.Validate(),
 		errOf(member.New(uuid.Nil, nobody, member.RoleOwner)),
 		apperror.New(apperror.CodeNotFound, "Not found"),
 		apperror.New(apperror.CodeAlreadyExists, "Already exists"),

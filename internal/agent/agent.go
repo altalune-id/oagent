@@ -17,6 +17,7 @@ import (
 
 	"altalune.id/oagent/apperror"
 	agentv1 "altalune.id/oagent/gen/go/agent/v1"
+	"altalune.id/oagent/internal/kernel/toolcard"
 	"altalune.id/oagent/nanoid"
 )
 
@@ -186,6 +187,8 @@ type Tool struct {
 	// LabelRunning and LabelDone are what a visitor reads while the tool runs and after it.
 	LabelRunning string `json:"label_running,omitempty"`
 	LabelDone    string `json:"label_done,omitempty"`
+	// Card is what website visitors are shown of the tool's result; nil shows only its labels.
+	Card *toolcard.Template `json:"card,omitempty"`
 }
 
 // FreeCondition holds when argument Arg equals one of Values (canonical JSON), or is absent and Absent is set.
@@ -198,7 +201,14 @@ type FreeCondition struct {
 // Equal reports whether t and o are the same tool with the same approval rule.
 func (t Tool) Equal(o Tool) bool {
 	return t.Name == o.Name && t.RequireApproval == o.RequireApproval && slices.EqualFunc(t.FreeWhen, o.FreeWhen, FreeCondition.Equal) &&
-		t.Visitors == o.Visitors && t.LabelRunning == o.LabelRunning && t.LabelDone == o.LabelDone
+		t.Visitors == o.Visitors && t.LabelRunning == o.LabelRunning && t.LabelDone == o.LabelDone && sameCard(t.Card, o.Card)
+}
+
+func sameCard(a, b *toolcard.Template) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Equal(*b)
 }
 
 // Equal reports whether c and o are the same condition; values compare byte for byte, as they are stored canonical.
@@ -347,6 +357,12 @@ func (c Config) validateGrants(invalid func(string, apperror.FieldReason) error)
 				return invalid("mcp_servers.tools", apperror.FieldInvalid)
 			}
 			names[t.Name] = true
+			if t.Card != nil {
+				if field, reason, bad := t.Card.Validate(); bad {
+					err := apperror.Validation([]apperror.Violation{{Field: "config.mcp_servers.tools.card." + field, Reason: reason}})
+					return err.WithMeta(map[string]string{"name": apperror.Echo(t.Name)})
+				}
+			}
 			if reason, bad := validFreeWhen(t.FreeWhen); bad {
 				return invalid("mcp_servers.tools.free_when", reason)
 			}
@@ -684,7 +700,7 @@ func toolsToProto(tools []Tool) []*agentv1.AgentTool {
 	for _, t := range tools {
 		out = append(out, &agentv1.AgentTool{
 			Name: t.Name, RequireApproval: t.RequireApproval, FreeWhen: freeWhenToProto(t.FreeWhen),
-			Visitors: t.Visitors, LabelRunning: t.LabelRunning, LabelDone: t.LabelDone,
+			Visitors: t.Visitors, LabelRunning: t.LabelRunning, LabelDone: t.LabelDone, Card: cardToProto(t.Card),
 		})
 	}
 	return out
@@ -698,7 +714,7 @@ func toolsFromProto(tools []*agentv1.AgentTool) []Tool {
 	for _, t := range tools {
 		out = append(out, Tool{
 			Name: t.GetName(), RequireApproval: t.GetRequireApproval(), FreeWhen: freeWhenFromProto(t.GetFreeWhen()),
-			Visitors: t.GetVisitors(), LabelRunning: t.GetLabelRunning(), LabelDone: t.GetLabelDone(),
+			Visitors: t.GetVisitors(), LabelRunning: t.GetLabelRunning(), LabelDone: t.GetLabelDone(), Card: cardFromProto(t.GetCard()),
 		})
 	}
 	return out

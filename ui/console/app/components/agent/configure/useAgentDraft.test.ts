@@ -376,6 +376,26 @@ describe('useAgentDraft', () => {
     expect(d.saveError.value?.message).toBe('apperror.GEN004|{"field":"config.instructions"}');
   });
 
+  it('keeps which part of a card was refused, and of which tool where the server says', async () => {
+    setKnownKeys('apperror.GEN004');
+    const d = useAgentDraft(id, names);
+    await d.load();
+    client.updateAgentDraft!.mockRejectedValueOnce(connectError('GEN004', { field: 'config.mcp_servers.tools.card.fields.path', reason: 'invalid_format', name: 'orders_lookup' }));
+    d.config.value = { ...d.config.value, instructions: 'x' };
+    await vi.advanceTimersByTimeAsync(autosaveDelayMs);
+    expect(d.fieldError.value).toMatchObject({ reason: 'card', field: 'fields.path', name: 'orders_lookup' });
+  });
+
+  it('places a card refusal of the request rules, which counts the tools and names none', async () => {
+    setKnownKeys('apperror.GEN004');
+    const d = useAgentDraft(id, names);
+    await d.load();
+    client.updateAgentDraft!.mockRejectedValueOnce(connectError('GEN004', { field: 'config.mcp_servers[0].tools[1].card.fields[0].label', reason: 'too_long' }));
+    d.config.value = { ...d.config.value, instructions: 'x' };
+    await vi.advanceTimersByTimeAsync(autosaveDelayMs);
+    expect(d.fieldError.value).toMatchObject({ reason: 'card', field: 'fields.label' });
+  });
+
   it('keeps the refused tool name with an AGT007 publish refusal', async () => {
     setKnownKeys('apperror.AGT007_unapproved_tool');
     const d = useAgentDraft(id, names);

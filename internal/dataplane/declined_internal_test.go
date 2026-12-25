@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -30,7 +29,7 @@ func TestWidgetFilter_ADeclinedCallSaysSo(t *testing.T) {
 
 			body, err := json.Marshal(map[string]any{"id": "m1", "role": "tool", "toolCallId": "c1", "content": tc.text, "error": tc.text})
 			require.NoError(t, err)
-			got := (&Handler{}).visitorBodies(context.Background(), uuid.Nil, []run.Message{{Role: run.RoleTool, Body: body}})
+			got := (&Handler{}).visitorBodies(context.Background(), run.ThreadScope{}, []run.Message{{Role: run.RoleTool, Body: body}})
 			want, err := json.Marshal(string(toolState{State: tc.want}.content()))
 			require.NoError(t, err)
 			var view visitorMessage
