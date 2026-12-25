@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.5](https://github.com/altalune-id/oagent/compare/v0.1.4...v0.1.5) (2026-12-24)
+
+
+### Bug Fixes
+
+* **auth:** end the session when signing out of a support visit ([#180](https://github.com/altalune-id/oagent/issues/180)) ([74193e1](https://github.com/altalune-id/oagent/commit/74193e1656529fabd71b4978b47a5f7fd5a19b6a))
+* **run:** keep repeated API and Try it messages from failing on a reused connection ([#184](https://github.com/altalune-id/oagent/issues/184)) ([4f6e05f](https://github.com/altalune-id/oagent/commit/4f6e05f4deb61225b612c7c56d47787aace7b21f))
+* **run:** stop a cancelled run at once and keep long messages whole ([#183](https://github.com/altalune-id/oagent/issues/183)) ([b98394d](https://github.com/altalune-id/oagent/commit/b98394d74287ff25101a44a09e6161bfc6437054))
+
 ## [0.1.4](https://github.com/altalune-id/oagent/compare/v0.1.3...v0.1.4) (2026-12-23)
 
 
