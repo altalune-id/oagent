@@ -26,11 +26,20 @@ type AgentRef struct {
 	Draft                bool
 }
 
+// ListedAgent is a published agent as a model listing names it.
+type ListedAgent struct {
+	PublicID      string
+	ID, ProjectID uuid.UUID
+	CreatedAt     time.Time
+}
+
 // Agents resolves an agent public id, in any org; found is false for an unknown agent, and the caller checks reach.
 type Agents interface {
 	Resolve(ctx context.Context, publicID string) (ref AgentRef, found bool, err error)
 	// Published reports whether the agent of the org on ctx has a published version.
 	Published(ctx context.Context, agentID uuid.UUID) (bool, error)
+	// Listed returns every published agent of the org on ctx; the caller checks reach.
+	Listed(ctx context.Context) ([]ListedAgent, error)
 }
 
 // RunDetails reads what a run's views need beyond its row; *run.Service is one.
@@ -143,6 +152,8 @@ func (h *Handler) Register(mux *http.ServeMux, basePath string) {
 	mux.HandleFunc("GET "+basePath+"/api/v1/agents/{agent}/runs/{run}", h.getRun(keys))
 	mux.HandleFunc("POST "+basePath+"/api/v1/agents/{agent}/runs/{run}/cancel", h.cancelRun(keys))
 	mux.HandleFunc("GET "+basePath+"/api/v1/agents/{agent}/threads/{thread}/messages", h.getMessages(keys))
+	mux.HandleFunc("GET "+basePath+"/api/v1/openai/models", h.listModels(keys))
+	mux.HandleFunc("POST "+basePath+"/api/v1/openai/chat/completions", h.postCompletion(keys))
 	if h.d.Widgets != nil {
 		h.registerWidgets(mux, basePath)
 	}

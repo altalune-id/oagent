@@ -149,6 +149,17 @@ func (f *AgentStore) List(context.Context, uuid.UUID) ([]*agent.Agent, error) {
 	return f.Agents, nil
 }
 
+// ListPublished implements agent.Store.
+func (f *AgentStore) ListPublished(context.Context) ([]*agent.Agent, error) {
+	var out []*agent.Agent
+	for _, a := range f.Agents {
+		if a.PublishedVersion > 0 {
+			out = append(out, a)
+		}
+	}
+	return out, f.Err
+}
+
 // Resolve implements agent.Store; it names the agent with publicID.
 func (f *AgentStore) Resolve(_ context.Context, publicID string) (agent.Ref, error) {
 	p, err := f.byPublicID(publicID)

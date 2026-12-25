@@ -69,8 +69,14 @@ func (s *SSEWriter) write(b []byte) error {
 	return nil
 }
 
+// EventWriter is what a relayed run is written to; *SSEWriter is one.
+type EventWriter interface {
+	Event(e runtime.Event) error
+	Ping() error
+}
+
 // Relay writes the allow-listed AG-UI events of one run to w until events closes, pinging a quiet stream every 15 s.
-func Relay(ctx context.Context, events <-chan runtime.Event, w *SSEWriter, ids IDMap, f Filter) error {
+func Relay(ctx context.Context, events <-chan runtime.Event, w EventWriter, ids IDMap, f Filter) error {
 	if f == nil {
 		f = passThrough{}
 	}
@@ -101,7 +107,7 @@ func Relay(ctx context.Context, events <-chan runtime.Event, w *SSEWriter, ids I
 	}
 }
 
-func relayOne(e runtime.Event, w *SSEWriter, ids IDMap, f Filter) error {
+func relayOne(e runtime.Event, w EventWriter, ids IDMap, f Filter) error {
 	if _, ok := e.(*runtime.Heartbeat); ok {
 		return w.Ping()
 	}

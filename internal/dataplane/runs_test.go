@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -24,6 +26,7 @@ import (
 	"altalune.id/oagent/internal/kernel/ratelimit"
 	"altalune.id/oagent/internal/kernel/ratelimit/memory"
 	"altalune.id/oagent/internal/kernel/session"
+	"altalune.id/oagent/internal/kernel/tenant"
 	"altalune.id/oagent/internal/run"
 	"altalune.id/oagent/internal/testutil/fakes"
 	"altalune.id/oagent/scope"
@@ -57,6 +60,21 @@ func (a agents) Published(_ context.Context, id uuid.UUID) (bool, error) {
 		}
 	}
 	return false, nil
+}
+
+func (a agents) Listed(ctx context.Context) ([]dataplane.ListedAgent, error) {
+	tc, err := tenant.From(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []dataplane.ListedAgent
+	for public, r := range a {
+		if r.OrgID == tc.OrgID && !r.Draft {
+			out = append(out, dataplane.ListedAgent{PublicID: public, ID: r.ID, ProjectID: r.ProjectID, CreatedAt: time.Unix(1700000000, 0)})
+		}
+	}
+	slices.SortFunc(out, func(x, y dataplane.ListedAgent) int { return strings.Compare(x.PublicID, y.PublicID) })
+	return out, nil
 }
 
 func (a agents) Resolve(_ context.Context, id string) (dataplane.AgentRef, bool, error) {
@@ -94,6 +112,12 @@ func (e *endUsers) Find(_ context.Context, project uuid.UUID, a dataplane.Actor)
 	defer e.mu.Unlock()
 	id, ok := e.ids[endUserKey(project, a)]
 	return id, ok, nil
+}
+
+func (e *endUsers) actors() []string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return slices.Collect(maps.Keys(e.ids))
 }
 
 func endUserKey(project uuid.UUID, a dataplane.Actor) string {
@@ -661,6 +685,10 @@ type brokenAgents struct{}
 
 func (brokenAgents) Published(context.Context, uuid.UUID) (bool, error) {
 	return false, errors.New("db down")
+}
+
+func (brokenAgents) Listed(context.Context) ([]dataplane.ListedAgent, error) {
+	return nil, errors.New("boom")
 }
 
 func (brokenAgents) Resolve(context.Context, string) (dataplane.AgentRef, bool, error) {

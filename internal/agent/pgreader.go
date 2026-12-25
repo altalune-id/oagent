@@ -109,6 +109,31 @@ func (s *postgresStore) List(ctx context.Context, projectID uuid.UUID) ([]*Agent
 	return out, nil
 }
 
+// ListPublished implements Reader.
+func (s *postgresStore) ListPublished(ctx context.Context) ([]*Agent, error) {
+	tc, err := tenant.From(ctx)
+	if err != nil {
+		return nil, err
+	}
+	stmt := postgres.SELECT(s.agents.AllColumns).
+		FROM(s.agents).
+		WHERE(s.agents.OrgID.EQ(postgres.UUID(tc.OrgID)).AND(s.agents.PublishedVersion.GT(postgres.Int(0)))).
+		ORDER_BY(s.agents.CreatedAt.ASC(), s.agents.ID.ASC())
+	var rows []agentRow
+	if err := db.Read(ctx, s.pool, func(q qrm.DB) error { return stmt.QueryContext(ctx, q, &rows) }); err != nil {
+		return nil, fmt.Errorf("agent.postgres: ListPublished: %w", err)
+	}
+	out := make([]*Agent, 0, len(rows))
+	for i := range rows {
+		a, err := rows[i].toAgent()
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, nil
+}
+
 // Resolve names publicID's agent and its org through a definer, so a caller with no active org can check reach and then scope.
 func (s *postgresStore) Resolve(ctx context.Context, publicID string) (Ref, error) {
 	var row struct {

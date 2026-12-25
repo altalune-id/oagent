@@ -110,6 +110,18 @@ func (a dataPlaneAgents) Resolve(ctx context.Context, publicID string) (dataplan
 	return dataplane.AgentRef{ID: r.ID, OrgID: r.OrgID, ProjectID: r.ProjectID, Draft: v == nil}, true, nil
 }
 
+func (a dataPlaneAgents) Listed(ctx context.Context) ([]dataplane.ListedAgent, error) {
+	agents, err := a.store.ListPublished(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]dataplane.ListedAgent, 0, len(agents))
+	for _, ag := range agents {
+		out = append(out, dataplane.ListedAgent{PublicID: ag.PublicID, ID: ag.ID, ProjectID: ag.ProjectID, CreatedAt: ag.CreatedAt})
+	}
+	return out, nil
+}
+
 // Published reports whether the agent of the org on ctx has a published version.
 func (a dataPlaneAgents) Published(ctx context.Context, agentID uuid.UUID) (bool, error) {
 	v, err := a.store.LatestVersion(ctx, agentID)

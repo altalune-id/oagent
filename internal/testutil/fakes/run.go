@@ -238,6 +238,7 @@ func (f *RunStore) claim(ctx context.Context, threadID uuid.UUID, token string, 
 // ClaimAndAppend implements run.Store.
 func (f *RunStore) ClaimAndAppend(
 	ctx context.Context, threadID uuid.UUID, token string, ttl time.Duration, m run.Message, quota *run.RunQuota,
+	history ...run.Message,
 ) (run.ClaimResult, int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -258,7 +259,12 @@ func (f *RunStore) ClaimAndAppend(
 	}
 	th := f.Threads[threadID]
 	m.Status, m.RunID = run.MessagePending, nil
-	f.append(threadID, th, []run.Message{m})
+	rows := make([]run.Message, 0, len(history)+1)
+	for _, earlier := range history {
+		earlier.Status, earlier.RunID = run.MessageConsumed, nil
+		rows = append(rows, earlier)
+	}
+	f.append(threadID, th, append(rows, m))
 	return run.Claimed, th.NextSeq - 1, nil
 }
 
@@ -773,6 +779,21 @@ func (f *RunStore) PendingMessages(ctx context.Context, threadID, speaker uuid.U
 	return out[:min(len(out), max(limit, 1))], nil
 }
 
+// SkipPending implements run.Store.
+func (f *RunStore) SkipPending(ctx context.Context, token string, threadID uuid.UUID) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if _, err := f.fenced(ctx, threadID, token); err != nil {
+		return err
+	}
+	for i := range f.Messages {
+		if m := &f.Messages[i]; m.ThreadID == threadID && m.Status == run.MessagePending {
+			m.Status, m.SkipReason = run.MessageConsumed, run.SkipStale
+		}
+	}
+	return nil
+}
+
 // AnswerMessage implements run.Store.
 func (f *RunStore) AnswerMessage(ctx context.Context, _ string, threadID, msgID, runID uuid.UUID) error {
 	f.mu.Lock()
@@ -975,6 +996,15 @@ func (f *RunStore) ThreadTotals(ctx context.Context, threadID uuid.UUID) (run.To
 		}
 	}
 	return out, nil
+}
+
+// LatestRun implements run.Store.
+func (f *RunStore) LatestRun(ctx context.Context, threadID uuid.UUID) (*run.Run, error) {
+	runs, err := f.ListRuns(ctx, threadID, run.Cursor{}, 1)
+	if err != nil || len(runs) == 0 {
+		return nil, err
+	}
+	return &runs[0], nil
 }
 
 // ListRuns implements run.Store.

@@ -558,7 +558,7 @@ func (s *Service) refused(ctx context.Context, t *turn, err error) (*Run, error)
 		return s.fail(ctx, t, apperror.CodeRunRuntimeFailed)
 	}
 	s.log.WarnContext(ctx, "run: runtime unavailable; the run waits for a retry", "run", t.run.PublicID, "err", err.Error())
-	if err := t.run.Move(StatusInterrupted, time.Now()); err != nil {
+	if err := t.interrupt(time.Now()); err != nil {
 		return nil, s.errOrReport(ctx, "run: interrupt", err)
 	}
 	t.run.Attempt = max(t.run.Attempt-1, 1)
@@ -566,14 +566,14 @@ func (s *Service) refused(ctx context.Context, t *turn, err error) (*Run, error)
 }
 
 func (s *Service) cut(ctx context.Context, t *turn, est estimate, cause error) (*Run, error) {
-	to := StatusInterrupted
+	stop := t.interrupt
 	if cancelRequested(ctx) {
-		to = StatusCancelled
+		stop = func(now time.Time) error { return t.run.Move(StatusCancelled, now) }
 	}
 	if ctx.Err() == nil {
 		s.log.WarnContext(ctx, "run: turn stream cut", "run", t.run.PublicID, "err", cause.Error())
 	}
-	if err := t.run.Move(to, time.Now()); err != nil {
+	if err := stop(time.Now()); err != nil {
 		return nil, s.errOrReport(ctx, "run: cut", err)
 	}
 	return s.settle(ctx, t, add(t.run.Usage, est.usage()), nil, nil)
@@ -612,6 +612,10 @@ func add(a, b Usage) Usage {
 func (s *Service) finish(ctx context.Context, t *turn, term *runtime.Terminal) (*Run, error) {
 	to, code := terminalStatus(term)
 	snap := s.terminalSnapshot(t, term.Snapshot)
+	// NOTE: a one-shot client can never answer an approval, so the run ends here and no approver is asked.
+	if to == StatusAwaitingApproval && t.oneShot() {
+		to, code = StatusCancelled, apperror.CodeApprovalPending
+	}
 	if to == StatusAwaitingApproval {
 		raise, err := s.raiseFor(t, term, snap)
 		if err != nil {

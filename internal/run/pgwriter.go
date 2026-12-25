@@ -302,7 +302,7 @@ func (s *postgresStore) claim(ctx context.Context, threadID uuid.UUID, token str
 
 // ClaimAndAppend claims the thread and adds m as pending in one transaction; anything but Claimed stores nothing.
 func (s *postgresStore) ClaimAndAppend(
-	ctx context.Context, threadID uuid.UUID, token string, ttl time.Duration, m Message, quota *RunQuota,
+	ctx context.Context, threadID uuid.UUID, token string, ttl time.Duration, m Message, quota *RunQuota, history ...Message,
 ) (ClaimResult, int64, error) {
 	tc, err := tenant.From(ctx)
 	if err != nil {
@@ -332,14 +332,19 @@ func (s *postgresStore) ClaimAndAppend(
 			return err
 		}
 		m.Status, m.RunID = MessagePending, nil
-		added, err := s.insertMessages(ctx, tx, threadID, th, []Message{m})
+		rows := make([]Message, 0, len(history)+1)
+		for _, earlier := range history {
+			earlier.Status, earlier.RunID = MessageConsumed, nil
+			rows = append(rows, earlier)
+		}
+		added, err := s.insertMessages(ctx, tx, threadID, th, append(rows, m))
 		if err != nil {
 			if db.IsUniqueViolation(err) {
 				return &DuplicateMessageError{}
 			}
 			return err
 		}
-		seq = added[0].Seq
+		seq = added[len(added)-1].Seq
 		return nil
 	})
 	if err != nil {
@@ -443,6 +448,14 @@ func (s *postgresStore) upsertBoundThread(
 		)
 		// NOTE: the partial index predicate is a literal; bound as a parameter it stops matching once Postgres plans the statement generically.
 		ofKind, ok := keyedKinds[kind]
+		if kind == ThreadKindOpenAI {
+			// NOTE: a one-shot thread has a fresh key and no key index, so there is nothing to conflict with.
+			if _, err := insert.ExecContext(ctx, tx); err != nil {
+				return fmt.Errorf("run.postgres: insert openai thread: %w", err)
+			}
+			th, err = s.threadByExternalKey(ctx, tx, scope, tc.OrgID, agentID, externalKey, actor)
+			return err
+		}
 		if !ok {
 			return fmt.Errorf("run.postgres: upsert thread: kind %q has no key index", kind)
 		}
@@ -642,6 +655,29 @@ func (s *postgresStore) StartRun(ctx context.Context, token string, r *Run) ([]M
 		return nil, ErrNothingPending
 	}
 	return taken, nil
+}
+
+// SkipPending implements Store.
+func (s *postgresStore) SkipPending(ctx context.Context, token string, threadID uuid.UUID) error {
+	tc, err := tenant.From(ctx)
+	if err != nil {
+		return err
+	}
+	return db.InTx(ctx, s.pool, func(tx *sql.Tx) error {
+		if _, err := s.lock(ctx, tx, tc.OrgID, threadID, &token); err != nil {
+			return err
+		}
+		m := s.messages
+		stmt := m.UPDATE(m.Status, m.SkipReason).
+			SET(postgres.String(string(MessageConsumed)), postgres.String(SkipStale)).
+			WHERE(m.ThreadID.EQ(postgres.UUID(threadID)).
+				AND(m.OrgID.EQ(postgres.UUID(tc.OrgID))).
+				AND(m.Status.EQ(postgres.String(string(MessagePending)))))
+		if _, err := stmt.ExecContext(ctx, tx); err != nil {
+			return fmt.Errorf("run.postgres: SkipPending: %w", err)
+		}
+		return nil
+	})
 }
 
 func (s *postgresStore) skipStale(ctx context.Context, tx *sql.Tx, orgID, threadID uuid.UUID) error {
