@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.7](https://github.com/altalune-id/oagent/compare/v0.1.6...v0.1.7) (2026-12-25)
+
+
+### Features
+
+* **dataplane:** add an OpenAI-compatible endpoint for agents ([d9452fe](https://github.com/altalune-id/oagent/commit/d9452fefc1bde702e22be2ae2b314c839551df8e))
+* **widget:** show tool results as cards ([0987833](https://github.com/altalune-id/oagent/commit/0987833e4523479f6316b14fd5be4f10c8f3903a))
+
 ## [0.1.6](https://github.com/altalune-id/oagent/compare/v0.1.5...v0.1.6) (2026-12-25)
 
 
