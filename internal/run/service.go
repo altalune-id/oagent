@@ -720,7 +720,7 @@ func EventFor(s Status) events.Type {
 func (s *Service) emit(ctx context.Context, t *turn, u Usage) error {
 	r := t.run
 	kind := EventFor(r.Status)
-	if kind == "" || s.publisher == nil || t.thread.Kind == ThreadKindTry {
+	if kind == "" || s.publisher == nil || t.thread.Kind == ThreadKindTry || t.thread.Visitor == VisitorPreview {
 		return nil
 	}
 	agentPub := ""

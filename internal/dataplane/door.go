@@ -7,7 +7,6 @@ import (
 	"github.com/google/uuid"
 
 	"altalune.id/oagent/internal/enduser"
-	"altalune.id/oagent/internal/kernel/authn"
 	"altalune.id/oagent/internal/kernel/authz"
 	"altalune.id/oagent/internal/kernel/session"
 	"altalune.id/oagent/internal/kernel/tenant"
@@ -31,24 +30,15 @@ type caller struct {
 	threads run.ThreadScope
 	grants  []string
 	draftBy uuid.UUID
+	quota   *run.RunQuota
 }
 
 // SECURITY: the actor is checked before any body or lookup, so a bad header answers the same whether the run exists.
 type keyDoor struct{ h *Handler }
 
 func (d keyDoor) admit(r *http.Request, permission string) (caller, error) {
-	if err := d.h.d.Limits.ip(r); err != nil {
-		return caller{}, err
-	}
-	cred, present := authn.FromHeader(r.Header, d.h.d.KeyPrefix, nil)
-	if !present || cred.Kind != authn.KindAPIKey {
-		return caller{}, errNoKey
-	}
-	p, err := d.h.d.Keys.Authenticate(r.Context(), cred)
+	p, err := d.h.authenticateKey(r)
 	if err != nil {
-		return caller{}, err
-	}
-	if err := d.h.d.Limits.key(r.Context(), p.KeyID.String()); err != nil {
 		return caller{}, err
 	}
 	c, err := d.h.reachAgent(session.PrincipalInto(r.Context(), p), r, p, permission)
@@ -67,7 +57,7 @@ func (d keyDoor) admit(r *http.Request, permission string) (caller, error) {
 type memberDoor struct{ h *Handler }
 
 func (d memberDoor) admit(r *http.Request, permission string) (caller, error) {
-	if err := d.h.d.Limits.ip(r); err != nil {
+	if err := d.h.d.Limits.ip(r, d.h.d.Limits.PerIP); err != nil {
 		return caller{}, err
 	}
 	p := session.PrincipalFrom(r.Context())

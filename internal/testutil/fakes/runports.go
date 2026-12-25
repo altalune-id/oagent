@@ -85,11 +85,24 @@ type RunMCPServers struct {
 	mu      sync.Mutex
 	Servers map[uuid.UUID]run.OpenedServer
 	Opened  []uuid.UUID
+	Named   []uuid.UUID
 	// OpenErr fails every Open, as a read or unseal error would.
 	OpenErr error
 }
 
 var _ run.MCPServers = (*RunMCPServers)(nil)
+
+// Name implements run.MCPServers; OpenErr does not reach it, since it opens no credential.
+func (f *RunMCPServers) Name(_ context.Context, id uuid.UUID) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	s, ok := f.Servers[id]
+	if !ok {
+		return "", fmt.Errorf("%w: server %s", run.ErrResourceGone, id)
+	}
+	f.Named = append(f.Named, id)
+	return s.Name, nil
+}
 
 // Open implements run.MCPServers.
 func (f *RunMCPServers) Open(_ context.Context, id uuid.UUID) (run.OpenedServer, error) {

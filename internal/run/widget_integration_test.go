@@ -4,6 +4,7 @@ package run_test
 
 import (
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -192,4 +193,52 @@ func TestSchema_AcceptsAWidgetApproval(t *testing.T) {
 		status, decided_by_kind, decided_by_id, decided_via, expires_at, created_at, decided_at)
 		VALUES (gen_random_uuid(), 'w1', $1, $2, $3, $4, $5, '[{"tool":"t"}]', 'p', 'widget', '\x01', 'approved', 'end_user', 'e', 'widget', now(), now(), now())`,
 		s.org, s.project, s.agent, runID, thread.ID)
+}
+
+func TestStore_VisitorRunsSeesOnlyThatVisitorOfThatWidget(t *testing.T) {
+	f := newPgFixture(t)
+	s := f.seed(t)
+	ctx := in(s.org)
+	widget := f.widget(t, s)
+	identity := func(user uuid.UUID, kind, value string) {
+		f.exec(t, `INSERT INTO `+f.schema+`.end_user_identities (id, org_id, project_id, end_user_id, kind, value, created_at) VALUES ($1, $2, $3, $4, $5, $6, now())`,
+			uuid.New(), s.org, s.project, user, kind, value)
+	}
+	hash := strings.Repeat("a", 64)
+	visitor, other := f.endUser(t, s), f.endUser(t, s)
+	identity(visitor, "widget_anon", hash+":cart")
+	identity(other, "widget_anon", strings.Repeat("b", 64))
+	open := func(user uuid.UUID, status run.Status) uuid.UUID {
+		th, err := f.store.UpsertThread(ctx, visitorScope(widget, run.VisitorAnonymous), s.project, s.agent, uuid.NewString(), user)
+		require.NoError(t, err)
+		id := uuid.New()
+		f.exec(t, `INSERT INTO `+f.schema+`.runs (id, public_id, org_id, project_id, thread_id, agent_version_id, status, attempt, started_at, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, $7, 1, now(), now(), now())`,
+			id, "r"+id.String()[:12], s.org, s.project, th.ID, s.version, string(status))
+		return id
+	}
+	waiting := open(visitor, run.StatusAwaitingApproval)
+	open(visitor, run.StatusCompleted)
+	open(other, run.StatusAwaitingApproval)
+
+	known, got, err := f.store.VisitorRuns(ctx, widget, run.VisitorIdentity{Kind: "widget_anon", Value: hash, Prefix: true})
+	require.NoError(t, err)
+	assert.True(t, known)
+	assert.Equal(t, []uuid.UUID{waiting}, got)
+
+	for name, v := range map[string]run.VisitorIdentity{
+		"exact value without the actor": {Kind: "widget_anon", Value: hash},
+		"another kind":                  {Kind: "widget_sub", Value: hash, Prefix: true},
+		"an unknown visitor":            {Kind: "widget_anon", Value: strings.Repeat("c", 64), Prefix: true},
+	} {
+		known, got, err := f.store.VisitorRuns(ctx, widget, v)
+		require.NoError(t, err, name)
+		assert.False(t, known, name)
+		assert.Empty(t, got, name)
+	}
+	known, _, err = f.store.VisitorRuns(ctx, uuid.New(), run.VisitorIdentity{Kind: "widget_anon", Value: hash, Prefix: true})
+	require.NoError(t, err)
+	assert.False(t, known, "another widget")
+	known, _, err = f.store.VisitorRuns(in(uuid.New()), widget, run.VisitorIdentity{Kind: "widget_anon", Value: hash, Prefix: true})
+	require.NoError(t, err)
+	assert.False(t, known, "another org")
 }

@@ -15,8 +15,10 @@ import (
 )
 
 const (
-	maxBody    = 64 << 10
-	maxMessage = 32 << 10
+	maxBody = 64 << 10
+	// NOTE: a browser client resends its whole history, and only the last message is read.
+	maxVisitorBody = 1 << 20
+	maxMessage     = 32 << 10
 )
 
 //nolint:gochecknoglobals // the fixed id charset of threadId, Oagent-User and Idempotency-Key.
@@ -53,8 +55,8 @@ func invalid(field string, reason apperror.FieldReason) error {
 	return apperror.Validation([]apperror.Violation{{Field: field, Reason: reason}})
 }
 
-func decodeInput(r *http.Request) (turnInput, error) {
-	raw, err := io.ReadAll(http.MaxBytesReader(nil, r.Body, maxBody))
+func decodeInput(r *http.Request, limit int64) (turnInput, error) {
+	raw, err := io.ReadAll(http.MaxBytesReader(nil, r.Body, limit))
 	if err != nil {
 		if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
 			return turnInput{}, withStatus(http.StatusRequestEntityTooLarge, errBodyTooLarge)

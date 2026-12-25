@@ -82,12 +82,12 @@ func TestResume_IncompleteIs400(t *testing.T) {
 
 func TestDecode_ResumeWithEmptyMessages(t *testing.T) {
 	body := `{"threadId":"c-1","messages":[],"resume":[{"interruptId":"call_1","status":"cancelled"}]}`
-	in, err := decodeInput(httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body)))
+	in, err := decodeInput(httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body)), maxBody)
 	require.NoError(t, err, "the widget sends messages: [] with a resume")
 	assert.Equal(t, "c-1", in.ThreadID)
 	assert.JSONEq(t, `[{"interruptId":"call_1","status":"cancelled"}]`, string(in.Resume))
 	assert.Empty(t, in.Text, "a resume carries no new message")
 
-	_, err = decodeInput(httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"threadId":"c-1","messages":[]}`)))
+	_, err = decodeInput(httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"threadId":"c-1","messages":[]}`)), maxBody)
 	require.Error(t, err, "without a resume a message is still required")
 }

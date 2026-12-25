@@ -8,7 +8,7 @@ import (
 	"altalune.id/oagent/apperror"
 )
 
-// PendingError reports a thread whose run waits on an approval; Approval is its public id.
+// PendingError reports a thread whose run waits on an approval; Approval is its public id, empty when the caller is not told.
 type PendingError struct{ Approval string }
 
 func (e *PendingError) Error() string { return "approval: pending " + e.Approval }
@@ -21,8 +21,11 @@ func IsPendingError(err error) bool {
 
 // ToAppError maps PendingError to its own code, naming the approval.
 func (e *PendingError) ToAppError() *apperror.AppError {
-	return apperror.New(apperror.CodeApprovalPending, "This thread is waiting for an approval decision").
-		WithMeta(map[string]string{"approval": e.Approval}).WithCause(e)
+	out := apperror.New(apperror.CodeApprovalPending, "This thread is waiting for an approval decision").WithCause(e)
+	if e.Approval != "" {
+		out = out.WithMeta(map[string]string{"approval": e.Approval})
+	}
+	return out
 }
 
 // NotFoundError reports an approval that does not exist or that the caller does not reach.

@@ -29,8 +29,8 @@ func IPRule(perMinute int) ratelimit.Rule {
 	return ratelimit.Rule{Name: "dataplane-ip", Rate: perMinute, Per: time.Minute, Burst: perMinute}
 }
 
-func (l Limits) ip(r *http.Request) error {
-	return l.allow(r.Context(), l.PerIP, ratelimit.IPSubject(layout.ClientIP(r, l.ClientIPHeader, l.TrustedProxyHops)))
+func (l Limits) ip(r *http.Request, rule ratelimit.Rule) error {
+	return l.allow(r.Context(), rule, ratelimit.IPSubject(layout.ClientIP(r, l.ClientIPHeader, l.TrustedProxyHops)))
 }
 
 func (l Limits) key(ctx context.Context, keyID string) error {

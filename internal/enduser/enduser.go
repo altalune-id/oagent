@@ -1,6 +1,7 @@
 package enduser
 
 import (
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -39,6 +40,15 @@ func (k Kind) Valid() bool {
 type Identity struct {
 	Kind  Kind
 	Value string
+}
+
+//nolint:gochecknoglobals // the fixed charset of an actor id a caller sends.
+var claimedID = regexp.MustCompile(`^[A-Za-z0-9._:@-]{1,128}$`)
+
+// ValidClaimedID reports whether an actor id a caller sends is well formed. SECURITY: person: and key: name oagent's own actors.
+func ValidClaimedID(id string) bool {
+	lower := strings.ToLower(id)
+	return claimedID.MatchString(id) && !strings.HasPrefix(lower, keyActorPrefix) && !strings.HasPrefix(lower, personActorPrefix)
 }
 
 // Validate reports an *InvalidIdentityError when the kind is unknown or the value is not 1 to MaxValueLen UTF-8 characters.

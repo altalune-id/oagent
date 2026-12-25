@@ -47,6 +47,9 @@ const (
 	// WidgetServiceEndWidgetSessionsProcedure is the fully-qualified name of the WidgetService's
 	// EndWidgetSessions RPC.
 	WidgetServiceEndWidgetSessionsProcedure = "/widget.v1.WidgetService/EndWidgetSessions"
+	// WidgetServiceCreatePreviewSessionProcedure is the fully-qualified name of the WidgetService's
+	// CreatePreviewSession RPC.
+	WidgetServiceCreatePreviewSessionProcedure = "/widget.v1.WidgetService/CreatePreviewSession"
 	// WidgetServiceGetWidgetUsageProcedure is the fully-qualified name of the WidgetService's
 	// GetWidgetUsage RPC.
 	WidgetServiceGetWidgetUsageProcedure = "/widget.v1.WidgetService/GetWidgetUsage"
@@ -59,6 +62,8 @@ type WidgetServiceClient interface {
 	UpdateWidget(context.Context, *connect.Request[v1.UpdateWidgetRequest]) (*connect.Response[v1.UpdateWidgetResponse], error)
 	DeleteWidget(context.Context, *connect.Request[v1.DeleteWidgetRequest]) (*connect.Response[v1.DeleteWidgetResponse], error)
 	EndWidgetSessions(context.Context, *connect.Request[v1.EndWidgetSessionsRequest]) (*connect.Response[v1.EndWidgetSessionsResponse], error)
+	// CreatePreviewSession returns a session that previews the widget as the signed-in member.
+	CreatePreviewSession(context.Context, *connect.Request[v1.CreatePreviewSessionRequest]) (*connect.Response[v1.CreatePreviewSessionResponse], error)
 	GetWidgetUsage(context.Context, *connect.Request[v1.GetWidgetUsageRequest]) (*connect.Response[v1.GetWidgetUsageResponse], error)
 }
 
@@ -103,6 +108,12 @@ func NewWidgetServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(widgetServiceMethods.ByName("EndWidgetSessions")),
 			connect.WithClientOptions(opts...),
 		),
+		createPreviewSession: connect.NewClient[v1.CreatePreviewSessionRequest, v1.CreatePreviewSessionResponse](
+			httpClient,
+			baseURL+WidgetServiceCreatePreviewSessionProcedure,
+			connect.WithSchema(widgetServiceMethods.ByName("CreatePreviewSession")),
+			connect.WithClientOptions(opts...),
+		),
 		getWidgetUsage: connect.NewClient[v1.GetWidgetUsageRequest, v1.GetWidgetUsageResponse](
 			httpClient,
 			baseURL+WidgetServiceGetWidgetUsageProcedure,
@@ -114,12 +125,13 @@ func NewWidgetServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 
 // widgetServiceClient implements WidgetServiceClient.
 type widgetServiceClient struct {
-	getWidget         *connect.Client[v1.GetWidgetRequest, v1.GetWidgetResponse]
-	createWidget      *connect.Client[v1.CreateWidgetRequest, v1.CreateWidgetResponse]
-	updateWidget      *connect.Client[v1.UpdateWidgetRequest, v1.UpdateWidgetResponse]
-	deleteWidget      *connect.Client[v1.DeleteWidgetRequest, v1.DeleteWidgetResponse]
-	endWidgetSessions *connect.Client[v1.EndWidgetSessionsRequest, v1.EndWidgetSessionsResponse]
-	getWidgetUsage    *connect.Client[v1.GetWidgetUsageRequest, v1.GetWidgetUsageResponse]
+	getWidget            *connect.Client[v1.GetWidgetRequest, v1.GetWidgetResponse]
+	createWidget         *connect.Client[v1.CreateWidgetRequest, v1.CreateWidgetResponse]
+	updateWidget         *connect.Client[v1.UpdateWidgetRequest, v1.UpdateWidgetResponse]
+	deleteWidget         *connect.Client[v1.DeleteWidgetRequest, v1.DeleteWidgetResponse]
+	endWidgetSessions    *connect.Client[v1.EndWidgetSessionsRequest, v1.EndWidgetSessionsResponse]
+	createPreviewSession *connect.Client[v1.CreatePreviewSessionRequest, v1.CreatePreviewSessionResponse]
+	getWidgetUsage       *connect.Client[v1.GetWidgetUsageRequest, v1.GetWidgetUsageResponse]
 }
 
 // GetWidget calls widget.v1.WidgetService.GetWidget.
@@ -147,6 +159,11 @@ func (c *widgetServiceClient) EndWidgetSessions(ctx context.Context, req *connec
 	return c.endWidgetSessions.CallUnary(ctx, req)
 }
 
+// CreatePreviewSession calls widget.v1.WidgetService.CreatePreviewSession.
+func (c *widgetServiceClient) CreatePreviewSession(ctx context.Context, req *connect.Request[v1.CreatePreviewSessionRequest]) (*connect.Response[v1.CreatePreviewSessionResponse], error) {
+	return c.createPreviewSession.CallUnary(ctx, req)
+}
+
 // GetWidgetUsage calls widget.v1.WidgetService.GetWidgetUsage.
 func (c *widgetServiceClient) GetWidgetUsage(ctx context.Context, req *connect.Request[v1.GetWidgetUsageRequest]) (*connect.Response[v1.GetWidgetUsageResponse], error) {
 	return c.getWidgetUsage.CallUnary(ctx, req)
@@ -159,6 +176,8 @@ type WidgetServiceHandler interface {
 	UpdateWidget(context.Context, *connect.Request[v1.UpdateWidgetRequest]) (*connect.Response[v1.UpdateWidgetResponse], error)
 	DeleteWidget(context.Context, *connect.Request[v1.DeleteWidgetRequest]) (*connect.Response[v1.DeleteWidgetResponse], error)
 	EndWidgetSessions(context.Context, *connect.Request[v1.EndWidgetSessionsRequest]) (*connect.Response[v1.EndWidgetSessionsResponse], error)
+	// CreatePreviewSession returns a session that previews the widget as the signed-in member.
+	CreatePreviewSession(context.Context, *connect.Request[v1.CreatePreviewSessionRequest]) (*connect.Response[v1.CreatePreviewSessionResponse], error)
 	GetWidgetUsage(context.Context, *connect.Request[v1.GetWidgetUsageRequest]) (*connect.Response[v1.GetWidgetUsageResponse], error)
 }
 
@@ -199,6 +218,12 @@ func NewWidgetServiceHandler(svc WidgetServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(widgetServiceMethods.ByName("EndWidgetSessions")),
 		connect.WithHandlerOptions(opts...),
 	)
+	widgetServiceCreatePreviewSessionHandler := connect.NewUnaryHandler(
+		WidgetServiceCreatePreviewSessionProcedure,
+		svc.CreatePreviewSession,
+		connect.WithSchema(widgetServiceMethods.ByName("CreatePreviewSession")),
+		connect.WithHandlerOptions(opts...),
+	)
 	widgetServiceGetWidgetUsageHandler := connect.NewUnaryHandler(
 		WidgetServiceGetWidgetUsageProcedure,
 		svc.GetWidgetUsage,
@@ -217,6 +242,8 @@ func NewWidgetServiceHandler(svc WidgetServiceHandler, opts ...connect.HandlerOp
 			widgetServiceDeleteWidgetHandler.ServeHTTP(w, r)
 		case WidgetServiceEndWidgetSessionsProcedure:
 			widgetServiceEndWidgetSessionsHandler.ServeHTTP(w, r)
+		case WidgetServiceCreatePreviewSessionProcedure:
+			widgetServiceCreatePreviewSessionHandler.ServeHTTP(w, r)
 		case WidgetServiceGetWidgetUsageProcedure:
 			widgetServiceGetWidgetUsageHandler.ServeHTTP(w, r)
 		default:
@@ -246,6 +273,10 @@ func (UnimplementedWidgetServiceHandler) DeleteWidget(context.Context, *connect.
 
 func (UnimplementedWidgetServiceHandler) EndWidgetSessions(context.Context, *connect.Request[v1.EndWidgetSessionsRequest]) (*connect.Response[v1.EndWidgetSessionsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("widget.v1.WidgetService.EndWidgetSessions is not implemented"))
+}
+
+func (UnimplementedWidgetServiceHandler) CreatePreviewSession(context.Context, *connect.Request[v1.CreatePreviewSessionRequest]) (*connect.Response[v1.CreatePreviewSessionResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("widget.v1.WidgetService.CreatePreviewSession is not implemented"))
 }
 
 func (UnimplementedWidgetServiceHandler) GetWidgetUsage(context.Context, *connect.Request[v1.GetWidgetUsageRequest]) (*connect.Response[v1.GetWidgetUsageResponse], error) {

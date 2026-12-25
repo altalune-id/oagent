@@ -16,6 +16,32 @@ type WidgetStore struct {
 	mu      sync.Mutex
 	widgets []widget.Widget
 	Runs    int32
+	revoked map[string]bool
+}
+
+// Revoked reports whether Revoke recorded the visitor.
+func (f *WidgetStore) Revoked(_ context.Context, widgetID uuid.UUID, visitorHash string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.revoked[widgetID.String()+visitorHash], nil
+}
+
+// Revoke records a logged-out visitor of w.
+func (f *WidgetStore) Revoke(_ context.Context, w *widget.Widget, visitorHash string, _ time.Time) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.revoked == nil {
+		f.revoked = map[string]bool{}
+	}
+	f.revoked[w.ID.String()+visitorHash] = true
+	return nil
+}
+
+// Revocations is how many visitors are recorded as logged out.
+func (f *WidgetStore) Revocations() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return len(f.revoked)
 }
 
 var _ widget.Store = (*WidgetStore)(nil)

@@ -2,6 +2,7 @@ package dataplane_test
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -25,6 +26,7 @@ type approvals struct {
 	store   *fakes.RunStore
 	mu      sync.Mutex
 	decided []bool
+	visitor uuid.UUID
 }
 
 func (a *approvals) PendingForThread(ctx context.Context, threadID uuid.UUID) (*dataplane.PendingApproval, error) {
@@ -45,7 +47,8 @@ func (a *approvals) PendingForThread(ctx context.Context, threadID uuid.UUID) (*
 	return nil, nil
 }
 
-func (a *approvals) Decide(_ context.Context, id uuid.UUID, approved bool, text string) error {
+func (a *approvals) Decide(_ context.Context, id uuid.UUID, approved bool, text string, visitor uuid.UUID) error {
+	a.visitor = visitor
 	for runID, rows := range a.ra.Rows {
 		if rows[len(rows)-1].ID == id {
 			status := "rejected"
@@ -156,4 +159,83 @@ func TestResume_ClaimsTheLeaseBeforeItDecides(t *testing.T) {
 	code, _ := errorCode(t, resp)
 	assert.Equal(t, apperror.CodeRunInProgress, code)
 	assert.Empty(t, ap.decided, "nothing is decided while another instance holds the thread")
+}
+
+func widgetParked(t *testing.T) (*widgetPlane, *approvals, sessionReply, sessionReply) {
+	t.Helper()
+	ap := &approvals{ra: &fakes.RunApprovals{}}
+	wp := newWidgetPlane(t, nil, func(d *dataplane.Deps) { d.Approvals = ap })
+	ap.store = wp.store
+	wp.svc.WithApprovals(ap.ra)
+	signedIn, anon := wp.signed(t, "alice"), wp.session(t, `{}`)
+	wp.reply(approvalStream(t))
+	require.Equal(t, http.StatusOK, wp.as(t, signedIn, http.MethodPost, "/runs", body(clientThread, "spend it")).status)
+	return wp, ap, signedIn, anon
+}
+
+func TestWidgetResume_RecordsTheVisitorAsTheDecider(t *testing.T) {
+	wp, ap, signedIn, _ := widgetParked(t)
+	wp.reply(runtimeStream(t, "plain_reply"))
+	open := wp.openInterrupts(t, signedIn)
+	entries := make([]string, 0, len(open))
+	for _, id := range open {
+		entries = append(entries, `{"interruptId":"`+id+`","status":"resolved","payload":{"approved":true}}`)
+	}
+
+	got := wp.as(t, signedIn, http.MethodPost, "/runs", resumeBody("["+strings.Join(entries, ",")+"]"))
+
+	require.Equal(t, http.StatusOK, got.status, "%s", got.body)
+	assert.Equal(t, wp.store.Actors[firstThread(wp.plane)], ap.visitor)
+}
+
+func TestWidgetResume_AnAnonymousVisitorMayNotDecide(t *testing.T) {
+	wp, _, _, anon := widgetParked(t)
+	got := wp.as(t, anon, http.MethodPost, "/runs", resumeBody(`[{"interruptId":"x","status":"cancelled"}]`))
+	assert.Equal(t, http.StatusForbidden, got.status, "%s", got.body)
+}
+
+func TestGETRun_ReturnsTheOpenInterrupts(t *testing.T) {
+	wp, _, signedIn, _ := widgetParked(t)
+	id := wp.runIDs()[0]
+
+	got := wp.as(t, signedIn, http.MethodGet, "/runs/"+id, "")
+
+	require.Equal(t, http.StatusOK, got.status, "%s", got.body)
+	var view struct {
+		Status     string `json:"status"`
+		Interrupts []struct {
+			ID       string            `json:"id"`
+			Message  string            `json:"message"`
+			Metadata map[string]string `json:"metadata"`
+		} `json:"interrupts"`
+	}
+	require.NoError(t, json.Unmarshal(got.body, &view))
+	assert.Equal(t, "awaiting_approval", view.Status)
+	require.NotEmpty(t, view.Interrupts)
+	assert.NotEmpty(t, view.Interrupts[0].ID)
+	assert.NotEmpty(t, view.Interrupts[0].Metadata["approval"])
+}
+
+func (wp *widgetPlane) openInterrupts(t *testing.T, s sessionReply) []string {
+	t.Helper()
+	got := wp.as(t, s, http.MethodGet, "/runs/"+wp.runIDs()[0], "")
+	ids := valuesOf(t, got.body, "toolCallId")
+	require.NotEmpty(t, ids, "%s", got.body)
+	return ids
+}
+
+func TestGETRun_ShowsInterruptsOnlyWhileTheApprovalPends(t *testing.T) {
+	for status, shown := range map[string]bool{"pending": true, "approved": false, "rejected": false, "expired": false} {
+		t.Run(status, func(t *testing.T) {
+			wp, ap, signedIn, _ := widgetParked(t)
+			id := wp.runIDs()[0]
+			runID := wp.store.AllRuns()[0].ID
+			ap.ra.Decide(runID, status, "")
+
+			got := wp.as(t, signedIn, http.MethodGet, "/runs/"+id, "")
+
+			require.Equal(t, http.StatusOK, got.status, "%s", got.body)
+			assert.Equal(t, shown, strings.Contains(string(got.body), `"interrupts"`), "%s", got.body)
+		})
+	}
 }

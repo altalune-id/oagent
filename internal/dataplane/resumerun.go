@@ -51,6 +51,10 @@ func (h *Handler) refusePending(c caller, in turnInput) error {
 	if err != nil || pending == nil {
 		return err
 	}
+	// SECURITY: a visitor who may not decide it is not told which approval it is.
+	if c.threads.Kind == run.ThreadKindWidget && !scope.Grants(c.grants, scope.ApprovalDecide) {
+		return &approval.PendingError{}
+	}
 	return &approval.PendingError{Approval: pending.PublicID}
 }
 
@@ -73,7 +77,11 @@ func (h *Handler) resume(c caller, in turnInput) (*run.Sink, error) {
 	if pending == nil {
 		return nil, &approval.NotFoundError{}
 	}
-	decision, err := resumeAnswer(in.Resume, pending.Open)
+	open := pending.Open
+	if c.threads.Kind == run.ThreadKindWidget {
+		open = visitorIDs(c.threads.WidgetID, open)
+	}
+	decision, err := resumeAnswer(in.Resume, open)
 	if err != nil {
 		return nil, err
 	}
@@ -101,7 +109,11 @@ func (h *Handler) resume(c caller, in turnInput) (*run.Sink, error) {
 		return nil, retryLater(http.StatusTooManyRequests, errProjectBusy)
 	}
 	release := func() { _ = h.d.Store.Release(context.WithoutCancel(c.ctx), thread.ID, token) }
-	if err := h.d.Approvals.Decide(c.ctx, pending.ID, decision.Approved, decision.Text); err != nil {
+	visitor := uuid.Nil
+	if c.threads.Kind == run.ThreadKindWidget {
+		visitor = thread.ActorEndUserID
+	}
+	if err := h.d.Approvals.Decide(c.ctx, pending.ID, decision.Approved, decision.Text, visitor); err != nil {
 		release()
 		return nil, err
 	}

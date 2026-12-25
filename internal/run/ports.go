@@ -81,6 +81,8 @@ type ToolGrant struct {
 	FreeWhen json.RawMessage
 	// Visitors opens the tool to website visitors who are not signed in.
 	Visitors bool
+	// LabelRunning and LabelDone are what a website visitor reads for the tool.
+	LabelRunning, LabelDone string
 }
 
 // Agents loads agent versions of the org on ctx.
@@ -162,6 +164,8 @@ type OpenedServer struct {
 // MCPServers opens a project's MCP server for a turn.
 type MCPServers interface {
 	Open(ctx context.Context, serverID uuid.UUID) (OpenedServer, error)
+	// Name is the server's name alone, read without opening its credential.
+	Name(ctx context.Context, serverID uuid.UUID) (string, error)
 }
 
 // Publisher fans a domain event out to its subscribers; the webhook module implements it.

@@ -22,6 +22,7 @@ type storedMessage struct {
 	Role       string          `json:"role"`
 	Content    json.RawMessage `json:"content"`
 	ToolCallID string          `json:"toolCallId"`
+	Error      json.RawMessage `json:"error"`
 	ToolCalls  []struct {
 		ID       string `json:"id"`
 		Function struct {
@@ -69,7 +70,9 @@ func replayEvents(threadKey string, r *run.Run, msgs []run.Message) []runtime.Ev
 	return out
 }
 
-func (h *Handler) replay(ctx context.Context, w http.ResponseWriter, threadKey string, threadID uuid.UUID, r *run.Run) error {
+func (h *Handler) replay(
+	ctx context.Context, w http.ResponseWriter, threadKey string, threadID uuid.UUID, r *run.Run, f Filter,
+) error {
 	var mine []run.Message
 	after := int64(0)
 	for {
@@ -89,9 +92,19 @@ func (h *Handler) replay(ctx context.Context, w http.ResponseWriter, threadKey s
 	}
 	streamHeaders(w)
 	sse := NewSSEWriter(w)
+	if f == nil {
+		f = passThrough{}
+	}
+	ids, failed := IDMap{ThreadID: threadKey}, failedCalls(mine)
 	for _, e := range replayEvents(threadKey, r, mine) {
-		if err := sse.Event(e); err != nil {
+		if err := relayOne(e, sse, ids, f); err != nil {
 			return err
+		}
+		if result, ok := e.(*runtime.ToolCallResult); ok {
+			// NOTE: a checkpoint tells a filter how the call ended; no client is sent one.
+			if err := relayOne(checkpointOf(result.ToolCallID, failed), sse, ids, f); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
@@ -102,4 +115,23 @@ func streamHeaders(w http.ResponseWriter) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Accel-Buffering", "no")
 	w.WriteHeader(http.StatusOK)
+}
+
+func failedCalls(msgs []run.Message) map[string]bool {
+	out := map[string]bool{}
+	for _, m := range msgs {
+		var sm storedMessage
+		if json.Unmarshal(m.Body, &sm) == nil && sm.Role == "tool" && len(sm.Error) > 0 {
+			out[sm.ToolCallID] = true
+		}
+	}
+	return out
+}
+
+func checkpointOf(callID string, failed map[string]bool) *runtime.Checkpoint {
+	status := json.RawMessage(`{"status":"success"}`)
+	if failed[callID] {
+		status = json.RawMessage(`{"status":"error"}`)
+	}
+	return &runtime.Checkpoint{Type: runtime.EventCheckpoint, ToolUseID: callID, Result: status}
 }

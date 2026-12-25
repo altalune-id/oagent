@@ -48,6 +48,10 @@ type RunStore struct {
 	ClaimRefused bool
 	// DailyCapped makes every ClaimAndAppend find the daily cap used up.
 	DailyCapped bool
+	// Quota is the last ClaimAndAppend's quota.
+	Quota *run.RunQuota
+	// EndUsersOf answers VisitorRuns with the end users an identity names.
+	EndUsersOf func(v run.VisitorIdentity) []uuid.UUID
 	// RunPublicIDCalls and HistoryCalls count those calls.
 	RunPublicIDCalls, HistoryCalls int
 	// ExternalKeys and Actors hold each API thread's key and bound end user.
@@ -233,10 +237,11 @@ func (f *RunStore) claim(ctx context.Context, threadID uuid.UUID, token string, 
 
 // ClaimAndAppend implements run.Store.
 func (f *RunStore) ClaimAndAppend(
-	ctx context.Context, threadID uuid.UUID, token string, ttl time.Duration, m run.Message, _ *run.RunQuota,
+	ctx context.Context, threadID uuid.UUID, token string, ttl time.Duration, m run.Message, quota *run.RunQuota,
 ) (run.ClaimResult, int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.Quota = quota
 	if f.DailyCapped {
 		return run.LeaseLive, 0, &run.DailyCapError{RetryAfter: time.Hour}
 	}
@@ -324,6 +329,34 @@ func (f *RunStore) find(orgID uuid.UUID, scope run.ThreadScope, agentID uuid.UUI
 		}
 	}
 	return uuid.Nil
+}
+
+// VisitorRuns implements run.Store over the end users EndUsersOf names.
+func (f *RunStore) VisitorRuns(ctx context.Context, widgetID uuid.UUID, v run.VisitorIdentity) (bool, []uuid.UUID, error) {
+	tc, err := tenant.From(ctx)
+	if err != nil {
+		return false, nil, err
+	}
+	var users []uuid.UUID
+	if f.EndUsersOf != nil {
+		users = f.EndUsersOf(v)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	known := false
+	var open []uuid.UUID
+	for id, th := range f.Threads {
+		if th.OrgID != tc.OrgID || f.Widgets[id] != widgetID || !slices.Contains(users, f.Actors[id]) {
+			continue
+		}
+		known = true
+		for _, r := range f.Runs {
+			if r.ThreadID == id && !r.Status.Terminal() {
+				open = append(open, r.ID)
+			}
+		}
+	}
+	return known, open, nil
 }
 
 // RunByPublicID implements run.Store.

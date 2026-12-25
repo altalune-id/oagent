@@ -38,8 +38,15 @@ func newFixture(secretUsable bool) *fixture {
 		ctx:     tenant.WithOrg(context.Background(), ref.OrgID),
 	}
 	f.svc = widget.NewService(f.store, fakes.Transactor{}, unexpected()).
-		WithAgents(f.agents).WithAuditor(f.auditor).WithSigningSecret(secretUsable)
+		WithAgents(f.agents).WithAuditor(f.auditor).WithSigningSecret(secretFor(secretUsable))
 	return f
+}
+
+func secretFor(usable bool) string {
+	if !usable {
+		return ""
+	}
+	return "a state secret that is long enough to be a real one"
 }
 
 func anonymous(enabled bool) widget.Settings {
@@ -108,7 +115,7 @@ func TestService_AnonymousNeedsAPublishedAgentWithACostLimit(t *testing.T) {
 
 func TestService_AnonymousIsRefusedWithoutAnAgentLookup(t *testing.T) {
 	f := newFixture(true)
-	svc := widget.NewService(f.store, fakes.Transactor{}, unexpected()).WithSigningSecret(true)
+	svc := widget.NewService(f.store, fakes.Transactor{}, unexpected()).WithSigningSecret(secretFor(true))
 	_, err := svc.Create(f.ctx, f.agent, anonymous(true))
 	var got *widget.CostLimitRequiredError
 	require.ErrorAs(t, err, &got)

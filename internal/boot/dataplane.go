@@ -62,12 +62,25 @@ func newDataPlane(
 			Limiter: lims.dataPlane, TrustedProxyHops: cfg.HTTP.TrustedProxyHops, ClientIPHeader: cfg.HTTP.ClientIPHeader,
 			PerKey: dataplane.KeyRule(cfg.RateLimit.DataPlane.PerKeyPerMinute), PerIP: dataplane.IPRule(cfg.RateLimit.DataPlane.PerIPPerMinute),
 		},
+		Details: svcs.Runs,
+		Widgets: dataPlaneWidgets(svcs),
+		WidgetLimits: dataplane.Limits{
+			Limiter: lims.shared, TrustedProxyHops: cfg.HTTP.TrustedProxyHops, ClientIPHeader: cfg.HTTP.ClientIPHeader,
+		},
 		Rate:         svcs.RunRate,
 		RuntimeReady: func() bool { return svcs.RuntimeReady },
 		LeaseTTL:     cfg.Run.LeaseTTL,
 		Unexpected:   unexpected,
 		Log:          orDiscard(log),
 	})
+}
+
+// NOTE: a nil *widget.Service must stay a nil interface, so the browser routes are not mounted.
+func dataPlaneWidgets(svcs *Services) dataplane.Widgets {
+	if svcs.Widgets == nil {
+		return nil
+	}
+	return svcs.Widgets
 }
 
 type dataPlaneDrafts struct{ agents *agent.Service }
@@ -95,6 +108,12 @@ func (a dataPlaneAgents) Resolve(ctx context.Context, publicID string) (dataplan
 		return dataplane.AgentRef{}, false, err
 	}
 	return dataplane.AgentRef{ID: r.ID, OrgID: r.OrgID, ProjectID: r.ProjectID, Draft: v == nil}, true, nil
+}
+
+// Published reports whether the agent of the org on ctx has a published version.
+func (a dataPlaneAgents) Published(ctx context.Context, agentID uuid.UUID) (bool, error) {
+	v, err := a.store.LatestVersion(ctx, agentID)
+	return v != nil, err
 }
 
 type dataPlaneNames struct{ refs publicIDs }
@@ -178,11 +197,14 @@ func (a dataPlaneApprovals) PendingForThread(ctx context.Context, threadID uuid.
 	return out, nil
 }
 
-func (a dataPlaneApprovals) Decide(ctx context.Context, id uuid.UUID, approved bool, text string) error {
-	via := approval.ViaConsole
-	if session.PrincipalFrom(ctx).Source == session.SourceAPIKey {
+func (a dataPlaneApprovals) Decide(ctx context.Context, id uuid.UUID, approved bool, text string, visitor uuid.UUID) error {
+	by, via := approval.DeciderOf(ctx), approval.ViaConsole
+	switch {
+	case visitor != uuid.Nil:
+		by, via = approval.Decider{Kind: approval.DeciderEndUser, ID: visitor.String()}, approval.ViaWidget
+	case session.PrincipalFrom(ctx).Source == session.SourceAPIKey:
 		via = approval.ViaAPI
 	}
-	_, err := a.approvals.Decide(ctx, id, approval.Answer{Approved: approved, Text: text, By: approval.DeciderOf(ctx), Via: via})
+	_, err := a.approvals.Decide(ctx, id, approval.Answer{Approved: approved, Text: text, By: by, Via: via})
 	return err
 }

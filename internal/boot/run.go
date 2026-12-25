@@ -163,7 +163,8 @@ func (a runAgents) pinned(ctx context.Context, v *agent.Version) (*run.AgentVers
 	for _, g := range c.MCPServers {
 		grant := run.MCPGrant{ServerID: g.ServerID}
 		for _, t := range g.Tools {
-			tool := run.ToolGrant{Name: t.Name, RequireApproval: t.RequireApproval, Visitors: t.Visitors}
+			tool := run.ToolGrant{Name: t.Name, RequireApproval: t.RequireApproval, Visitors: t.Visitors,
+				LabelRunning: t.LabelRunning, LabelDone: t.LabelDone}
 			if len(t.FreeWhen) > 0 {
 				tool.FreeWhen, _ = json.Marshal(t.FreeWhen)
 			}
@@ -229,6 +230,17 @@ func wireProvider(k modelprovider.Kind) (string, error) {
 }
 
 type runServers struct{ servers *mcpserver.Service }
+
+func (s runServers) Name(ctx context.Context, id uuid.UUID) (string, error) {
+	srv, err := s.servers.Get(ctx, id)
+	if mcpserver.IsNotFoundError(err) {
+		return "", fmt.Errorf("%w: %w", run.ErrResourceGone, err)
+	}
+	if err != nil {
+		return "", err
+	}
+	return srv.Name, nil
+}
 
 func (s runServers) Open(ctx context.Context, id uuid.UUID) (run.OpenedServer, error) {
 	srv, value, err := s.servers.Open(ctx, id)

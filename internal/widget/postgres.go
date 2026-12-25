@@ -16,6 +16,7 @@ import (
 type postgresStore struct {
 	pool    db.Pool
 	widgets *entity.Widgets
+	revoked *entity.WidgetRevokedVisitors
 	origins postgres.Expression
 	resolve string
 	usage   string
@@ -29,6 +30,7 @@ func NewStore(pool db.Pool, schema, tablePrefix string) *postgresStore {
 	return &postgresStore{
 		pool:    pool,
 		widgets: entity.NewWidgets(schema, tablePrefix),
+		revoked: entity.NewWidgetRevokedVisitors(schema, tablePrefix),
 		origins: postgres.Raw("array_to_string(widgets.allowed_origins, ',')"),
 		// NOTE: RawStatement because go-jet has no builder for a set-returning function in FROM position.
 		resolve: `SELECT x.id AS "widgets.id", x.org_id AS "widgets.org_id", ` +

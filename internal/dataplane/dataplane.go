@@ -12,6 +12,7 @@ import (
 	"altalune.id/oagent/internal/kernel/authn"
 	"altalune.id/oagent/internal/kernel/session"
 	"altalune.id/oagent/internal/run"
+	"altalune.id/oagent/internal/widget"
 )
 
 // Keys authenticates an API key credential into the principal it acts as.
@@ -28,6 +29,27 @@ type AgentRef struct {
 // Agents resolves an agent public id, in any org; found is false for an unknown agent, and the caller checks reach.
 type Agents interface {
 	Resolve(ctx context.Context, publicID string) (ref AgentRef, found bool, err error)
+	// Published reports whether the agent of the org on ctx has a published version.
+	Published(ctx context.Context, agentID uuid.UUID) (bool, error)
+}
+
+// RunDetails reads what a run's views need beyond its row; *run.Service is one.
+type RunDetails interface {
+	Interrupts(ctx context.Context, runID uuid.UUID) ([]run.Interrupt, error)
+	ToolLabels(ctx context.Context, versionID uuid.UUID) (map[string]run.ToolLabel, error)
+}
+
+// Widgets is the widget domain the browser routes call; *widget.Service is one.
+type Widgets interface {
+	Config(ctx context.Context, key string) (widget.PublicConfig, error)
+	StartSession(ctx context.Context, key string, req widget.SessionRequest) (widget.Grant, error)
+	Verify(ctx context.Context, key, token string) (widget.Claims, error)
+	Admit(ctx context.Context, c widget.Claims) (widget.Admission, error)
+	Resolve(ctx context.Context, key string) (widget.Ref, error)
+	RefuseMint(ctx context.Context, key string, reason widget.RefusalReason) error
+	IssueSigned(ctx context.Context, ref widget.Ref, user string) (widget.Grant, error)
+	Departing(ctx context.Context, key, token, secret string) (*widget.Departing, error)
+	Revoke(ctx context.Context, d widget.Departing) error
 }
 
 // Names turns a personal key's owner into the public id its actor identity is built from.
@@ -60,17 +82,21 @@ type Runner interface {
 // Deps is what the data plane needs; RuntimeReady reports whether a runtime is configured.
 type Deps struct {
 	// Approvals reads a thread's pending approval and decides it for a resume[]; nil turns resume and the 409 off.
-	Approvals    Approvals
-	Keys         Keys
-	KeyPrefix    string
-	Agents       Agents
-	Names        Names
-	EndUsers     EndUsers
-	Store        run.Store
-	Runner       Runner
-	Canceller    Canceller
-	Drafts       Drafts
-	Limits       Limits
+	Approvals Approvals
+	Keys      Keys
+	KeyPrefix string
+	Agents    Agents
+	Names     Names
+	EndUsers  EndUsers
+	Store     run.Store
+	Runner    Runner
+	Canceller Canceller
+	Drafts    Drafts
+	Limits    Limits
+	Details   RunDetails
+	// Widgets turns on the browser routes; WidgetLimits carries their limiter and client IP settings, and no rules.
+	Widgets      Widgets
+	WidgetLimits Limits
 	Rate         run.RateCap
 	RuntimeReady func() bool
 	LeaseTTL     time.Duration
@@ -85,10 +111,10 @@ type PendingApproval struct {
 	Open     []string
 }
 
-// Approvals reads a thread's pending approval, nil when none waits, and decides it for the caller on ctx without a kick.
+// Approvals reads a thread's pending approval (nil when none waits) and decides it: for a set visitor, else the caller on ctx.
 type Approvals interface {
 	PendingForThread(ctx context.Context, threadID uuid.UUID) (*PendingApproval, error)
-	Decide(ctx context.Context, id uuid.UUID, approved bool, text string) error
+	Decide(ctx context.Context, id uuid.UUID, approved bool, text string, visitor uuid.UUID) error
 }
 
 // Handler serves the /api/v1/ integrator API.
@@ -110,11 +136,14 @@ func New(d Deps) *Handler {
 	return &Handler{d: d}
 }
 
-// Register mounts the data plane routes under basePath on mux. SECURITY: no CORS on any route; it is a server-to-server API.
+// Register mounts the data plane routes under basePath on mux. SECURITY: CORS only under the widget prefix.
 func (h *Handler) Register(mux *http.ServeMux, basePath string) {
 	keys := keyDoor{h}
 	mux.HandleFunc("POST "+basePath+"/api/v1/agents/{agent}/runs", h.postRuns(keys))
 	mux.HandleFunc("GET "+basePath+"/api/v1/agents/{agent}/runs/{run}", h.getRun(keys))
 	mux.HandleFunc("POST "+basePath+"/api/v1/agents/{agent}/runs/{run}/cancel", h.cancelRun(keys))
 	mux.HandleFunc("GET "+basePath+"/api/v1/agents/{agent}/threads/{thread}/messages", h.getMessages(keys))
+	if h.d.Widgets != nil {
+		h.registerWidgets(mux, basePath)
+	}
 }

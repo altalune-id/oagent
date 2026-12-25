@@ -53,6 +53,8 @@ service WidgetService {
       destructive: true
     };
   }
+  // CreatePreviewSession returns a session that previews the widget as the signed-in member.
+  rpc CreatePreviewSession(CreatePreviewSessionRequest) returns (CreatePreviewSessionResponse) {}
   rpc GetWidgetUsage(GetWidgetUsageRequest) returns (GetWidgetUsageResponse) {
     option (mcp.v1.tool) = {
       name: "widget_usage"
@@ -246,6 +248,18 @@ message EndWidgetSessionsRequest {
 
 message EndWidgetSessionsResponse {
   Widget widget = 1;
+}
+
+message CreatePreviewSessionRequest {
+  string id = 1 [
+    (buf.validate.field).required = true,
+    (buf.validate.field).string.(oagent.v1.public_id) = true
+  ];
+}
+
+message CreatePreviewSessionResponse {
+  string token = 1;
+  int32 expires_in = 2;
 }
 
 message GetWidgetUsageRequest {

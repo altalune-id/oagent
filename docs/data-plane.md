@@ -1,12 +1,12 @@
 # Data plane API (`/api/v1/`)
 
-The data plane is how an integrator's backend talks to an agent. You send one user message and read the agent's turn back as an [AG-UI](https://docs.ag-ui.com) event stream. Any AG-UI HTTP client (`@ag-ui/client` `HttpAgent`) works unchanged.
+The data plane is how an integrator's backend talks to an agent. A website widget in a visitor's browser uses the [widget routes](#website-widget-routes) instead. You send one user message and read the agent's turn back as an [AG-UI](https://docs.ag-ui.com) event stream. Any AG-UI HTTP client (`@ag-ui/client` `HttpAgent`) works unchanged.
 
 Every path is under `{http.basePath}/api/v1/agents/{agent}`. `{agent}` is the agent's public id.
 
 ## Authentication
 
-- **API keys only:** `Authorization: Bearer <key>`, with a project, org or personal key. There are no cookies and no CORS, so call it from your server, never from a browser.
+- **API keys only:** `Authorization: Bearer <key>`, with a project, org or personal key. There are no cookies and no CORS on these routes, so call them from your server, never from a browser.
 - **Hidden agents:** an agent the key does not reach answers `404 AGT001`, the same as an agent that does not exist.
 - **Scopes:** `POST …/runs` and `POST …/cancel` need `run:create`. The `GET`s need `run:read`. A missing scope answers `403 GEN007` with `meta.permission`.
 
@@ -127,7 +127,7 @@ Answer it with the next `POST /runs` on the same thread, as the same end user, w
 
 ### `GET /runs/{run}`
 
-Returns `{id, thread_id, status, attempt, usage:{input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, estimated}, cost_micros, error_code, started_at, ended_at}`. `cost_micros` is `null` when the run is unpriced.
+Returns `{id, thread_id, status, attempt, usage:{input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, estimated}, cost_micros, error_code, started_at, ended_at}`. `cost_micros` is `null` when the run is unpriced. A run that waits on an approval also has `interrupts`, the same objects its stream ended with, so a reload can show the approval again. Once the approval is approved, rejected or expired they are gone.
 
 ### `POST /runs/{run}/cancel`
 
@@ -151,6 +151,49 @@ Every error is JSON: `{"code": "...", "message": "...", "request_id": "...", "me
 
 - **Project cap:** each POST that starts a turn counts once against the project's `run.maxPerMinutePerProject`.
 - **`rateLimit.dataPlane`** (on by default): every call counts per client IP (`perIPPerMinute`), then per API key (`perKeyPerMinute`). Behind a proxy, set `http.trustedProxyHops`, or `http.clientIPHeader` when the edge overwrites a client IP header.
+
+## Website widget routes
+
+A widget's browser code calls these. `{widget}` is the widget's public id.
+
+| Route                                                                                       | Credential                              | Notes                                                                                                                                                                           |
+| ------------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET {basePath}/api/v1/widget/{widget}/config`                                              | none                                    | `{enabled, anonymous, signed, config}`; a switched-off widget answers only `{"enabled": false}`. Cached 60 s, with an `ETag`                                                    |
+| `POST …/widget/{widget}/sessions`                                                           | an `Origin` on the widget's list        | Body `{visitor?, actor?, ticket?}`, at most 4 KiB. Answers `{token, expires_in, visitor, epoch, identity}` for an anonymous visitor; send `visitor` back to keep the same chats |
+| `GET …/widget/{widget}/session`                                                             | `Authorization: Bearer <session token>` | Answers `{epoch, identity}` for the token's visitor. Issues no token and writes nothing                                                                                         |
+| `POST …/widget/{widget}/logout`                                                             | session token, or `{visitor}`           | `204`. Ends the anonymous visitor secret and cancels the visitor's running turns                                                                                                |
+| `POST {basePath}/api/v1/widget-tokens`                                                      | API key with `widget:mint`              | Called by your backend. Body `{widget, user}`; answers `{token, expires_in}` for a user you signed in. Personal keys are refused                                                |
+| `…/widget/{widget}/runs`, `/runs/{run}`, `/runs/{run}/cancel`, `/threads/{thread}/messages` | `Authorization: Bearer <session token>` | The routes above, for one visitor's own chats on one widget                                                                                                                     |
+
+- **CORS:** the `…/widget/` routes allow any origin, without cookies. The origin list is checked when a session is minted. `widget-tokens` has no CORS.
+- **Tokens** last 15 minutes. Signing needs `http.stateSecret`; without a usable one every session is refused.
+- **`epoch` and `identity`:** `identity` is an opaque name for one visitor on one widget, the same across token renewals and ended sessions. `epoch` rises when the widget's sessions are ended. A client that keeps chats on the device keys them by `identity`, and drops them from the screen when it changes.
+- **Refusals** to mint about the widget itself (unknown, out of the key's reach, off, the visitor kind off, unlisted origin) all answer the same `404`. A site that is not on the widget's origin list gets this `404`. To see why:
+  - the server log has one `widget: session refused` line at info level per refusal, with `widget` (the public id), `reason` and, for `origin`, the `origin` sent;
+  - the counter `widget.sessions_refused` counts them by `reason`: `unconfigured`, `unknown`, `unreachable`, `disabled`, `anonymous_off`, `signed_off`, `origin`.
+- **Unknown or off:** `config` answers `404` for an unknown widget and `{"enabled": false}` for a switched-off one. This is the one place the two differ; `logout` answers `204` for both.
+- **Signed-in users** may answer approvals; anonymous visitors may not. An anonymous visitor's run that needs one ends its stream with `RUN_ERROR` code `awaiting_approval` and shows no `interrupts`.
+- **Body:** a `POST …/runs` may hold the whole history, up to 1 MiB. Only the last message is read: its text at most 32 KiB, its `id` at most 128 bytes. `threadId`, `Idempotency-Key` and the actor are at most 128 characters too.
+- **Tools** show only a state and the tool's visitor label, never a name, arguments, result or error:
+  - `TOOL_CALL_START.toolCallName` is the running label, or `""` without one.
+  - No `TOOL_CALL_ARGS` is sent. `TOOL_CALL_END` holds only the call id.
+  - `TOOL_CALL_RESULT.content` is the JSON string `{"state":"done"|"failed","label":"…"}`. `label` is the done label, or `""` without one; a failed call always has `""`.
+  - In stored messages, `function.name` is the running label, `arguments` is `""` and a tool message's `content` is the same JSON string.
+  - The server sends no text of its own for a tool: the widget words each state.
+- **Ids:** a model provider may build a tool call id from the tool's name, so these routes send a digest of each call id and of each message id except the visitor's own. A call id is the same in the live stream, a replay, history and an approval's interrupt; answer an approval with the `interruptId` you were sent. `/api/v1/agents` sends the ids as they are.
+- **Approvals are the one exception:** when an agent has tools that need approval, signed-in visitors see that tool's name and arguments, in the approval's interrupt at the end of the stream and in `GET run` while the run waits.
+- **Errors in a stream:** `RUN_ERROR` keeps only the codes `cancelled`, `interrupted`, `awaiting_approval` and `detached`.
+- **Run view:** `{id, thread_id, status, started_at, ended_at, interrupts}`, with no usage, cost or error code.
+- **Limits** are always on, per client IP, per widget and per visitor. An anonymous turn also counts against the widget's daily cap (`429`, with `Retry-After`).
+
+Know what each credential does:
+
+- Logging out a signed-in visitor cancels their runs, but their session token still works until it expires, at most 15 minutes: it can still read their chats and start new turns. The site must also stop minting.
+- A visitor secret has no expiry. It works until logout or until the widget's sessions are ended.
+- A logout with only a secret that never chatted stores nothing. Send the session token and the secret together: a token always ends its visitor, and a secret for another visitor is then ignored.
+- A turn already being accepted at the instant of a logout may still run; its visitor can no longer read it.
+- A key with `widget:mint` can act as any user id on the widgets it reaches. Keep it on a server only.
+- The origin list limits which sites browsers may use. It proves nothing about who calls.
 
 ## Example
 

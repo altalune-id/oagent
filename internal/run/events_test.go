@@ -231,6 +231,18 @@ func TestTryRun_PinsTheDraftAndEmitsNoWebhook(t *testing.T) {
 	assert.Positive(t, r.Usage.InputTokens, "its usage is recorded like any run")
 }
 
+func TestPreviewRun_EmitsNoWebhook(t *testing.T) {
+	f := newSvc(t)
+	pub := &fakes.Publisher{}
+	f.svc.WithPublisher(pub)
+	f.store.Kinds = map[uuid.UUID]string{f.thread: run.ThreadKindWidget}
+	f.store.Visitors = map[uuid.UUID]string{f.thread: run.VisitorPreview}
+	f.say(t, "hello")
+	r := f.execute(t, fakes.RuntimeReply{Stream: stream(t, "plain_reply")})
+	assert.Equal(t, run.StatusCompleted, r.Status)
+	assert.Empty(t, pub.Events(), "a preview run sends no webhook")
+}
+
 func TestRun_HelperUsageInTheRunEvent(t *testing.T) {
 	f := newSvc(t)
 	pub := &fakes.Publisher{}

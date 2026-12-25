@@ -5,6 +5,7 @@ package widget_test
 import (
 	"context"
 	"database/sql"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -257,4 +258,30 @@ func TestPostgres_UsageCountsTheUTCDay(t *testing.T) {
 	_, runs, err = f.store.Usage(in(other.OrgID), w.ID)
 	require.NoError(t, err)
 	assert.Zero(t, runs, "another org counts nothing")
+}
+
+func TestPostgres_ARevokedVisitorStaysRevoked(t *testing.T) {
+	f := newPgFixture(t)
+	ref := f.seedAgent(t)
+	ctx := in(ref.OrgID)
+	w := full(t, ref)
+	require.NoError(t, f.store.Insert(ctx, w))
+	hash := strings.Repeat("a", 64)
+
+	revoked, err := f.store.Revoked(ctx, w.ID, hash)
+	require.NoError(t, err)
+	assert.False(t, revoked)
+	require.NoError(t, f.store.Revoke(ctx, w, hash, time.Now()))
+	require.NoError(t, f.store.Revoke(ctx, w, hash, time.Now()), "a second logout is no error")
+	revoked, err = f.store.Revoked(ctx, w.ID, hash)
+	require.NoError(t, err)
+	assert.True(t, revoked)
+
+	other := f.seedAgent(t)
+	revoked, err = f.store.Revoked(in(other.OrgID), w.ID, hash)
+	require.NoError(t, err)
+	assert.False(t, revoked, "another org sees nothing")
+
+	require.NoError(t, f.store.Delete(ctx, w.ID))
+	assert.True(t, widget.IsNotFoundError(f.store.Revoke(ctx, w, strings.Repeat("b", 64), time.Now())), "a deleted widget takes no row")
 }

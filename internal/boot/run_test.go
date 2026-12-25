@@ -190,6 +190,12 @@ func TestRunServers_OpenTheCredential(t *testing.T) {
 	}, got)
 	_, err = runServers{servers: svc}.Open(ctx, uuid.New())
 	assert.Error(t, err)
+
+	name, err := runServers{servers: svc}.Name(ctx, srv.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "yasaku", name)
+	_, err = runServers{servers: svc}.Name(ctx, uuid.New())
+	assert.ErrorIs(t, err, run.ErrResourceGone)
 }
 
 type fakeGrants struct{ token string }

@@ -26,4 +26,5 @@ type Auditor interface {
 type Refs interface {
 	OrgPublicID(ctx context.Context, id uuid.UUID) (string, error)
 	ProjectPublicID(ctx context.Context, id uuid.UUID) (string, error)
+	UserPublicID(ctx context.Context, id uuid.UUID) (string, error)
 }
