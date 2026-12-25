@@ -630,8 +630,11 @@ func TestPOSTRuns_RefusalsWriteNoRows(t *testing.T) {
 func TestPOSTRuns_IdempotentRetryIsFreeOfChecks(t *testing.T) {
 	p := newPlane(t, 1, func(d *dataplane.Deps) { d.Rate = run.RateCap{Limiter: memory.New(100), PerMinute: 1} })
 	first := p.settledTurn(t, projectKey, dataplane.IdempotencyHeader, "k-free")
-	slot, ok := p.runner.Reserve()
-	require.True(t, ok)
+	var slot run.Slot
+	require.Eventually(t, func() (ok bool) {
+		slot, ok = p.runner.Reserve()
+		return ok
+	}, 5*time.Second, time.Millisecond, "the first turn gives its slot back")
 	defer slot.Release()
 	p.runtimeReady = false
 	again := p.post(t, projectKey, "AGENTpub", body(clientThread, "hello"), dataplane.IdempotencyHeader, "k-free")
