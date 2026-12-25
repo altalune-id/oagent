@@ -2,6 +2,8 @@ package boot
 
 import (
 	"context"
+	"net/url"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -39,6 +41,21 @@ func (w widgetAgents) CostLimit(ctx context.Context, id uuid.UUID) (published bo
 		return false, 0, err
 	}
 	return true, vs[0].Config.MaxCostCents, nil
+}
+
+// NOTE: an embed host serves the loader and the browser API too, so every snippet names it.
+func widgetServer(cfg config.Config) widget.ServerInfo {
+	host := cfg.Widget.EmbedHost
+	info := widget.ServerInfo{PageEmbed: host != "" || cfg.Mode != config.ModeCloud, DirectLink: host != ""}
+	u, err := url.Parse(cfg.HTTP.BaseURL)
+	if err != nil || u.Host == "" {
+		return info
+	}
+	if host != "" {
+		u.Host = host
+	}
+	info.BaseURL = u.Scheme + "://" + u.Host + strings.TrimRight(cfg.HTTP.BasePath, "/")
+	return info
 }
 
 // SECURITY: widget tokens are signed with the configured secret or not at all, never with the random fallback of the cookies.

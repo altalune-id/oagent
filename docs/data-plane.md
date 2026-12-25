@@ -184,7 +184,7 @@ A widget's browser code calls these. `{widget}` is the widget's public id.
 - **Approvals are the one exception:** when an agent has tools that need approval, signed-in visitors see that tool's name and arguments, in the approval's interrupt at the end of the stream and in `GET run` while the run waits.
 - **Errors in a stream:** `RUN_ERROR` keeps only the codes `cancelled`, `interrupted`, `awaiting_approval` and `detached`.
 - **Run view:** `{id, thread_id, status, started_at, ended_at, interrupts}`, with no usage, cost or error code.
-- **Limits** are always on, per client IP, per widget and per visitor. An anonymous turn also counts against the widget's daily cap (`429`, with `Retry-After`).
+- **Limits** are always on, per client IP, per widget and per visitor. An anonymous turn also counts against the widget's daily cap (`429`, with `Retry-After`). A widget created with anonymous visitors and no `daily_run_cap` takes the recommended one. An update replaces every setting, so with anonymous visitors it has to send the cap.
 
 Know what each credential does:
 

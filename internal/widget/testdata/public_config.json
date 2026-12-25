@@ -1,0 +1,42 @@
+{
+  "input": {
+    "layout": "WIDGET_LAYOUT_PANEL",
+    "side": "WIDGET_SIDE_LEFT",
+    "launcherText": "Ask us",
+    "edgeOffset": 0,
+    "theme": {
+      "light": { "accent": "#1f5c4a", "surface": "#ffffff", "text": "#18181b" },
+      "dark": { "accent": "#f4f4f5", "surface": "#1c1c1f", "text": "#f4f4f5" },
+      "radius": 0,
+      "font": "WIDGET_FONT_SYSTEM"
+    },
+    "texts": {
+      "en-US": { "title": "Rowan", "greeting": "Hello", "suggestions": ["Where is my order?"] },
+      "id-ID": { "lead": "Tanya apa saja" }
+    },
+    "privacyUrl": "https://example.com/privacy",
+    "contactUrl": "mailto:help@example.com",
+    "signInUrl": "https://example.com/sign-in",
+    "logoUrl": "https://example.com/logo.png"
+  },
+  "public": {
+    "layout": "panel",
+    "side": "left",
+    "launcher_text": "Ask us",
+    "edge_offset": 0,
+    "theme": {
+      "light": { "accent": "#1f5c4a", "surface": "#ffffff", "text": "#18181b" },
+      "dark": { "accent": "#f4f4f5", "surface": "#1c1c1f", "text": "#f4f4f5" },
+      "radius": 0,
+      "font": "system"
+    },
+    "texts": {
+      "en-US": { "title": "Rowan", "greeting": "Hello", "suggestions": ["Where is my order?"] },
+      "id-ID": { "lead": "Tanya apa saja" }
+    },
+    "privacy_url": "https://example.com/privacy",
+    "contact_url": "mailto:help@example.com",
+    "sign_in_url": "https://example.com/sign-in",
+    "logo_url": "https://example.com/logo.png"
+  }
+}

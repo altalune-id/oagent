@@ -9,9 +9,12 @@ import FieldError from '#base/components/ui/FieldError.vue';
 import SearchInput from '#base/components/ui/SearchInput.vue';
 import SelectAllCheckbox from '#base/components/ui/SelectAllCheckbox.vue';
 import { hintBadges, nameParts, toolName } from '~/components/mcpserver/tools';
+import { actsAs } from '~/components/widget/visitorTools';
+import { useIntegrationsStore } from '~/stores/integrations';
 import { useMcpServersStore } from '~/stores/mcpServers';
 import ApprovalRule from './ApprovalRule.vue';
 import { grantFor, grantState, missingServers, readsUntrusted, withAllGrants, withGrant, withoutGrant, withToolConfig } from './runtime';
+import VisitorGrant from './VisitorGrant.vue';
 
 const { servers, disabled = false, serversLink, fieldError = null, memoryStores = [] } = defineProps<{ servers: McpServer[], disabled?: boolean, serversLink: string, fieldError?: DraftFieldError | null, memoryStores?: MemoryTrust[] }>();
 
@@ -23,6 +26,12 @@ const open = ref<Record<string, boolean>>({});
 const query = ref<Record<string, string>>({});
 const filterFrom = 9;
 const store = useMcpServersStore();
+const integrations = useIntegrationsStore();
+
+function account(server: McpServer) {
+  const line = actsAs(server, integrations.items);
+  return t(line.key, line.params);
+}
 const uid = useId();
 
 function onCount(server: McpServer) {
@@ -96,6 +105,9 @@ function onToggle(server: McpServer, event: Event) {
 }
 
 onMounted(() => {
+  if (servers[0]) {
+    void integrations.load(servers[0].projectId);
+  }
   servers.filter(s => onCount(s) > 0).forEach(s => void store.ensureTools(s.id));
 });
 
@@ -148,6 +160,10 @@ function removeMissing(serverId: string) {
         <span v-if="onCount(server)" class="min-w-0 basis-full font-mono text-xs break-words text-base-content/70 sm:basis-auto" aria-hidden="true" data-testid="on-names">{{ onNames(server) }}</span>
       </summary>
       <div class="collapse-content px-0 pb-0">
+        <p class="flex items-start gap-2 px-4 pb-2 text-ui">
+          <Icon name="lucide:user-round" size="16" class="mt-0.5 shrink-0" aria-hidden="true" />
+          <span class="min-w-0 break-words">{{ account(server) }}</span>
+        </p>
         <p v-if="store.toolsLoading[server.id]" role="status" class="flex items-center gap-2 px-4 py-2 text-ui text-base-content/70">
           <span class="loading loading-spinner loading-xs" aria-hidden="true" />
           {{ t('mcpservers.probing', { name: server.name }) }}
@@ -213,6 +229,7 @@ function removeMissing(serverId: string) {
                 :grant="grantFor(config, server.id, tool.name)!" :args="tool.args" :server-name="server.name" :trusted="server.trusted" :disabled="disabled"
                 @change="setRule(server, $event)" @refresh="void store.loadTools(server.id)"
               />
+              <VisitorGrant :grant="grantFor(config, server.id, tool.name)!" :hint="tool.hint" :disabled="disabled" @change="setRule(server, $event)" />
             </div>
             <FieldError v-if="isRefused(server, tool)" :id="`${descId(server, tool)}-err`" class="ps-7" :message="refused!.message" />
           </li>

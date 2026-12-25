@@ -261,6 +261,7 @@ func samples() []error {
 		&widget.SigningSecretUnsetError{},
 		&widget.CostLimitRequiredError{Reason: widget.CostNotPublished},
 		&widget.CostLimitRequiredError{Reason: widget.CostNoLimit},
+		&widget.StaleError{},
 		&run.RuntimeUnavailableError{},
 		&run.TimedOutError{},
 		&run.AttemptsExhaustedError{Attempts: 3},

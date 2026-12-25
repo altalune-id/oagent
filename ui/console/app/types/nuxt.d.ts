@@ -19,6 +19,7 @@ import type { RoleService } from '#gen/role/v1/role_pb';
 import type { ThreadService } from '#gen/thread/v1/thread_pb';
 import type { WebhookService } from '#gen/webhook/v1/webhook_pb';
 import type { WebToolService } from '#gen/webtool/v1/webtool_pb';
+import type { WidgetService } from '#gen/widget/v1/widget_pb';
 
 declare module '#app' {
   interface NuxtApp {
@@ -40,6 +41,7 @@ declare module '#app' {
     $knowledgeClient: Client<typeof KnowledgeService>;
     $memoryClient: Client<typeof MemoryService>;
     $webToolClient: Client<typeof WebToolService>;
+    $widgetClient: Client<typeof WidgetService>;
     $adminClient: Client<typeof AdminService>;
     $authClient: Client<typeof AuthService>;
   }

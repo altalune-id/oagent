@@ -1,6 +1,9 @@
 package widget_test
 
 import (
+	"encoding/json"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -87,21 +90,22 @@ func TestNew_Links(t *testing.T) {
 		widget.LinkSignIn:  func(c *widget.Config, v string) { c.SignInURL = v },
 		widget.LinkLogo:    func(c *widget.Config, v string) { c.LogoURL = v },
 	}
+	// NOTE: the console's preview applies the same rule and reads the same cases.
+	raw, err := os.ReadFile("testdata/links.json")
+	require.NoError(t, err)
+	var cases struct {
+		OK          []string `json:"ok"`
+		Bad         []string `json:"bad"`
+		ContactOnly []string `json:"contact_only"`
+		ContactBad  []string `json:"contact_bad"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &cases))
 	for field, apply := range set {
-		ok := []string{"", "https://docs.example.com/legal/privacy_policy.html?v=2&lang=en-US;x=1#data,use", "https://example.com/privacy?lang=en#top", "https://example.com:8443/a%20b"}
-		bad := []string{
-			"http://example.com", "javascript:alert(1)", "data:text/html,x", "//example.com", "/privacy", "https://",
-			"https://user@example.com", "https://exa mple.com", "https://example.com/\n", " https://example.com",
-			"HTTPS://example.com", "https:example.com", "file:///etc/passwd", "https://example.com/a b", "https://example.com/?q=a\x7fb",
-			"https://*/x", "https://a;script-src", "https://a\"b.com/", "https://a.com/');background:url(//evil", "https://a.com:99999",
-			"https://a.com/\u2028", "https://a.com/\u202e", "https://a.com/\"", "https://a.com/'", "https://a.com/<x>", "https://a.com/\\x",
-			"https://a.com/(x)", "https://a.com/é", "https://a.com:443/x",
-		}
+		ok, bad := cases.OK, cases.Bad
 		if field == widget.LinkContact {
-			ok = append(ok, "mailto:help@example.com")
-			bad = append(bad, "mailto:", "mailto:help", "mailto:a@b.com?body=x", "mailto:a@b.com,c@d.com", "mailto:%0a@b.com", "tel:+1", "mailto:é@b.com", "mailto:a@bé.com", "mailto:a'b@c.com", "mailto:a(x)@b.com", "mailto:\"a\"@b.com", "mailto:a\u2028@b.com")
+			ok, bad = append(slices.Clone(ok), cases.ContactOnly...), append(slices.Clone(bad), cases.ContactBad...)
 		} else {
-			bad = append(bad, "mailto:help@example.com")
+			bad = append(slices.Clone(bad), cases.ContactOnly...)
 		}
 		for _, v := range ok {
 			s := widget.Settings{Name: "w"}

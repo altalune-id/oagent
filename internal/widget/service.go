@@ -24,6 +24,13 @@ type Usage struct {
 	ResetsAt time.Time
 }
 
+// ServerInfo is how this server serves widgets, for the snippets and switches a member is offered.
+type ServerInfo struct {
+	// BaseURL has any base path and no trailing slash.
+	BaseURL               string
+	PageEmbed, DirectLink bool
+}
+
 // Service is the widget application service: the driving port surfaces call.
 type Service struct {
 	store        Store
@@ -33,6 +40,7 @@ type Service struct {
 	auditor      Auditor
 	codec        codec
 	usableSecret bool
+	server       ServerInfo
 	log          *slog.Logger
 
 	minted, mintRefused, tokenRefused metric.Int64Counter
@@ -64,9 +72,22 @@ func (s *Service) WithSigningSecret(secret string) *Service {
 	return s
 }
 
+// WithServer tells members how this server serves widgets.
+func (s *Service) WithServer(info ServerInfo) *Service {
+	s.server = info
+	return s
+}
+
+// Server is how this server serves widgets, and whether it can switch one on.
+func (s *Service) Server() (ServerInfo, bool) { return s.server, s.usableSecret }
+
 // Create stores the widget of an agent the caller reaches.
 func (s *Service) Create(ctx context.Context, agent AgentRef, in Settings) (*Widget, error) {
 	ctx = tenant.WithOrg(ctx, agent.OrgID)
+	if in.AllowAnonymous && in.DailyRunCap == nil {
+		recommended := int32(RecommendedDailyRunCap)
+		in.DailyRunCap = &recommended
+	}
 	w, err := New(agent, in, time.Now())
 	if err != nil {
 		return nil, err
@@ -88,11 +109,23 @@ func (s *Service) Create(ctx context.Context, agent AgentRef, in Settings) (*Wid
 
 // Update replaces a widget's settings.
 func (s *Service) Update(ctx context.Context, id uuid.UUID, in Settings) (*Widget, error) {
+	return s.update(ctx, id, in, nil)
+}
+
+// UpdateSeen is Update for a caller that read the widget at seen; a write since then is a *StaleError.
+func (s *Service) UpdateSeen(ctx context.Context, id uuid.UUID, in Settings, seen time.Time) (*Widget, error) {
+	return s.update(ctx, id, in, &seen)
+}
+
+func (s *Service) update(ctx context.Context, id uuid.UUID, in Settings, seen *time.Time) (*Widget, error) {
 	var w *Widget
 	err := s.uow.RunInTx(ctx, func(ctx context.Context) error {
 		var err error
 		if w, err = s.store.LockForUpdate(ctx, id); err != nil {
 			return err
+		}
+		if seen != nil && !seen.Equal(w.UpdatedAt) {
+			return &StaleError{}
 		}
 		before := w.Settings
 		if err := w.Update(in, time.Now()); err != nil {

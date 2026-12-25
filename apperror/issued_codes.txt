@@ -155,3 +155,4 @@ WGT004 WidgetInvalidOrigin
 WGT005 WidgetInvalidLink
 WGT006 WidgetSigningSecretUnset
 WGT007 WidgetCostLimitRequired
+WGT008 WidgetStale

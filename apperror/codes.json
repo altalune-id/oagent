@@ -103,6 +103,7 @@
   { "code": "WGT005", "name": "WidgetInvalidLink", "kind": "invalid", "params": [], "reasons": ["privacy_url", "contact_url", "sign_in_url", "logo_url"] },
   { "code": "WGT006", "name": "WidgetSigningSecretUnset", "kind": "failed_precondition", "params": [], "reasons": [] },
   { "code": "WGT007", "name": "WidgetCostLimitRequired", "kind": "failed_precondition", "params": [], "reasons": ["not_published", "no_cost_limit"] },
+  { "code": "WGT008", "name": "WidgetStale", "kind": "failed_precondition", "params": [], "reasons": [] },
   { "code": "THR001", "name": "ThreadNotFound", "kind": "not_found", "params": [], "reasons": [] },
   { "code": "CHN001", "name": "ConnectionNotFound", "kind": "not_found", "params": [], "reasons": [] },
   { "code": "CHN002", "name": "ConnectionInvalid", "kind": "invalid", "params": ["field"], "reasons": [] },

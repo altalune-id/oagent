@@ -76,7 +76,7 @@ describe('agent sidebar', () => {
     expect(w.get('nav > div').text()).toContain('agent.sidebar_version|{"n":12}');
     expect(w.get('nav > div').text()).not.toContain('legacy');
     expect(pages!.findAll(':scope > li > a').map(a => a.text())).toEqual(['agent.configure', 'try.title', 'channels.title', 'threads.title', 'agent.runs']);
-    expect(pages!.findAll('li > ul a').map(a => a.text())).toEqual(['channels.whatsapp', 'channels.api']);
+    expect(pages!.findAll('li > ul a').map(a => a.text())).toEqual(['channels.whatsapp', 'channels.api', 'channels.widget']);
     expect(pages!.get('a.menu-active').text()).toBe('agent.configure');
   });
 

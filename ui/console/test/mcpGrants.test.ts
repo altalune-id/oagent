@@ -199,3 +199,34 @@ describe('mcp grants: a shorter list', () => {
     expect(desc.map(d => d.text())).toContain(yasaku.tools.find(t => t.grantable)!.description);
   });
 });
+
+describe('mcp grants: website visitors', () => {
+  const reads = yasaku.tools.find(t => t.grantable && t.hint === 'read_only')!;
+  const writes = yasaku.tools.find(t => t.grantable && t.hint !== 'read_only')!;
+  const free = (tool: typeof reads) => {
+    const config = withGrant(emptyConfig(), yasaku, tool, true);
+    config.grants[0]!.tools[0]!.requireApproval = false;
+    return config;
+  };
+
+  it('opens a read-only tool to anonymous visitors and takes the labels a visitor reads', async () => {
+    const { w, config } = picker(free(reads));
+    await w.get('[data-testid="visitors"]').setValue(true);
+    expect(grantFor(config(), yasaku.id, reads.name)?.visitors).toBe(true);
+    const inputs = w.findAll('input[maxlength="60"]');
+    await inputs[0]!.setValue('Looking up your order');
+    await inputs[1]!.setValue('Looked up your order');
+    expect(grantFor(config(), yasaku.id, reads.name)).toMatchObject({ visitors: true, labelRunning: 'Looking up your order', labelDone: 'Looked up your order' });
+  });
+
+  it('offers no switch for a tool that changes data, and a disabled one where approval is asked', () => {
+    expect(picker(free(writes)).w.find('[data-testid="visitors"]').exists()).toBe(false);
+    const asking = withGrant(emptyConfig(), yasaku, reads, true);
+    asking.grants[0]!.tools[0]!.requireApproval = true;
+    expect(picker(asking).w.get('[data-testid="visitors"]').attributes('disabled')).toBeDefined();
+  });
+
+  it('names the account the server\'s tools act with', () => {
+    expect(picker(emptyConfig()).w.text()).toContain('widget.acts_as_key|{"server":"yasaku"}');
+  });
+});

@@ -124,6 +124,7 @@ const (
 	CodeWidgetInvalidLink        Code = "WGT005"
 	CodeWidgetSigningSecretUnset Code = "WGT006"
 	CodeWidgetCostLimitRequired  Code = "WGT007"
+	CodeWidgetStale              Code = "WGT008"
 
 	CodeThreadNotFound Code = "THR001"
 
@@ -309,6 +310,7 @@ var kinds = map[Code]Kind{
 	CodeWidgetInvalidLink:        KindInvalid,
 	CodeWidgetSigningSecretUnset: KindFailedPrecondition,
 	CodeWidgetCostLimitRequired:  KindFailedPrecondition,
+	CodeWidgetStale:              KindFailedPrecondition,
 
 	CodeThreadNotFound: KindNotFound,
 
