@@ -1,7 +1,6 @@
 package dataplane
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"strconv"
@@ -68,7 +67,13 @@ func statusOf(code apperror.Code) int {
 }
 
 func (h *Handler) writeError(w http.ResponseWriter, r *http.Request, err error) {
-	status := 0
+	status, ae, id := h.failure(w, r, err)
+	writeJSON(w, status, envelope{Code: ae.Code(), Message: ae.Message(), RequestID: id, Meta: ae.Meta()})
+}
+
+func (h *Handler) failure(
+	w http.ResponseWriter, r *http.Request, err error,
+) (status int, ae *apperror.AppError, id string) {
 	if se, ok := errors.AsType[*statusError](err); ok {
 		status = se.status
 		if se.retryAfter > 0 {
@@ -82,13 +87,10 @@ func (h *Handler) writeError(w http.ResponseWriter, r *http.Request, err error) 
 	if status == 0 {
 		status = statusOf(ae.Code())
 	}
-	id := reqid.FromHeader(r.Header)
+	id = reqid.FromHeader(r.Header)
 	if id == "" {
 		id = reqid.New()
 	}
 	w.Header().Set(reqid.Header, id)
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(envelope{Code: ae.Code(), Message: ae.Message(), RequestID: id, Meta: ae.Meta()})
+	return status, ae, id
 }

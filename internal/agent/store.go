@@ -17,6 +17,8 @@ type Reader interface {
 	ByID(ctx context.Context, id uuid.UUID) (*Agent, error)
 	Resolve(ctx context.Context, publicID string) (Ref, error)
 	List(ctx context.Context, projectID uuid.UUID) ([]*Agent, error)
+	// ListPublished returns every agent of the org on ctx that has a published version, oldest first; the caller checks reach.
+	ListPublished(ctx context.Context) ([]*Agent, error)
 	// CountInProject counts projectID's agents.
 	CountInProject(ctx context.Context, projectID uuid.UUID) (int64, error)
 	// Versions returns up to limit of the agent's published versions, newest first.

@@ -65,6 +65,8 @@ type Reader interface {
 	ThreadSummary(ctx context.Context, threadID uuid.UUID) (*ThreadSummary, error)
 	// ThreadTotals adds up every run of the thread, each priced as its own row is.
 	ThreadTotals(ctx context.Context, threadID uuid.UUID) (Totals, error)
+	// LatestRun returns the thread's newest run from the primary, or nil when there is none.
+	LatestRun(ctx context.Context, threadID uuid.UUID) (*Run, error)
 	ListRuns(ctx context.Context, threadID uuid.UUID, after Cursor, limit int) ([]Run, error)
 	ListAgentRuns(ctx context.Context, agentID uuid.UUID, after Cursor, limit int) ([]Run, error)
 	EndUserActivity(ctx context.Context, endUserIDs []uuid.UUID) (map[uuid.UUID]EndUserActivity, error)
@@ -83,8 +85,9 @@ type Writer interface {
 	AppendMessage(ctx context.Context, threadID uuid.UUID, m Message) (seq int64, err error)
 	AppendChannelMessage(ctx context.Context, in ChannelMessage) (ChannelAppend, error)
 	Claim(ctx context.Context, threadID uuid.UUID, token string, ttl time.Duration) (ClaimResult, error)
+	// ClaimAndAppend claims the thread and appends m as pending, after any history, which is stored as consumed.
 	ClaimAndAppend(
-		ctx context.Context, threadID uuid.UUID, token string, ttl time.Duration, m Message, quota *RunQuota,
+		ctx context.Context, threadID uuid.UUID, token string, ttl time.Duration, m Message, quota *RunQuota, history ...Message,
 	) (ClaimResult, int64, error)
 	// UpsertThread returns scope's thread of agentID keyed externalKey, created bound to actor; another actor is a *ThreadActorMismatchError.
 	UpsertThread(ctx context.Context, scope ThreadScope, projectID, agentID uuid.UUID, externalKey string, actor uuid.UUID) (*Thread, error)
@@ -94,6 +97,8 @@ type Writer interface {
 	// ResumeApproval moves an awaiting run back to running under token's lease, with the same attempt; it returns the run's messages.
 	ResumeApproval(ctx context.Context, token string, r *Run) ([]Message, error)
 	PutCheckpoint(ctx context.Context, token string, runID uuid.UUID, toolCallID string, msgs []Message) error
+	// SkipPending consumes the thread's pending messages as stale, under the thread's lease token, so no run takes them.
+	SkipPending(ctx context.Context, token string, threadID uuid.UUID) error
 	// SetTakenMessageBody rewrites a message runID took and adds to its transcription seconds, under token's lease, in one transaction.
 	SetTakenMessageBody(ctx context.Context, token string, runID, messageID uuid.UUID, body json.RawMessage, seconds int64) error
 	Settle(ctx context.Context, token string, r *Run, u Usage, final []Message) error

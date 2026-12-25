@@ -2,7 +2,7 @@
 
 The data plane is how an integrator's backend talks to an agent. A website widget in a visitor's browser uses the [widget routes](#website-widget-routes) instead. You send one user message and read the agent's turn back as an [AG-UI](https://docs.ag-ui.com) event stream. Any AG-UI HTTP client (`@ag-ui/client` `HttpAgent`) works unchanged.
 
-Every path is under `{http.basePath}/api/v1/agents/{agent}`. `{agent}` is the agent's public id.
+Every path is under `{http.basePath}/api/v1/agents/{agent}`. `{agent}` is the agent's public id. A client that speaks OpenAI's protocol uses the [OpenAI-compatible routes](#openai-compatible-routes).
 
 ## Authentication
 
@@ -151,6 +151,74 @@ Every error is JSON: `{"code": "...", "message": "...", "request_id": "...", "me
 
 - **Project cap:** each POST that starts a turn counts once against the project's `run.maxPerMinutePerProject`.
 - **`rateLimit.dataPlane`** (on by default): every call counts per client IP (`perIPPerMinute`), then per API key (`perKeyPerMinute`). Behind a proxy, set `http.trustedProxyHops`, or `http.clientIPHeader` when the edge overwrites a client IP header.
+
+## OpenAI-compatible routes
+
+For a client that already speaks OpenAI Chat Completions. The base URL is `{http.basePath}/api/v1/openai`, and the API key is an oagent key. The rules under [Authentication](#authentication), [End users](#end-users) and [Limits](#limits) apply, and there are no CORS headers.
+
+```js
+const client = new OpenAI({ apiKey: process.env.OAGENT_KEY, baseURL: 'https://oagent.example.com/api/v1/openai' });
+await client.chat.completions.create({ model: '<agent public id>', messages: [{ role: 'user', content: 'hello' }] });
+```
+
+| Route                    | Scope        | Answer                                                             |
+| ------------------------ | ------------ | ------------------------------------------------------------------ |
+| `GET /models`            | `run:create` | the published agents the key reaches; each `id` is a `model` value |
+| `POST /chat/completions` | `run:create` | one turn, whole or streamed (`stream: true`)                       |
+
+An agent out of the key's reach and one that does not exist both answer `404 AGT001`. An agent with no published version answers `409 AGT006`.
+
+### Messages
+
+- **Stateless:** send the whole conversation each time. Each request runs on its own thread, deleted after 30 idle days.
+- **The last `user` message is the question.** Earlier `user` and `assistant` text is the history. Only the newest 40 messages are used.
+- **`system` and `developer` messages** reach the agent as labelled context with the question. They do not replace or add to the agent's instructions. With the question they must fit in 32 KiB.
+- **Context tags:** `<context` in your text is sent to the agent as `&lt;context`, so no message can pose as the labelled block.
+- **Content** is a string or text parts, at most 32 KiB a message. The body is at most 64 KiB (`413`).
+- **The actor** is named by `Oagent-User` only. `user` and `safety_identifier` are ignored.
+- **No long-term memory** is read or written on these requests.
+
+### Fields
+
+These are refused with `400 GEN004`, and `param` names the field:
+
+- `tools` and `functions`, and `tool_choice` or `function_call` other than `none` or `auto`.
+- `tool` and `function` messages, and `tool_calls` in an `assistant` message.
+- Image, audio and file parts.
+- `n` above 1, `logprobs`, `top_logprobs`.
+- `response_format` other than `text`, `audio`, and `modalities` other than text.
+- The `Idempotency-Key` header. A repeat would run the agent's tools again.
+
+These are accepted and have no effect. Every field not listed above is ignored too.
+
+| Field                                 | What ignoring it means                                              |
+| ------------------------------------- | ------------------------------------------------------------------- |
+| `max_tokens`, `max_completion_tokens` | the answer is not capped or cut at your number                      |
+| `stop`                                | generation does not stop at your sequences; they can appear in text |
+| `temperature`, `top_p`, `seed`        | the agent's version sets sampling; answers are not reproducible     |
+| `presence_penalty`                    | repetition is not adjusted                                          |
+| `frequency_penalty`, `logit_bias`     | token choice is not adjusted                                        |
+| `reasoning_effort`                    | the agent's model runs with its own settings                        |
+| `user`, `safety_identifier`           | neither names the actor; use `Oagent-User`                          |
+| `store`, `metadata`                   | nothing extra is kept or tagged                                     |
+
+### Answers
+
+- **`Oagent-Run-Id`** holds the run's public id, to find the run in the console. `id` is `chatcmpl-<run id>`.
+- **Server-side tools are not shown:** no names, arguments or results. Only the agent's text is sent.
+- **`finish_reason`** is `stop`, or `length` when the run hit one of its limits.
+- **`usage`** counts the turn's model tokens. A streamed request gets it with `stream_options.include_usage`.
+
+### Errors and retries
+
+Errors use OpenAI's shape, `{"error": {"message", "type", "param", "code"}}`, with oagent's code in `code`.
+
+- **`409` and `5xx` without `Retry-After`** carry `x-should-retry: false`. A `429` or a `503` with `Retry-After` is safe to retry.
+- **After a run starts** every answer carries `x-should-retry: false`, so an OpenAI SDK does not run the agent's tools a second time. Do not retry these yourself without checking what the run did.
+- **A failed run** answers `500 RUN006`.
+- **A run that needs approval** is cancelled and answers `422 APR001`. No approver is asked.
+- **A stream that already sent text or a ping** has status `200`, so a failure or an approval arrives as an `error` event with the same `code`, not as `500` or `422`. No `[DONE]` follows.
+- **Disconnecting cancels the run.** A run interrupted by a restart fails and is not resumed.
 
 ## Website widget routes
 

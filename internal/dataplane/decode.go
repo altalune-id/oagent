@@ -91,10 +91,21 @@ func decodeInput(r *http.Request, limit int64) (turnInput, error) {
 	if !ok || strings.TrimSpace(text) == "" {
 		return turnInput{}, invalid("messages.content", apperror.FieldRequired)
 	}
-	if len(text) > maxMessage || !utf8.ValidString(text) {
-		return turnInput{}, invalid("messages.content", apperror.FieldTooLong)
+	if err := checkText("messages.content", text); err != nil {
+		return turnInput{}, err
 	}
 	return turnInput{ThreadID: in.ThreadID, MessageID: last.ID, Text: text}, nil
+}
+
+// SECURITY: Postgres refuses a NUL, so one that got through would fail after rows were written.
+func checkText(field, text string) error {
+	switch {
+	case len(text) > maxMessage:
+		return invalid(field, apperror.FieldTooLong)
+	case !utf8.ValidString(text) || strings.ContainsRune(text, 0):
+		return invalid(field, apperror.FieldInvalid)
+	}
+	return nil
 }
 
 func textOf(content json.RawMessage) (string, bool) {

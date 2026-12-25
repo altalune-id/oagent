@@ -109,7 +109,7 @@ type ReplyJob struct {
 // ReplyTexts are a channel connection's set replies.
 type ReplyTexts struct{ Failure, Voice, PhotoUnreadable string }
 
-// SkipStale marks a channel message too old to answer when its turn took it; no run owns it.
+// SkipStale marks a message no run answers: a channel one too old when its turn took it, or one whose request was refused.
 const SkipStale = "stale"
 
 // SkipSenderRate marks a channel message stored past its sender's per-minute cap; no turn takes it.
@@ -169,6 +169,8 @@ const (
 	ThreadKindTry = "try"
 	// ThreadKindWidget is a thread opened by a website visitor through a widget.
 	ThreadKindWidget = "widget"
+	// ThreadKindOpenAI is the one-shot thread of an OpenAI-compatible request.
+	ThreadKindOpenAI = "openai"
 )
 
 // The visitor values of a widget thread this package acts on.

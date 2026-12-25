@@ -334,6 +334,17 @@ func (s *Service) markRead(ctx context.Context, t *turn) {
 	}
 }
 
+// SECURITY: a one-shot run's client was told it failed or is gone, so a second attempt would repeat its side effects.
+func (t *turn) oneShot() bool { return t.thread.Kind == ThreadKindOpenAI }
+
+func (t *turn) interrupt(now time.Time) error {
+	if !t.oneShot() {
+		return t.run.Move(StatusInterrupted, now)
+	}
+	t.run.ErrorCode = string(apperror.CodeRunRuntimeFailed)
+	return t.run.Move(StatusFailed, now)
+}
+
 func (s *Service) abandon(ctx context.Context, t *turn, u Usage, err error) (*Run, error) {
 	if IsLeaseLostError(err) {
 		return nil, err
@@ -344,8 +355,8 @@ func (s *Service) abandon(ctx context.Context, t *turn, u Usage, err error) (*Ru
 	if code := domainCode(err); code != "" {
 		return s.fail(ctx, t, code)
 	}
-	s.log.WarnContext(ctx, "run: turn stopped; the run waits for a retry", "run", t.run.PublicID, "err", err.Error())
-	if err := t.run.Move(StatusInterrupted, time.Now()); err != nil {
+	s.log.WarnContext(ctx, "run: turn stopped before it finished", "run", t.run.PublicID, "err", err.Error())
+	if err := t.interrupt(time.Now()); err != nil {
 		return nil, s.errOrReport(ctx, "run: interrupt", err)
 	}
 	return s.settle(ctx, t, u, nil, nil)
@@ -429,6 +440,10 @@ func (s *Service) open(ctx context.Context, th *Thread, token string, obs Observ
 	pending, err := s.store.HasPending(ctx, th.ID)
 	if err != nil || !pending {
 		return nil, nil, s.errOrReport(ctx, "run: pending", err)
+	}
+	// SECURITY: only the request that brought a one-shot message starts its run; its client was told what happened to it.
+	if t.oneShot() && t.observe == nil {
+		return nil, nil, s.errOrReport(ctx, "run: skip abandoned", s.store.SkipPending(ctx, token, th.ID))
 	}
 	if t.version, err = s.pin(ctx, th); err != nil {
 		return nil, nil, s.errOrReport(ctx, "run: pin version", err)
@@ -522,12 +537,16 @@ func (s *Service) resume(ctx context.Context, t *turn) (*turn, *Run, error) {
 		return nil, done, err
 	}
 	// NOTE: only an interrupted run starts a new attempt; an approval wait resumes the same one.
-	if r.Status == StatusInterrupted && int(r.Attempt) >= s.maxAttempts {
+	if r.Status == StatusInterrupted && (int(r.Attempt) >= s.maxAttempts || t.oneShot()) {
 		// NOTE: a crash on the last attempt leaves calls executing; settle them first, so none stays executing on a failed run.
 		if err := s.settleExecuting(ctx, t); err != nil {
 			return nil, nil, s.errOrReport(ctx, "run: settle executing", err)
 		}
-		done, err := s.fail(ctx, t, apperror.CodeRunAttemptsExhausted)
+		code := apperror.CodeRunAttemptsExhausted
+		if t.oneShot() {
+			code = apperror.CodeRunRuntimeFailed
+		}
+		done, err := s.fail(ctx, t, code)
 		return nil, done, err
 	}
 	if t.approval != nil {

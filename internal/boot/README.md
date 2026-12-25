@@ -56,7 +56,7 @@ flowchart TD
     SPA -. calls .-> API
     MCPH["/mcp HTTP"] --> G4[InstallGate] --> A4["mcp.Authenticate: key, provider token or Basic, no cookie"] --> T4["tool scope check"] --> V4["validate (proto rules)"] --> DC
     MCPS["oagent mcp stdio"] --> SYS["session.System(org) Principal, stdioTools() allowlist"] --> T4
-    DP["/api/v1 data plane"] --> G5[InstallGate] --> L5["per-IP limit, bearer API key, per-key limit"] --> R5["agent reach + run scope"] --> RUN["run store, runner (RunHeld), Service.Cancel"]
+    DP["/api/v1 data plane"] --> G5[InstallGate] --> L5["per-IP limit, bearer API key, per-key limit"] --> R5["agent reach + run scope (OpenAI routes name the agent in the body)"] --> RUN["run store, runner (RunHeld), Service.Cancel"]
     TRY["/console/agents/{agent}/try"] --> C6["CrossOriginProtection, Session, WelcomeGate"] --> L6["per-IP limit, signed-in person, per-person limit"] --> R6["agent reach + run scope, draft pin"] --> RUN
     LB["/healthz, /readyz"] --> HW["health web.go (no gate, session or CSRF)"] --> HS["health service.go"] --> DBH["db-health monitor"]
     HS -. "when Redis is used" .-> RDH["redis-health monitor"]

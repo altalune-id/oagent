@@ -41,7 +41,11 @@ func (d keyDoor) admit(r *http.Request, permission string) (caller, error) {
 	if err != nil {
 		return caller{}, err
 	}
-	c, err := d.h.reachAgent(session.PrincipalInto(r.Context(), p), r, p, permission)
+	return d.as(r, p, permission, r.PathValue("agent"))
+}
+
+func (d keyDoor) as(r *http.Request, p session.Principal, permission, agent string) (caller, error) {
+	c, err := d.h.reachAgent(session.PrincipalInto(r.Context(), p), p, permission, agent)
 	if err != nil {
 		return caller{}, err
 	}
@@ -67,7 +71,7 @@ func (d memberDoor) admit(r *http.Request, permission string) (caller, error) {
 	if err := d.h.d.Limits.person(r.Context(), p.UserID.String()); err != nil {
 		return caller{}, err
 	}
-	c, err := d.h.reachAgent(r.Context(), r, p, permission)
+	c, err := d.h.reachAgent(r.Context(), p, permission, r.PathValue("agent"))
 	if err != nil {
 		return caller{}, err
 	}
@@ -79,8 +83,8 @@ func (d memberDoor) admit(r *http.Request, permission string) (caller, error) {
 	return c, nil
 }
 
-func (h *Handler) reachAgent(ctx context.Context, r *http.Request, p session.Principal, permission string) (caller, error) {
-	ref, found, err := h.d.Agents.Resolve(ctx, r.PathValue("agent"))
+func (h *Handler) reachAgent(ctx context.Context, p session.Principal, permission, agent string) (caller, error) {
+	ref, found, err := h.d.Agents.Resolve(ctx, agent)
 	if err != nil {
 		return caller{}, err
 	}

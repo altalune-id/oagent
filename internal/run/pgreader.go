@@ -305,6 +305,28 @@ func (s *postgresStore) RunByIdempotencyKey(ctx context.Context, threadID uuid.U
 	return found, err
 }
 
+// LatestRun implements Store.
+func (s *postgresStore) LatestRun(ctx context.Context, threadID uuid.UUID) (*Run, error) {
+	tc, err := tenant.From(ctx)
+	if err != nil {
+		return nil, err
+	}
+	r := s.runs
+	stmt := postgres.SELECT(r.AllColumns).
+		FROM(r).
+		WHERE(r.ThreadID.EQ(postgres.UUID(threadID)).AND(r.OrgID.EQ(postgres.UUID(tc.OrgID)))).
+		ORDER_BY(r.StartedAt.DESC(), r.PublicID.DESC()).
+		LIMIT(1)
+	var row runRow
+	if err := db.ReadPrimary(ctx, s.pool, func(q qrm.DB) error { return stmt.QueryContext(ctx, q, &row) }); err != nil {
+		if db.IsNoRows(err) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("run.postgres: LatestRun: %w", err)
+	}
+	return row.toRun(), nil
+}
+
 func (s *postgresStore) oneRun(ctx context.Context, where postgres.BoolExpression, missing error) (*Run, error) {
 	stmt := postgres.SELECT(s.runs.AllColumns).FROM(s.runs).WHERE(where).LIMIT(1)
 	var row runRow

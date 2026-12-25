@@ -130,18 +130,40 @@ func (h *Handler) start(c caller, r *http.Request, in turnInput) (*run.Sink, err
 }
 
 func (h *Handler) open(c caller, in turnInput, key string) (*run.Sink, error) {
+	sink, threadID, msg, err := h.launch(c, in.ThreadID, func(speaker uuid.UUID) (run.Message, []run.Message, error) {
+		msg, err := userMessage(in, speaker)
+		if err == nil && key != "" {
+			msg.ExternalMessageID, msg.RequestHash = run.IdempotencyPrefix+key, requestHash(in)
+		}
+		return msg, nil, err
+	})
+	if dup, ok := errors.AsType[*run.DuplicateMessageError](err); ok {
+		return nil, h.duplicate(c.ctx, threadID, msg, dup)
+	}
+	return sink, err
+}
+
+type turnBuilder func(speaker uuid.UUID) (run.Message, []run.Message, error)
+
+func (h *Handler) launch(
+	c caller, externalKey string, build turnBuilder,
+) (*run.Sink, uuid.UUID, run.Message, error) {
+	var msg run.Message
+	fail := func(threadID uuid.UUID, err error) (*run.Sink, uuid.UUID, run.Message, error) {
+		return nil, threadID, msg, err
+	}
 	if !h.d.RuntimeReady() {
-		return nil, retryLater(http.StatusServiceUnavailable, errNoRuntime)
+		return fail(uuid.Nil, retryLater(http.StatusServiceUnavailable, errNoRuntime))
 	}
 	if err := h.d.Rate.AllowFor(c.ctx, c.agent.ProjectID, c.threads.Visitor); err != nil {
 		if limited, ok := errors.AsType[*run.RateLimitedError](err); ok {
-			return nil, tooMany(limited.RetryAfter, err)
+			return fail(uuid.Nil, tooMany(limited.RetryAfter, err))
 		}
-		return nil, withStatus(http.StatusServiceUnavailable, err)
+		return fail(uuid.Nil, retryLater(http.StatusServiceUnavailable, err))
 	}
 	slot, ok := h.d.Runner.Reserve()
 	if !ok {
-		return nil, retryLater(http.StatusServiceUnavailable, errRunnerFull)
+		return fail(uuid.Nil, retryLater(http.StatusServiceUnavailable, errRunnerFull))
 	}
 	held := false
 	defer func() {
@@ -151,42 +173,36 @@ func (h *Handler) open(c caller, in turnInput, key string) (*run.Sink, error) {
 	}()
 	endUser, err := h.d.EndUsers.Upsert(c.ctx, c.agent.ProjectID, c.actor)
 	if err != nil {
-		return nil, err
+		return fail(uuid.Nil, err)
 	}
-	thread, err := h.d.Store.UpsertThread(c.ctx, c.threads, c.agent.ProjectID, c.agent.ID, in.ThreadID, endUser)
+	thread, err := h.d.Store.UpsertThread(c.ctx, c.threads, c.agent.ProjectID, c.agent.ID, externalKey, endUser)
 	if err != nil {
-		return nil, err
+		return fail(uuid.Nil, err)
 	}
-	msg, err := userMessage(in, endUser)
+	msg, history, err := build(endUser)
 	if err != nil {
-		return nil, err
-	}
-	if key != "" {
-		msg.ExternalMessageID, msg.RequestHash = run.IdempotencyPrefix+key, requestHash(in)
+		return fail(thread.ID, err)
 	}
 	token := uuid.NewString()
-	claim, _, err := h.d.Store.ClaimAndAppend(c.ctx, thread.ID, token, h.d.LeaseTTL, msg, c.quota)
+	claim, _, err := h.d.Store.ClaimAndAppend(c.ctx, thread.ID, token, h.d.LeaseTTL, msg, c.quota, history...)
 	switch {
 	case err != nil:
-		if dup, ok := errors.AsType[*run.DuplicateMessageError](err); ok {
-			return nil, h.duplicate(c.ctx, thread.ID, msg, dup)
-		}
 		if capped, ok := errors.AsType[*run.DailyCapError](err); ok {
-			return nil, tooMany(capped.RetryAfter, err)
+			return fail(thread.ID, tooMany(capped.RetryAfter, err))
 		}
-		return nil, err
+		return fail(thread.ID, err)
 	case claim == run.LeaseLive:
-		return nil, &run.InProgressError{}
+		return fail(thread.ID, &run.InProgressError{})
 	case claim == run.ProjectBusy:
-		return nil, retryLater(http.StatusTooManyRequests, errProjectBusy)
+		return fail(thread.ID, retryLater(http.StatusTooManyRequests, errProjectBusy))
 	}
 	sink := run.NewSink(run.SinkCapacity)
 	held = true
 	if err := h.d.Runner.RunHeld(slot, run.Kick{OrgID: c.agent.OrgID, ThreadID: thread.ID}, token, sink); err != nil {
 		_ = h.d.Store.Release(context.WithoutCancel(c.ctx), thread.ID, token)
-		return nil, retryLater(http.StatusServiceUnavailable, errRunnerFull)
+		return fail(thread.ID, retryLater(http.StatusServiceUnavailable, errRunnerFull))
 	}
-	return sink, nil
+	return sink, thread.ID, msg, nil
 }
 
 // SECURITY: a read-only look for a retried request; a thread bound to another actor, or to none, reads as not found.
