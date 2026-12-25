@@ -148,24 +148,17 @@ func (s *postgresStore) Thread(ctx context.Context, threadID uuid.UUID) (*Thread
 	return s.oneThread(ctx, threadID.String(), t.ID.EQ(postgres.UUID(threadID)).AND(t.OrgID.EQ(postgres.UUID(tc.OrgID))))
 }
 
-// ThreadByExternalKey loads the thread of agentID that its channel calls externalKey.
-func (s *postgresStore) ThreadByExternalKey(ctx context.Context, agentID uuid.UUID, externalKey string) (*Thread, error) {
-	return s.readThreadByKey(ctx, threadKindAPI, agentID, externalKey)
-}
-
-// TryThreadByExternalKey loads agentID's Try it thread keyed externalKey in the org on ctx.
-func (s *postgresStore) TryThreadByExternalKey(ctx context.Context, agentID uuid.UUID, externalKey string) (*Thread, error) {
-	return s.readThreadByKey(ctx, threadKindTry, agentID, externalKey)
-}
-
-func (s *postgresStore) readThreadByKey(ctx context.Context, kind string, agentID uuid.UUID, externalKey string) (*Thread, error) {
+// ThreadByKey implements Store.
+func (s *postgresStore) ThreadByKey(
+	ctx context.Context, scope ThreadScope, agentID uuid.UUID, externalKey string, actor uuid.UUID,
+) (*Thread, error) {
 	tc, err := tenant.From(ctx)
 	if err != nil {
 		return nil, err
 	}
 	var th *Thread
 	err = db.Read(ctx, s.pool, func(q qrm.DB) error {
-		th, err = s.threadByExternalKey(ctx, q, kind, tc.OrgID, agentID, externalKey)
+		th, err = s.threadByExternalKey(ctx, q, scope, tc.OrgID, agentID, externalKey, actor)
 		return err
 	})
 	return th, err
@@ -182,6 +175,8 @@ type threadRow struct {
 	Cancel      bool       `alias:"threads.cancel_requested"`
 	Actor       *uuid.UUID `alias:"threads.actor_end_user_id"`
 	Conn        *uuid.UUID `alias:"threads.connection_id"`
+	Widget      *uuid.UUID `alias:"threads.widget_id"`
+	Visitor     *string    `alias:"threads.visitor"`
 }
 
 func (r *threadRow) toThread() *Thread {
@@ -195,6 +190,10 @@ func (r *threadRow) toThread() *Thread {
 	if r.Conn != nil {
 		th.ConnectionID = *r.Conn
 	}
+	if r.Widget != nil {
+		th.WidgetID = *r.Widget
+	}
+	th.Visitor = deref(r.Visitor)
 	return th
 }
 
@@ -202,6 +201,7 @@ func (s *postgresStore) threadColumns() postgres.ProjectionList {
 	t := s.threads
 	return postgres.ProjectionList{
 		t.ID, t.PublicID, t.OrgID, t.ProjectID, t.AgentID, t.Kind, t.ExternalKey, t.CancelRequested, t.ActorEndUserID, t.ConnectionID,
+		t.WidgetID, t.Visitor,
 	}
 }
 
@@ -218,15 +218,18 @@ func (s *postgresStore) oneThread(ctx context.Context, name string, where postgr
 }
 
 func (s *postgresStore) threadByExternalKey(
-	ctx context.Context, q qrm.Queryable, kind string, orgID, agentID uuid.UUID, externalKey string,
+	ctx context.Context, q qrm.Queryable, scope ThreadScope, orgID, agentID uuid.UUID, externalKey string, actor uuid.UUID,
 ) (*Thread, error) {
 	t := s.threads
-	stmt := postgres.SELECT(s.threadColumns()).FROM(t).
-		WHERE(t.AgentID.EQ(postgres.UUID(agentID)).
-			AND(t.ExternalKey.EQ(postgres.String(externalKey))).
-			AND(t.Kind.EQ(postgres.String(kind))).
-			AND(t.OrgID.EQ(postgres.UUID(orgID)))).
-		LIMIT(1)
+	where := t.AgentID.EQ(postgres.UUID(agentID)).
+		AND(t.ExternalKey.EQ(postgres.String(externalKey))).
+		AND(t.Kind.EQ(postgres.String(scope.Kind))).
+		AND(t.OrgID.EQ(postgres.UUID(orgID)))
+	// SECURITY: a widget key is unique per widget and actor only, so both are part of the lookup.
+	if scope.Kind == ThreadKindWidget {
+		where = where.AND(t.ActorEndUserID.EQ(postgres.UUID(actor))).AND(t.WidgetID.EQ(postgres.UUID(scope.WidgetID)))
+	}
+	stmt := postgres.SELECT(s.threadColumns()).FROM(t).WHERE(where).LIMIT(1)
 	var row threadRow
 	if err := stmt.QueryContext(ctx, q, &row); err != nil {
 		if db.IsNoRows(err) {

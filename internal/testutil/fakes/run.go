@@ -46,6 +46,8 @@ type RunStore struct {
 	LeaseStolen bool
 	// ClaimRefused makes every Claim lose, as a project at its concurrency cap does.
 	ClaimRefused bool
+	// DailyCapped makes every ClaimAndAppend find the daily cap used up.
+	DailyCapped bool
 	// RunPublicIDCalls and HistoryCalls count those calls.
 	RunPublicIDCalls, HistoryCalls int
 	// ExternalKeys and Actors hold each API thread's key and bound end user.
@@ -58,6 +60,9 @@ type RunStore struct {
 	TextsErr error
 	// Kinds maps a thread to its kind; a thread not in it is an API thread.
 	Kinds map[uuid.UUID]string
+	// Widgets and Visitors hold each widget thread's widget and visitor.
+	Widgets  map[uuid.UUID]uuid.UUID
+	Visitors map[uuid.UUID]string
 	// Activity holds each thread's last activity, for ListThreads; a missing thread reads as the zero time.
 	Activity map[uuid.UUID]time.Time
 	// Forgotten lists the end users ForgetEndUser was called for.
@@ -97,7 +102,7 @@ func (f *RunStore) Thread(ctx context.Context, threadID uuid.UUID) (*run.Thread,
 		ID: threadID, PublicID: f.PublicIDs[threadID], OrgID: th.OrgID, ProjectID: th.ProjectID, AgentID: f.Agents[threadID],
 		Kind:            f.kind(threadID),
 		CancelRequested: th.CancelRequested, ExternalKey: f.ExternalKeys[threadID], ActorEndUserID: f.Actors[threadID],
-		ConnectionID: f.Connections[threadID],
+		ConnectionID: f.Connections[threadID], WidgetID: f.Widgets[threadID], Visitor: f.Visitors[threadID],
 	}, nil
 }
 
@@ -228,10 +233,13 @@ func (f *RunStore) claim(ctx context.Context, threadID uuid.UUID, token string, 
 
 // ClaimAndAppend implements run.Store.
 func (f *RunStore) ClaimAndAppend(
-	ctx context.Context, threadID uuid.UUID, token string, ttl time.Duration, m run.Message,
+	ctx context.Context, threadID uuid.UUID, token string, ttl time.Duration, m run.Message, _ *run.RunQuota,
 ) (run.ClaimResult, int64, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.DailyCapped {
+		return run.LeaseLive, 0, &run.DailyCapError{RetryAfter: time.Hour}
+	}
 	if m.ExternalMessageID != "" {
 		for _, known := range f.Messages {
 			if known.ThreadID == threadID && known.ExternalMessageID == m.ExternalMessageID {
@@ -249,38 +257,23 @@ func (f *RunStore) ClaimAndAppend(
 	return run.Claimed, th.NextSeq - 1, nil
 }
 
-// UpsertAPIThread implements run.Store.
-func (f *RunStore) UpsertAPIThread(
-	ctx context.Context, projectID, agentID uuid.UUID, externalKey string, actor uuid.UUID,
-) (*run.Thread, error) {
-	return f.upsertBound(ctx, "api", projectID, agentID, externalKey, actor)
-}
-
-// UpsertTryThread implements run.Store.
-func (f *RunStore) UpsertTryThread(
-	ctx context.Context, projectID, agentID uuid.UUID, externalKey string, actor uuid.UUID,
-) (*run.Thread, error) {
-	return f.upsertBound(ctx, "try", projectID, agentID, externalKey, actor)
-}
-
-func (f *RunStore) upsertBound(
-	ctx context.Context, kind string, projectID, agentID uuid.UUID, externalKey string, actor uuid.UUID,
+// UpsertThread implements run.Store.
+func (f *RunStore) UpsertThread(
+	ctx context.Context, scope run.ThreadScope, projectID, agentID uuid.UUID, externalKey string, actor uuid.UUID,
 ) (*run.Thread, error) {
 	tc, err := tenant.From(ctx)
 	if err != nil {
 		return nil, err
 	}
-	f.mu.Lock()
-	for id, key := range f.ExternalKeys {
-		if key == externalKey && f.Agents[id] == agentID && f.Threads[id].OrgID == tc.OrgID && f.kind(id) == kind {
-			f.mu.Unlock()
-			if actor == uuid.Nil || f.Actors[id] != actor {
-				return nil, &run.ThreadActorMismatchError{ThreadID: id.String()}
-			}
-			return f.Thread(ctx, id)
+	if id := f.find(tc.OrgID, scope, agentID, externalKey, actor); id != uuid.Nil {
+		f.mu.Lock()
+		bound := f.Actors[id]
+		f.mu.Unlock()
+		if actor == uuid.Nil || bound != actor {
+			return nil, &run.ThreadActorMismatchError{ThreadID: id.String()}
 		}
+		return f.Thread(ctx, id)
 	}
-	f.mu.Unlock()
 	id := uuid.New()
 	f.AddAgentThread(id, tc.OrgID, projectID, agentID)
 	f.mu.Lock()
@@ -288,43 +281,49 @@ func (f *RunStore) upsertBound(
 		f.ExternalKeys, f.Actors = map[uuid.UUID]string{}, map[uuid.UUID]uuid.UUID{}
 	}
 	f.ExternalKeys[id], f.Actors[id] = externalKey, actor
-	if kind != "api" {
+	if scope.Kind != run.ThreadKindAPI {
 		if f.Kinds == nil {
 			f.Kinds = map[uuid.UUID]string{}
 		}
-		f.Kinds[id] = kind
+		f.Kinds[id] = scope.Kind
+	}
+	if scope.Kind == run.ThreadKindWidget {
+		if f.Widgets == nil {
+			f.Widgets, f.Visitors = map[uuid.UUID]uuid.UUID{}, map[uuid.UUID]string{}
+		}
+		f.Widgets[id], f.Visitors[id] = scope.WidgetID, scope.Visitor
 	}
 	f.mu.Unlock()
 	return f.Thread(ctx, id)
 }
 
-// ThreadByExternalKey implements run.Store.
-func (f *RunStore) ThreadByExternalKey(ctx context.Context, agentID uuid.UUID, externalKey string) (*run.Thread, error) {
-	return f.threadByKey(ctx, "api", agentID, externalKey)
-}
-
-// TryThreadByExternalKey implements run.Store.
-func (f *RunStore) TryThreadByExternalKey(ctx context.Context, agentID uuid.UUID, externalKey string) (*run.Thread, error) {
-	return f.threadByKey(ctx, "try", agentID, externalKey)
-}
-
-func (f *RunStore) threadByKey(ctx context.Context, kind string, agentID uuid.UUID, externalKey string) (*run.Thread, error) {
+// ThreadByKey implements run.Store.
+func (f *RunStore) ThreadByKey(
+	ctx context.Context, scope run.ThreadScope, agentID uuid.UUID, externalKey string, actor uuid.UUID,
+) (*run.Thread, error) {
 	tc, err := tenant.From(ctx)
 	if err != nil {
 		return nil, err
 	}
-	f.mu.Lock()
-	var found uuid.UUID
-	for id, key := range f.ExternalKeys {
-		if key == externalKey && f.Agents[id] == agentID && f.Threads[id].OrgID == tc.OrgID && f.kind(id) == kind {
-			found = id
-		}
-	}
-	f.mu.Unlock()
+	found := f.find(tc.OrgID, scope, agentID, externalKey, actor)
 	if found == uuid.Nil {
 		return nil, &run.ThreadNotFoundError{ID: externalKey}
 	}
 	return f.Thread(ctx, found)
+}
+
+func (f *RunStore) find(orgID uuid.UUID, scope run.ThreadScope, agentID uuid.UUID, externalKey string, actor uuid.UUID) uuid.UUID {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for id, key := range f.ExternalKeys {
+		if key != externalKey || f.Agents[id] != agentID || f.Threads[id].OrgID != orgID || f.kind(id) != scope.Kind {
+			continue
+		}
+		if scope.Kind != run.ThreadKindWidget || (f.Widgets[id] == scope.WidgetID && f.Actors[id] == actor) {
+			return id
+		}
+	}
+	return uuid.Nil
 }
 
 // RunByPublicID implements run.Store.

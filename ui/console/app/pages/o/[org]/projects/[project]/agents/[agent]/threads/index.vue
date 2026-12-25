@@ -37,7 +37,7 @@ watch(filter, (next) => {
 }, { deep: true });
 const rows = computed(() => filterThreads(store.threads, filter.value));
 const filtered = computed(() => !!(filter.value.channel || filter.value.status || filter.value.query.trim()));
-const kindIcon = { whatsapp_dm: 'lucide:message-circle', whatsapp_group: 'lucide:users-round', api: 'lucide:code', try: 'lucide:message-square-text' } as const;
+const kindIcon = { whatsapp_dm: 'lucide:message-circle', whatsapp_group: 'lucide:users-round', api: 'lucide:code', try: 'lucide:message-square-text', widget: 'lucide:app-window', openai: 'lucide:code' } as const;
 
 const columns = computed<Column[]>(() => [
   { key: 'title', label: t('threads.col_person') },

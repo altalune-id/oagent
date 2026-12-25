@@ -35,6 +35,7 @@ const (
 	maxGrants       = 16
 	maxGrantTools   = 128
 	maxFreeWhen     = 8
+	maxToolLabelLen = 60
 	maxFreeValues   = 16
 	maxFreeValueLen = 256
 )
@@ -180,6 +181,11 @@ type Tool struct {
 	RequireApproval bool   `json:"require_approval,omitempty"`
 	// FreeWhen lets a call of a tool that requires approval run without asking when every condition holds.
 	FreeWhen []FreeCondition `json:"free_when,omitempty"`
+	// Visitors opens the tool to website visitors who are not signed in.
+	Visitors bool `json:"visitors,omitempty"`
+	// LabelRunning and LabelDone are what a visitor reads while the tool runs and after it.
+	LabelRunning string `json:"label_running,omitempty"`
+	LabelDone    string `json:"label_done,omitempty"`
 }
 
 // FreeCondition holds when argument Arg equals one of Values (canonical JSON), or is absent and Absent is set.
@@ -191,7 +197,8 @@ type FreeCondition struct {
 
 // Equal reports whether t and o are the same tool with the same approval rule.
 func (t Tool) Equal(o Tool) bool {
-	return t.Name == o.Name && t.RequireApproval == o.RequireApproval && slices.EqualFunc(t.FreeWhen, o.FreeWhen, FreeCondition.Equal)
+	return t.Name == o.Name && t.RequireApproval == o.RequireApproval && slices.EqualFunc(t.FreeWhen, o.FreeWhen, FreeCondition.Equal) &&
+		t.Visitors == o.Visitors && t.LabelRunning == o.LabelRunning && t.LabelDone == o.LabelDone
 }
 
 // Equal reports whether c and o are the same condition; values compare byte for byte, as they are stored canonical.
@@ -342,6 +349,15 @@ func (c Config) validateGrants(invalid func(string, apperror.FieldReason) error)
 			names[t.Name] = true
 			if reason, bad := validFreeWhen(t.FreeWhen); bad {
 				return invalid("mcp_servers.tools.free_when", reason)
+			}
+			switch {
+			// SECURITY: nobody can approve a visitor's call, so a tool that asks is never open to visitors.
+			case t.Visitors && (t.RequireApproval || len(t.FreeWhen) > 0):
+				return invalid("mcp_servers.tools.visitors", apperror.FieldInvalid)
+			case utf8.RuneCountInString(t.LabelRunning) > maxToolLabelLen:
+				return invalid("mcp_servers.tools.label_running", apperror.FieldTooLong)
+			case utf8.RuneCountInString(t.LabelDone) > maxToolLabelLen:
+				return invalid("mcp_servers.tools.label_done", apperror.FieldTooLong)
 			}
 		}
 		total += len(g.Tools)
@@ -666,7 +682,10 @@ func tuningFromProto(k *agentv1.KnowledgeTuning) KnowledgeTuning {
 func toolsToProto(tools []Tool) []*agentv1.AgentTool {
 	out := make([]*agentv1.AgentTool, 0, len(tools))
 	for _, t := range tools {
-		out = append(out, &agentv1.AgentTool{Name: t.Name, RequireApproval: t.RequireApproval, FreeWhen: freeWhenToProto(t.FreeWhen)})
+		out = append(out, &agentv1.AgentTool{
+			Name: t.Name, RequireApproval: t.RequireApproval, FreeWhen: freeWhenToProto(t.FreeWhen),
+			Visitors: t.Visitors, LabelRunning: t.LabelRunning, LabelDone: t.LabelDone,
+		})
 	}
 	return out
 }
@@ -677,7 +696,10 @@ func toolsFromProto(tools []*agentv1.AgentTool) []Tool {
 	}
 	out := make([]Tool, 0, len(tools))
 	for _, t := range tools {
-		out = append(out, Tool{Name: t.GetName(), RequireApproval: t.GetRequireApproval(), FreeWhen: freeWhenFromProto(t.GetFreeWhen())})
+		out = append(out, Tool{
+			Name: t.GetName(), RequireApproval: t.GetRequireApproval(), FreeWhen: freeWhenFromProto(t.GetFreeWhen()),
+			Visitors: t.GetVisitors(), LabelRunning: t.GetLabelRunning(), LabelDone: t.GetLabelDone(),
+		})
 	}
 	return out
 }

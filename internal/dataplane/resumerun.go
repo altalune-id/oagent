@@ -13,17 +13,21 @@ import (
 	"altalune.id/oagent/scope"
 )
 
-type threadLookup func(ctx context.Context, agentID uuid.UUID, externalKey string) (*run.Thread, error)
-
 // SECURITY: a thread is the caller's only when its bound actor is the caller's end user; any other thread reads as not found.
-func (h *Handler) ownThread(c caller, in turnInput, actor string, lookup threadLookup) (*run.Thread, error) {
-	thread, err := lookup(c.ctx, c.agent.ID, in.ThreadID)
+func (h *Handler) ownThread(c caller, externalKey string) (*run.Thread, error) {
+	endUser, found, err := h.d.EndUsers.Find(c.ctx, c.agent.ProjectID, c.actor)
 	if err != nil {
 		return nil, err
 	}
-	endUser, found, err := h.d.EndUsers.FindAPIUser(c.ctx, c.agent.ProjectID, actor)
+	thread, err := h.d.Store.ThreadByKey(c.ctx, c.threads, c.agent.ID, externalKey, endUser)
 	if err != nil {
 		return nil, err
+	}
+	// NOTE: a first request can commit its user and thread between the two reads, so an unknown user is looked up again.
+	if !found {
+		if endUser, found, err = h.d.EndUsers.Find(c.ctx, c.agent.ProjectID, c.actor); err != nil {
+			return nil, err
+		}
 	}
 	if !found || thread.ActorEndUserID != endUser {
 		return nil, &run.ThreadActorMismatchError{ThreadID: thread.ID.String()}
@@ -32,11 +36,11 @@ func (h *Handler) ownThread(c caller, in turnInput, actor string, lookup threadL
 }
 
 // NOTE: refusePending answers a POST with no resume on the caller's thread that waits on an approval with APR001, before any write.
-func (h *Handler) refusePending(c caller, in turnInput, actor string, lookup threadLookup) error {
+func (h *Handler) refusePending(c caller, in turnInput) error {
 	if h.d.Approvals == nil {
 		return nil
 	}
-	thread, err := h.ownThread(c, in, actor, lookup)
+	thread, err := h.ownThread(c, in.ThreadID)
 	if _, mismatch := errors.AsType[*run.ThreadActorMismatchError](err); mismatch || run.IsThreadNotFoundError(err) {
 		return nil
 	}
@@ -51,14 +55,14 @@ func (h *Handler) refusePending(c caller, in turnInput, actor string, lookup thr
 }
 
 // SECURITY: needs approval:decide and the bound actor; Reserve, lease, Decide with no kick, RunHeld: the POST streams its own run.
-func (h *Handler) resume(c caller, in turnInput, actor string, lookup threadLookup) (*run.Sink, error) {
+func (h *Handler) resume(c caller, in turnInput) (*run.Sink, error) {
 	if h.d.Approvals == nil {
 		return nil, invalid("resume", apperror.FieldNotAllowed)
 	}
-	if !scope.Grants(c.principal.Scopes, scope.ApprovalDecide) {
+	if !scope.Grants(c.grants, scope.ApprovalDecide) {
 		return nil, forbidden(scope.ApprovalDecide)
 	}
-	thread, err := h.ownThread(c, in, actor, lookup)
+	thread, err := h.ownThread(c, in.ThreadID)
 	if err != nil {
 		return nil, err
 	}

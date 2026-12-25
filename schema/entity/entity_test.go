@@ -104,7 +104,7 @@ func TestBindings(t *testing.T) {
 			func(s, p string) binding { b := entity.NewThreads(s, p); return binding{b, b.AllColumns} },
 			[]string{
 				"id", "public_id", "org_id", "project_id", "agent_id", "kind", "external_key", "lease_owner", "lease_until", "cancel_requested", "next_seq", "created_at", "updated_at", "actor_end_user_id",
-				"connection_id", "channel_address", "reply_via",
+				"connection_id", "channel_address", "reply_via", "widget_id", "visitor",
 			},
 		},
 		{
@@ -301,6 +301,21 @@ func TestBindings(t *testing.T) {
 				"secret_primary", "secret_secondary", "active", "created_at", "updated_at",
 			},
 		},
+		{
+			"widget_daily_runs",
+			func(s, p string) binding { b := entity.NewWidgetDailyRuns(s, p); return binding{b, b.AllColumns} },
+			[]string{"org_id", "project_id", "widget_id", "day", "runs"},
+		},
+		{
+			"widget_revoked_visitors",
+			func(s, p string) binding { b := entity.NewWidgetRevokedVisitors(s, p); return binding{b, b.AllColumns} },
+			[]string{"org_id", "project_id", "widget_id", "visitor_hash", "revoked_at"},
+		},
+		{
+			"widgets",
+			func(s, p string) binding { b := entity.NewWidgets(s, p); return binding{b, b.AllColumns} },
+			[]string{"id", "public_id", "org_id", "project_id", "agent_id", "name", "enabled", "allow_anonymous", "allow_signed", "direct_link", "allowed_origins", "daily_run_cap", "config", "token_epoch", "created_at", "updated_at"},
+		},
 	}
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
@@ -337,6 +352,8 @@ func TestBindings_EveryColumnFieldIsSet(t *testing.T) {
 		"approvals": entity.NewApprovals("s", ""), "audit_events": entity.NewAuditEvents("s", ""),
 		"roles": entity.NewRoles("s", ""), "memberships": entity.NewMemberships("s", ""), "invites": entity.NewInvites("s", ""),
 		"web_search_providers": entity.NewWebSearchProviders("s", ""), "http_secrets": entity.NewHTTPSecrets("s", ""),
+		"widgets": entity.NewWidgets("s", ""), "widget_daily_runs": entity.NewWidgetDailyRuns("s", ""),
+		"widget_revoked_visitors": entity.NewWidgetRevokedVisitors("s", ""),
 	} {
 		v := reflect.ValueOf(b).Elem()
 		for i := range v.NumField() {

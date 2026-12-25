@@ -88,7 +88,7 @@ type storeMode struct {
 // SECURITY: memory never runs for a draft, a group or a Try thread; the leg check narrows this to one rememberable speaker.
 func (s *Service) mayRemember(t *turn) bool {
 	v := t.version
-	return s.memory != nil && v.MemoryStoreID != uuid.Nil && !v.Draft && (t.thread.Kind == threadKindDM || t.thread.Kind == threadKindAPI)
+	return s.memory != nil && v.MemoryStoreID != uuid.Nil && !v.Draft && (t.thread.Kind == threadKindDM || t.thread.Kind == ThreadKindAPI)
 }
 
 // NOTE: fail-closed; a store that is gone or whose backend is off gives the turn no memory.
@@ -180,7 +180,7 @@ func (s *Service) memoryLeg(ctx context.Context, t *turn) *memoryLeg {
 	if speaker == uuid.Nil {
 		return nil
 	}
-	if t.thread.Kind == threadKindAPI && speaker != t.thread.ActorEndUserID {
+	if t.thread.Kind == ThreadKindAPI && speaker != t.thread.ActorEndUserID {
 		s.log.WarnContext(ctx, "run: the leg's speaker is not the thread's actor; no memory", "run", t.run.PublicID)
 		return nil
 	}

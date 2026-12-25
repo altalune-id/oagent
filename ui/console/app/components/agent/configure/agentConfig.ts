@@ -12,6 +12,9 @@ export interface AgentToolConfig {
   name: string;
   requireApproval: boolean;
   freeWhen?: FreeCondition[];
+  visitors?: boolean;
+  labelRunning?: string;
+  labelDone?: string;
 }
 
 export interface AgentGrant {
@@ -81,6 +84,9 @@ interface WireTool {
   name: string;
   requireApproval: boolean;
   freeWhen?: { arg: string, values: string[], absent: boolean }[];
+  visitors?: boolean;
+  labelRunning?: string;
+  labelDone?: string;
 }
 
 export interface AgentLimits {
@@ -174,7 +180,7 @@ export function fromWire(c?: WireConfig): AgentConfig {
   if (!c) {
     return emptyConfig();
   }
-  const tool = (t: WireTool): AgentToolConfig => ({ name: t.name, requireApproval: t.requireApproval, freeWhen: t.freeWhen?.map(f => ({ arg: f.arg, values: [...f.values], absent: f.absent })) ?? [] });
+  const tool = (t: WireTool): AgentToolConfig => ({ name: t.name, requireApproval: t.requireApproval, freeWhen: t.freeWhen?.map(f => ({ arg: f.arg, values: [...f.values], absent: f.absent })) ?? [], visitors: t.visitors || undefined, labelRunning: t.labelRunning || undefined, labelDone: t.labelDone || undefined });
   return {
     identity: c.identity ?? '',
     persona: c.persona ?? '',
@@ -210,7 +216,7 @@ export function toWire(c: AgentConfig) {
     temperature: c.temperature,
     maxSteps: c.maxSteps,
     maxCostCents: c.maxCostCents,
-    mcpServers: c.grants.filter(g => !g.missing).map(g => ({ serverId: g.serverId, tools: g.tools.map(t => ({ name: t.name, requireApproval: t.requireApproval, freeWhen: t.requireApproval ? (t.freeWhen ?? []) : [] })) })),
+    mcpServers: c.grants.filter(g => !g.missing).map(g => ({ serverId: g.serverId, tools: g.tools.map(t => ({ name: t.name, requireApproval: t.requireApproval, freeWhen: t.requireApproval ? (t.freeWhen ?? []) : [], visitors: (!t.requireApproval && t.visitors) || undefined, labelRunning: t.labelRunning, labelDone: t.labelDone })) })),
     knowledgeSourceIds: [...c.knowledgeSourceIds],
     knowledgeTuning: tuningOf(c.knowledgeTuning),
     memoryStoreId: c.memoryStoreId,
@@ -277,6 +283,12 @@ export function changes(draft: AgentConfig, live: AgentConfig | undefined, money
       out.push({ key: tool.requireApproval ? 'configure.change_tool_needs_approval' : 'configure.change_tool_no_approval', params: { tool: name } });
     } else if (tool.requireApproval && JSON.stringify(old.freeWhen ?? []) !== JSON.stringify(tool.freeWhen ?? [])) {
       out.push({ key: 'configure.change_tool_rule', params: { tool: name } });
+    }
+    if (old && !!old.visitors !== !!tool.visitors) {
+      out.push({ key: tool.visitors ? 'configure.change_tool_visitors_on' : 'configure.change_tool_visitors_off', params: { tool: name } });
+    }
+    if (old && ((old.labelRunning ?? '') !== (tool.labelRunning ?? '') || (old.labelDone ?? '') !== (tool.labelDone ?? ''))) {
+      out.push({ key: 'configure.change_tool_labels', params: { tool: name } });
     }
   }
   for (const name of before.keys()) {

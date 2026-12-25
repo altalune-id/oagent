@@ -8,6 +8,7 @@ Use this when you add or change a table, column, constraint or index. Migrations
 - [ ] **Live DB.** oagent runs in production and its database is never reset. Every migration applies to a database that already has rows:
   - add a `NOT NULL` column with a `DEFAULT`. Drop the default in a later release, and only once every insert in the new app writes the column, because the old app keeps inserting during a deploy. A counter column that inserts leave out keeps its `DEFAULT 0` for good;
   - add or tighten a constraint only when existing rows already satisfy it;
+  - one transaction never holds a strong lock (`ALTER TABLE`, `CREATE INDEX`, a foreign key to the table) on two tables that already exist, or it can deadlock with a running write: give each table its own migration, or index several tables in a `-- +goose NO TRANSACTION` migration with one `SET LOCAL lock_timeout` and `CREATE INDEX IF NOT EXISTS` per statement block, as `051_cascade_indexes.sql` does;
   - no `RAISE EXCEPTION` data guard, no SQL id generator;
   - the old and the new app run against the new schema at the same time during a deploy, so the schema must suit both;
   - a removal takes two releases: stop reading and writing the column, release, then drop it;

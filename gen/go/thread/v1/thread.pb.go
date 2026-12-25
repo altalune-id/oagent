@@ -101,7 +101,7 @@ type Thread struct {
 	Id        string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	ProjectId string                 `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	AgentId   string                 `protobuf:"bytes,3,opt,name=agent_id,json=agentId,proto3" json:"agent_id,omitempty"`
-	// kind is dm, group, api or try (a console Try it conversation).
+	// kind is dm, group, api, try (a console Try it conversation), widget or openai.
 	Kind string `protobuf:"bytes,4,opt,name=kind,proto3" json:"kind,omitempty"`
 	// end_user_label is the display name, else the masked hint ("…90"); never a phone number or LID. Prefer the structured end_user_* fields.
 	EndUserLabel        string                 `protobuf:"bytes,5,opt,name=end_user_label,json=endUserLabel,proto3" json:"end_user_label,omitempty"`
@@ -1445,7 +1445,7 @@ const file_thread_v1_thread_proto_rawDesc = "" +
 	"\x12knowledge_passages\x18\x0f \x01(\x05R\x11knowledgePassages\x12&\n" +
 	"\x0fno_reply_reason\x18\x10 \x01(\tR\rnoReplyReasonB\x0e\n" +
 	"\f_cost_microsB\r\n" +
-	"\v_latency_ms\"\xec\x01\n" +
+	"\v_latency_ms\"\xfc\x01\n" +
 	"\x12ListThreadsRequest\x12+\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\x88\xe42\x01R\tprojectId\x12$\n" +
@@ -1453,8 +1453,8 @@ const file_thread_v1_thread_proto_rawDesc = "" +
 	"\n" +
 	"page_token\x18\x03 \x01(\tB\b\xbaH\x05r\x03\x18\x80\x02R\tpageToken\x12'\n" +
 	"\tpage_size\x18\x04 \x01(\x05B\n" +
-	"\xbaH\a\x1a\x05\x18\xc8\x01(\x00R\bpageSize\x121\n" +
-	"\x04kind\x18\x05 \x01(\tB\x1d\xbaH\x1a\xd8\x01\x01r\x15R\x02dmR\x05groupR\x03apiR\x03tryR\x04kind\"j\n" +
+	"\xbaH\a\x1a\x05\x18\xc8\x01(\x00R\bpageSize\x12A\n" +
+	"\x04kind\x18\x05 \x01(\tB-\xbaH*\xd8\x01\x01r%R\x02dmR\x05groupR\x03apiR\x03tryR\x06widgetR\x06openaiR\x04kind\"j\n" +
 	"\x13ListThreadsResponse\x12+\n" +
 	"\athreads\x18\x01 \x03(\v2\x11.thread.v1.ThreadR\athreads\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"=\n" +
@@ -1503,10 +1503,10 @@ const file_thread_v1_thread_proto_rawDesc = "" +
 	"\x14RUN_STATUS_CANCELLED\x10\x05\x12\x1a\n" +
 	"\x16RUN_STATUS_INTERRUPTED\x10\x06\x12\x1c\n" +
 	"\x18RUN_STATUS_LIMIT_REACHED\x10\a\x12\x16\n" +
-	"\x12RUN_STATUS_EXPIRED\x10\b2\xae\x0f\n" +
-	"\rThreadService\x12\xcc\x03\n" +
-	"\vListThreads\x12\x1d.thread.v1.ListThreadsRequest\x1a\x1e.thread.v1.ListThreadsResponse\"\xfd\x02\xca\xf3\x18\xf8\x02\n" +
-	"\vthread_list\x12\xdc\x02List a project's conversation threads, newest activity first, optionally of one agent or one kind (dm, group, api or try): each with its kind, the end user's masked label, its last activity and the status of its open run. Pages hold 50 threads unless page_size says otherwise, at most 200; pass next_page_token back as page_token for the next page.\x1a\n" +
+	"\x12RUN_STATUS_EXPIRED\x10\b2\xbe\x0f\n" +
+	"\rThreadService\x12\xdc\x03\n" +
+	"\vListThreads\x12\x1d.thread.v1.ListThreadsRequest\x1a\x1e.thread.v1.ListThreadsResponse\"\x8d\x03\xca\xf3\x18\x88\x03\n" +
+	"\vthread_list\x12\xec\x02List a project's conversation threads, newest activity first, optionally of one agent or one kind (dm, group, api, try, widget or openai): each with its kind, the end user's masked label, its last activity and the status of its open run. Pages hold 50 threads unless page_size says otherwise, at most 200; pass next_page_token back as page_token for the next page.\x1a\n" +
 	"project_id\x12\xea\x01\n" +
 	"\tGetThread\x12\x1b.thread.v1.GetThreadRequest\x1a\x1c.thread.v1.GetThreadResponse\"\xa1\x01\xca\xf3\x18\x9c\x01\n" +
 	"\n" +

@@ -33,6 +33,8 @@ import (
 	threadv1 "altalune.id/oagent/gen/go/thread/v1"
 	webhookv1 "altalune.id/oagent/gen/go/webhook/v1"
 	webtoolv1 "altalune.id/oagent/gen/go/webtool/v1"
+	widgetv1 "altalune.id/oagent/gen/go/widget/v1"
+	"altalune.id/oagent/gen/go/widget/v1/widgetv1connect"
 	"altalune.id/oagent/internal/kernel/authz"
 	"altalune.id/oagent/internal/org/member"
 	"altalune.id/oagent/scope"
@@ -61,6 +63,7 @@ func allProcedures() []string {
 		threadv1.File_thread_v1_thread_proto,
 		webhookv1.File_webhook_v1_webhook_proto,
 		webtoolv1.File_webtool_v1_webtool_proto,
+		widgetv1.File_widget_v1_widget_proto,
 	} {
 		svcs := f.Services()
 		for i := range svcs.Len() {
@@ -75,7 +78,7 @@ func allProcedures() []string {
 
 func TestEveryRPCHasAPermission(t *testing.T) {
 	procs := allProcedures()
-	require.Len(t, procs, 130, "Org 5, Project 5, Agent 8, APIKey 3, Webhook 11, Auth 8, Member 4, Role 4, Invite 7, ModelProvider 5, McpServer 6, Thread 6, Channel 12, EndUser 3, Approval 3, Knowledge 13, Memory 7, WebTool 6, Admin 12, Integration 2")
+	require.Len(t, procs, 136, "Org 5, Project 5, Agent 8, APIKey 3, Webhook 11, Auth 8, Member 4, Role 4, Invite 7, ModelProvider 5, McpServer 6, Thread 6, Channel 12, EndUser 3, Approval 3, Knowledge 13, Memory 7, WebTool 6, Widget 6, Admin 12, Integration 2")
 	table := Table()
 	for _, proc := range procs {
 		perms := table[proc]
@@ -213,6 +216,26 @@ func TestPermission_PersonMarkersCarryNoToken(t *testing.T) {
 		agentv1connect.AgentServicePublishAgentProcedure,
 	} {
 		assert.Contains(t, Table()[proc], authz.NoToken, proc)
+	}
+}
+
+func TestPermissionTable_MembersReadWidgetsAdminsChangeThem(t *testing.T) {
+	memberPerms, adminPerms := member.BuiltinPermissions(member.RoleMember), member.BuiltinPermissions(member.RoleAdmin)
+	for proc, read := range map[string]bool{
+		widgetv1connect.WidgetServiceGetWidgetProcedure:         true,
+		widgetv1connect.WidgetServiceGetWidgetUsageProcedure:    true,
+		widgetv1connect.WidgetServiceCreateWidgetProcedure:      false,
+		widgetv1connect.WidgetServiceUpdateWidgetProcedure:      false,
+		widgetv1connect.WidgetServiceDeleteWidgetProcedure:      false,
+		widgetv1connect.WidgetServiceEndWidgetSessionsProcedure: false,
+	} {
+		want := scope.WidgetWrite
+		if read {
+			want = scope.WidgetRead
+		}
+		assert.Equal(t, []string{want}, For(proc), proc)
+		assert.Equal(t, read, scope.Covers(memberPerms, For(proc)), "member: %s", proc)
+		assert.True(t, scope.Covers(adminPerms, For(proc)), "admin: %s", proc)
 	}
 }
 

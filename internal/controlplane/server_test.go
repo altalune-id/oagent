@@ -14,9 +14,12 @@ import (
 	orgv1connect "altalune.id/oagent/gen/go/org/v1/orgv1connect"
 	rolev1 "altalune.id/oagent/gen/go/role/v1"
 	rolev1connect "altalune.id/oagent/gen/go/role/v1/rolev1connect"
+	widgetv1 "altalune.id/oagent/gen/go/widget/v1"
+	"altalune.id/oagent/gen/go/widget/v1/widgetv1connect"
 	"altalune.id/oagent/internal/org"
 	"altalune.id/oagent/internal/org/role"
 	"altalune.id/oagent/internal/testutil/fakes"
+	"altalune.id/oagent/internal/widget"
 )
 
 func TestHandler_MountsUnderBasePathAndTranslatesErrors(t *testing.T) {
@@ -58,4 +61,18 @@ func TestHandler_MountsRoleService(t *testing.T) {
 
 	_, err := c.ListRoles(context.Background(), connect.NewRequest(&rolev1.ListRolesRequest{OrgId: "abcdefghjkmnpqrstuvwx"}))
 	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err), "mounted, and an unknown org is not found")
+}
+
+func TestHandler_MountsWidgetService(t *testing.T) {
+	widgets := widget.NewService(&fakes.WidgetStore{}, fakes.Transactor{}, nil)
+	srv := New(Services{Widgets: widgets, WidgetAgents: &fakes.WidgetAgents{}, Refs: fakes.NewPublicIDs()}, nil, Options{})
+	require.NotNil(t, srv.WidgetSvc)
+	ts := httptest.NewServer(srv.Handler(""))
+	t.Cleanup(ts.Close)
+	c := widgetv1connect.NewWidgetServiceClient(http.DefaultClient, ts.URL+"/api")
+
+	_, err := c.GetWidget(context.Background(), connect.NewRequest(&widgetv1.GetWidgetRequest{AgentId: "abcdefghjkmnpqrstuvwx"}))
+	assert.Equal(t, connect.CodeNotFound, connect.CodeOf(err), "mounted, and an unknown agent is not found")
+	_, err = c.GetWidget(context.Background(), connect.NewRequest(&widgetv1.GetWidgetRequest{}))
+	assert.Equal(t, connect.CodeInvalidArgument, connect.CodeOf(err), "mounted behind the request rules")
 }

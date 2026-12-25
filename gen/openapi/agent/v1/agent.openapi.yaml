@@ -521,9 +521,20 @@ components:
             $ref: '#/components/schemas/agent.v1.FreeCondition'
           title: free_when
           maxItems: 8
+        visitors:
+          type: boolean
+          title: visitors
+        labelRunning:
+          type: string
+          title: label_running
+          maxLength: 60
+        labelDone:
+          type: string
+          title: label_done
+          maxLength: 60
       title: AgentTool
       additionalProperties: false
-      description: AgentTool is a tool the agent may call; require_approval makes a person approve each call, and free_when lets a call run without asking when every condition holds.
+      description: AgentTool is a tool the agent may call; require_approval makes a person approve each call, and free_when lets a call run without asking when every condition holds. visitors opens it to website visitors who are not signed in, and is refused with either; the labels are what a visitor reads while it runs and after.
     agent.v1.AgentVersion:
       type: object
       properties:

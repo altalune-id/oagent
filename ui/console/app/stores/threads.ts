@@ -72,7 +72,7 @@ export type TranscriptItem
     | { id: number, kind: 'notice', key: string, params?: Record<string, string> }
     | { id: number, kind: 'run', run: RunSummary };
 
-export type ThreadKind = 'whatsapp_dm' | 'whatsapp_group' | 'api' | 'try';
+export type ThreadKind = 'whatsapp_dm' | 'whatsapp_group' | 'api' | 'try' | 'widget' | 'openai';
 
 export interface ThreadSummary {
   id: string;

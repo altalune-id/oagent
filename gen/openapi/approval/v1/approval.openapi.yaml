@@ -134,7 +134,7 @@ components:
         channel:
           type: string
           title: channel
-          description: channel is whatsapp, api or console.
+          description: channel is whatsapp, api, console or widget.
         tools:
           type: array
           items:
@@ -172,7 +172,7 @@ components:
         decidedVia:
           type: string
           title: decided_via
-          description: 'decided_via is where the decision came from: console, mcp, whatsapp or api; empty while pending and for an expiry.'
+          description: 'decided_via is where the decision came from: console, mcp, whatsapp, api or widget; empty while pending and for an expiry.'
       title: Approval
       additionalProperties: false
       description: Approval holds a run's gated tool calls for one decision. preview is plain text built from the calls' arguments, never from the model's own words.

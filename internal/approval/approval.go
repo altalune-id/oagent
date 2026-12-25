@@ -40,6 +40,7 @@ const (
 	ChannelWhatsApp Channel = "whatsapp"
 	ChannelAPI      Channel = "api"
 	ChannelConsole  Channel = "console"
+	ChannelWidget   Channel = "widget"
 )
 
 // Via is where a decision came from.
@@ -51,6 +52,7 @@ const (
 	ViaMCP      Via = "mcp"
 	ViaWhatsApp Via = "whatsapp"
 	ViaAPI      Via = "api"
+	ViaWidget   Via = "widget"
 )
 
 // DeciderKind is who decided an approval.
@@ -120,6 +122,8 @@ func ChannelOf(threadKind string) Channel {
 		return ChannelWhatsApp
 	case "try":
 		return ChannelConsole
+	case "widget":
+		return ChannelWidget
 	}
 	return ChannelAPI
 }

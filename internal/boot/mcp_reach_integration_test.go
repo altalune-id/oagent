@@ -28,9 +28,10 @@ var unexercisedTools = map[string]string{
 	"memory_store_create":         "the probe names a memory backend the fixture does not enable",
 	"agent_update_draft":          "the probe sends no config",
 	"approval_decide":             "the seeded approval is on an API thread, which its app answers",
+	"widget_create":               "the seeded agent already has a widget",
 }
 
-var lastTools = map[string]int{"memory_delete": 3, "memory_clear": 4, "memory_store_delete": 5, "end_user_delete": 6}
+var lastTools = map[string]int{"memory_delete": 3, "memory_clear": 4, "memory_store_delete": 5, "end_user_delete": 6, "widget_delete": 7}
 
 type orgTool struct {
 	name  string

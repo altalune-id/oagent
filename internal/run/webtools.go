@@ -57,7 +57,8 @@ func (s *Service) web(ctx context.Context, t *turn, req *runtime.TurnRequest) er
 		spec.Fetch = &runtime.WebFetchSpec{AllowDomains: lower(w.FetchAllowDomains)}
 		setHelper(req, t)
 	}
-	if hosts := lower(w.HTTPHosts); w.HTTP && len(hosts) > 0 {
+	// SECURITY: http_request carries the project's secrets, so a restricted widget visitor never gets it.
+	if hosts := lower(w.HTTPHosts); w.HTTP && len(hosts) > 0 && !t.thread.restricted() {
 		http, err := s.webHTTP(ctx, t, hosts, w.RequestHeaders)
 		if err != nil {
 			return err

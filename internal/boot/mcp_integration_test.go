@@ -126,6 +126,22 @@ func TestMCP_ToolResultsHoldNoUUID(t *testing.T) {
 	}
 	require.NoError(t, json.Unmarshal(body, &list))
 	require.NotEmpty(t, list.Result.Tools)
+	// NOTE: deletes run last, so the other tools still find their rows.
+	deletes := func(name string) int {
+		if strings.HasSuffix(name, "_delete") || strings.HasSuffix(name, "_clear") {
+			return 1
+		}
+		return 0
+	}
+	order := list.Result.Tools
+	slices.SortStableFunc(order, func(a, b struct {
+		Name        string `json:"name"`
+		InputSchema struct {
+			Properties map[string]any `json:"properties"`
+		} `json:"inputSchema"`
+	}) int {
+		return deletes(a.Name) - deletes(b.Name)
+	})
 	answered := 0
 	for _, tool := range list.Result.Tools {
 		args := s.pub.toolArgs(tool.Name, slices.Collect(maps.Keys(tool.InputSchema.Properties)))
@@ -154,11 +170,15 @@ func (ids reachIDs) toolArgs(tool string, props []string) map[string]any {
 	domainIDs := map[string]string{
 		"org": ids.org, "project": ids.project, "agent": ids.agent, "webhook": ids.webhook, "channel": ids.connection,
 		"mcp_server": ids.server, "model_provider": ids.provider, "knowledge_source": ids.source, "memory": ids.memory, "memory_store": ids.memoryStore,
+		"widget": ids.widget,
 	}
 	args := map[string]any{}
 	for _, prop := range props {
 		if v, ok := values[snake(prop)]; ok {
 			args[prop] = v
+		}
+		if snake(prop) == "agent_id" && strings.HasPrefix(tool, "widget_") {
+			args[prop] = ids.agent
 		}
 		if prop == "id" {
 			args[prop] = toolDomainID(domainIDs, tool)

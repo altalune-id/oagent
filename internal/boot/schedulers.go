@@ -49,6 +49,9 @@ func buildScheduler(k kernel.Kernel, cfg config.Config, s *Services, log *slog.L
 	if s.RunStore != nil {
 		jobs = append(jobs, run.Jobs(s.RunStore, s.RunKicker, cfg.Run.SweepEvery)...)
 	}
+	if s.RunPruner != nil {
+		jobs = append(jobs, run.PruneJobs(s.RunPruner)...)
+	}
 	if s.Channels != nil {
 		jobs = append(jobs, s.Channels.SchedulerJobs()...)
 	}

@@ -294,3 +294,14 @@ func TestRunWebKeys_OpensTheProviderAndSecrets(t *testing.T) {
 	require.ErrorIs(t, err, assert.AnError)
 	assert.NotErrorIs(t, err, run.ErrNoSearchProvider)
 }
+
+// SECURITY: the turn opens to visitors only what the pinned version marks, so the mark must survive the mapping.
+func TestRunAgents_CarriesTheVisitorMark(t *testing.T) {
+	ag := &agent.Agent{ID: uuid.New()}
+	v := &agent.Version{ID: uuid.New(), AgentID: ag.ID, Version: 1, Config: agent.Config{MCPServers: []agent.MCPGrant{{
+		ServerID: uuid.New(), Tools: []agent.Tool{{Name: "a", Visitors: true}, {Name: "b"}},
+	}}}}
+	got, err := runAgents{store: &fakes.AgentStore{Agent: ag, Published: []*agent.Version{v}}}.Version(context.Background(), v.ID)
+	require.NoError(t, err)
+	assert.Equal(t, []run.ToolGrant{{Name: "a", Visitors: true}, {Name: "b"}}, got.MCPServers[0].Tools)
+}

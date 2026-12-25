@@ -23,6 +23,8 @@ type Threads struct {
 	ConnectionID    postgres.ColumnString
 	ChannelAddress  postgres.ColumnString
 	ReplyVia        postgres.ColumnString
+	WidgetID        postgres.ColumnString
+	Visitor         postgres.ColumnString
 
 	AllColumns postgres.ColumnList
 }
@@ -50,9 +52,11 @@ func NewThreads(schema, tablePrefix string) *Threads {
 		connectionID    = postgres.StringColumn("connection_id")
 		channelAddress  = postgres.StringColumn("channel_address")
 		replyVia        = postgres.StringColumn("reply_via")
+		widgetID        = postgres.StringColumn("widget_id")
+		visitor         = postgres.StringColumn("visitor")
 		all             = postgres.ColumnList{
 			id, publicID, orgID, projectID, agentID, kind, externalKey, leaseOwner, leaseUntil, cancelRequested, nextSeq,
-			createdAt, updatedAt, actorEndUserID, connectionID, channelAddress, replyVia,
+			createdAt, updatedAt, actorEndUserID, connectionID, channelAddress, replyVia, widgetID, visitor,
 		}
 	)
 	return &Threads{
@@ -74,6 +78,8 @@ func NewThreads(schema, tablePrefix string) *Threads {
 		ConnectionID:    connectionID,
 		ChannelAddress:  channelAddress,
 		ReplyVia:        replyVia,
+		WidgetID:        widgetID,
+		Visitor:         visitor,
 		AllColumns:      all,
 	}
 }

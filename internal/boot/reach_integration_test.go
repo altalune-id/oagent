@@ -47,6 +47,7 @@ import (
 	"altalune.id/oagent/internal/run"
 	"altalune.id/oagent/internal/user"
 	"altalune.id/oagent/internal/webtool"
+	"altalune.id/oagent/internal/widget"
 	"altalune.id/oagent/nanoid"
 	"altalune.id/oagent/scope"
 )
@@ -89,7 +90,7 @@ type reachOrg struct {
 
 type reachIDs struct {
 	org, project, otherProject, agent, webhook, delivery, member, invite, keyHint, provider, server, thread, run, connection, endUser string
-	approval, source, document, memory, memoryStore, secret, role                                                                     string
+	approval, source, document, memory, memoryStore, secret, role, widget                                                             string
 }
 
 func (ids reachIDs) serviceID(service protoreflect.FullName) string {
@@ -120,6 +121,8 @@ func (ids reachIDs) serviceID(service protoreflect.FullName) string {
 		return ids.secret
 	case "role.v1.RoleService":
 		return ids.role
+	case "widget.v1.WidgetService":
+		return ids.widget
 	}
 	return ""
 }
@@ -210,12 +213,14 @@ func seedTenantRows(t *testing.T, f *apiFixture, b *org.Org, tag string) reachOr
 	require.NoError(t, err)
 	viewer, err := f.svcs.Roles.Create(ctx, member.Requester{Operator: true}, b.ID, role.Input{Name: "Viewer", Permissions: []string{scope.AgentRead}})
 	require.NoError(t, err)
+	wid, err := f.svcs.Widgets.Create(inB, widget.AgentRef{ID: ag.ID, OrgID: b.ID, ProjectID: prj.ID}, widget.Settings{Name: "Help", AllowSigned: true})
+	require.NoError(t, err)
 	s.pub = reachIDs{
 		org: b.PublicID, project: prj.PublicID, otherProject: other.PublicID, agent: ag.PublicID, webhook: hook.PublicID, delivery: delivery,
 		member: u.PublicID, invite: c.Invite.PublicID, keyHint: hintOf(key), provider: provider.PublicID, server: server.PublicID,
 		thread: th.PublicID, run: r.PublicID, connection: conn.PublicID, endUser: who.PublicID, approval: apr.PublicID,
 		source: sourcePub, document: documentPub, memory: facts[0].ID, memoryStore: store.PublicID, secret: secret.PublicID,
-		role: viewer.PublicID,
+		role: viewer.PublicID, widget: wid.PublicID,
 	}
 	var keyID string
 	require.NoError(t, f.db.QueryRowContext(ctx, `SELECT id::text FROM api_keys WHERE org_id = $1 AND secret_hint = $2`, b.ID, hintOf(key)).Scan(&keyID))
@@ -224,7 +229,7 @@ func seedTenantRows(t *testing.T, f *apiFixture, b *org.Org, tag string) reachOr
 		delivery: deliveryID, member: u.ID.String(), invite: c.Invite.ID.String(), keyHint: keyID,
 		provider: provider.ID.String(), server: server.ID.String(), thread: th.ID.String(), run: r.ID.String(), connection: conn.ID.String(), endUser: who.ID.String(),
 		approval: apr.ID.String(), source: source.String(), document: document.String(), memory: uuid.NewString(), memoryStore: store.ID.String(),
-		secret: secret.ID.String(), role: viewer.ID.String(),
+		secret: secret.ID.String(), role: viewer.ID.String(), widget: wid.ID.String(),
 	}
 	return s
 }
@@ -252,7 +257,8 @@ func (s reachOrg) snapshot(t *testing.T, f *apiFixture) string {
 		(SELECT count(*) FROM memory_facts WHERE org_id = $1),
 		(SELECT count(*) || md5(string_agg(kind || api_key_sealed::text || price_per_call_micros || updated_at, ',' ORDER BY project_id)) FROM web_search_providers WHERE org_id = $1),
 		(SELECT count(*) || md5(string_agg(host || header || value_sealed::text || updated_at, ',' ORDER BY id)) FROM http_secrets WHERE org_id = $1),
-		(SELECT count(*) || md5(string_agg(name || description || permissions::text || updated_at, ',' ORDER BY id)) FROM roles WHERE org_id = $1))`, s.orgB).Scan(&got))
+		(SELECT count(*) || md5(string_agg(name || description || permissions::text || updated_at, ',' ORDER BY id)) FROM roles WHERE org_id = $1),
+		(SELECT count(*) || md5(string_agg(name || enabled || token_epoch || updated_at, ',' ORDER BY id)) FROM widgets WHERE org_id = $1))`, s.orgB).Scan(&got))
 	return got
 }
 
@@ -441,10 +447,10 @@ func TestReach_UUIDsAndGarbageAreRefused(t *testing.T) {
 	s := seedReach(t, f)
 	cookie, _, _ := f.personCookieIn(t, s.orgB, "b-owner@example.com", member.RoleOwner)
 	garbage := reachIDs{"nope", "nope", "nope", "nope", "nope", "nope", "nope", "nope", "nope", "nope", "nope", "nope", "nope", "nope", "nope", "nope",
-		"nope", "nope", "nope", "nope", "nope", "nope"}
+		"nope", "nope", "nope", "nope", "nope", "nope", "nope"}
 	const unknownID = "unknwnunknwnunknwnabc"
 	unknown := reachIDs{unknownID, unknownID, unknownID, unknownID, unknownID, unknownID, unknownID, unknownID, "zzzz", unknownID, unknownID, unknownID,
-		unknownID, unknownID, unknownID, unknownID, unknownID, unknownID, unknownID, unknownID, unknownID, unknownID}
+		unknownID, unknownID, unknownID, unknownID, unknownID, unknownID, unknownID, unknownID, unknownID, unknownID, unknownID}
 	before := s.snapshot(t, f)
 	for name, tc := range map[string]struct {
 		ids  reachIDs
@@ -491,7 +497,7 @@ func seedThread(ctx context.Context, t *testing.T, f *apiFixture, projectID, age
 	require.NoError(t, err)
 	who, err := f.svcs.EndUsers.Upsert(ctx, projectID, enduser.Identity{Kind: enduser.KindAPIUser, Value: "key:probe-user"})
 	require.NoError(t, err)
-	th, err := f.svcs.RunStore.UpsertAPIThread(ctx, projectID, agentID, "probe-thread", who.ID)
+	th, err := f.svcs.RunStore.UpsertThread(ctx, run.ThreadScope{Kind: run.ThreadKindAPI}, projectID, agentID, "probe-thread", who.ID)
 	require.NoError(t, err)
 	_, err = f.svcs.RunStore.AppendMessage(ctx, th.ID, run.Message{
 		Role: run.RoleUser, Body: json.RawMessage(`{"id":"m1","role":"user","content":"hi"}`), SpeakerID: &who.ID, Status: run.MessagePending,

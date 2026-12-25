@@ -248,3 +248,14 @@ describe('approvals page', () => {
     w.unmount();
   });
 });
+
+describe('approvals page with a widget approval', () => {
+  it('offers no decide buttons, because only the visitor answers it', async () => {
+    seed(undefined, {}, { listApprovals: vi.fn().mockResolvedValue({ approvals: [pb('Wgt1', { channel: 'widget' })], nextPageToken: '', pendingCount: 1n }) });
+    const w = await mountPage(ApprovalsPage);
+    await flushPromises();
+    const card = w.find('details article');
+    expect(card.text()).toContain('approvals.answered_by_app');
+    expect(card.findAll('button').some(b => b.text().includes('approvalcard.approve_run'))).toBe(false);
+  });
+});

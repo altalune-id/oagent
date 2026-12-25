@@ -127,7 +127,7 @@ send '{"jsonrpc":"2.0","method":"notifications/initialized"}'
 
 send '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
 tools=$(await 2 | jq -c '[.result.tools[].name] | sort')
-want='["agent_create","agent_get","agent_list","agent_update","agent_update_draft","agent_version_list","approval_get","approval_list","auth_whoami","channel_connection_get","channel_connection_list","end_user_get","end_user_list","knowledge_source_get","knowledge_source_list","mcp_server_get","mcp_server_list","member_list","memory_list","memory_store_create","memory_store_get","memory_store_list","model_provider_get","model_provider_list","org_get","org_list","project_create","project_get","project_list","run_get","run_list","thread_get","thread_list","thread_messages","webhook_deliveries","webhook_list"]'
+want='["agent_create","agent_get","agent_list","agent_update","agent_update_draft","agent_version_list","approval_get","approval_list","auth_whoami","channel_connection_get","channel_connection_list","end_user_get","end_user_list","knowledge_source_get","knowledge_source_list","mcp_server_get","mcp_server_list","member_list","memory_list","memory_store_create","memory_store_get","memory_store_list","model_provider_get","model_provider_list","org_get","org_list","project_create","project_get","project_list","run_get","run_list","thread_get","thread_list","thread_messages","webhook_deliveries","webhook_list","widget_get","widget_usage"]'
 [ "$tools" = "$want" ] || fail "tools/list = ${tools}, want ${want}"
 
 send '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"auth_whoami","arguments":{}}}'

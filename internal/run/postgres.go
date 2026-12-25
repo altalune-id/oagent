@@ -2,10 +2,12 @@ package run
 
 import (
 	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/go-jet/jet/v2/postgres"
 	"github.com/google/uuid"
+	"go.opentelemetry.io/otel/metric"
 
 	"altalune.id/oagent/internal/kernel/db"
 	"altalune.id/oagent/schema/entity"
@@ -23,6 +25,11 @@ type postgresStore struct {
 	approvals     *entity.Approvals
 	resolveThread string
 	resolveRun    string
+	daily         *entity.WidgetDailyRuns
+	busyRefused   metric.Int64Counter
+	capRefused    metric.Int64Counter
+	pruned        metric.Int64Counter
+	tables        *strings.Replacer
 }
 
 var _ Windows = (*postgresStore)(nil)
@@ -44,6 +51,9 @@ func NewStore(pool db.Pool, schema, tablePrefix string) *postgresStore {
 		approvals:     entity.NewApprovals(schema, tablePrefix),
 		resolveThread: resolveSQL(schema, tablePrefix, "thread"),
 		resolveRun:    resolveSQL(schema, tablePrefix, "run"),
+		daily:         entity.NewWidgetDailyRuns(schema, tablePrefix),
+		tables: strings.NewReplacer("#threads", schema+"."+tablePrefix+"threads", "#end_users", schema+"."+tablePrefix+"end_users",
+			"#identities", schema+"."+tablePrefix+"end_user_identities", "#revoked", schema+"."+tablePrefix+"widget_revoked_visitors"),
 	}
 }
 
@@ -52,6 +62,14 @@ func (s *postgresStore) WithMaxConcurrentPerProject(n int) *postgresStore {
 	if n > 0 {
 		s.maxPerProject = n
 	}
+	return s
+}
+
+// WithMeter counts the claims the anonymous sub-cap and the daily cap refuse, and the threads pruned, on m; a nil m counts nothing.
+func (s *postgresStore) WithMeter(m metric.Meter) *postgresStore {
+	s.busyRefused = newCounter(m, "run.anonymous_busy_refused", "Claims refused by the anonymous sub-cap of the project's concurrency cap.")
+	s.capRefused = newCounter(m, "run.daily_cap_refused", "Runs refused by a widget's daily cap.")
+	s.pruned = newCounter(m, "run.threads_pruned", "Idle openai and anonymous widget threads deleted.")
 	return s
 }
 

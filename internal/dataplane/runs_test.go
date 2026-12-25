@@ -66,13 +66,13 @@ type endUsers struct {
 	ids map[string]uuid.UUID
 }
 
-func (e *endUsers) UpsertAPIUser(_ context.Context, project uuid.UUID, value string) (uuid.UUID, error) {
+func (e *endUsers) Upsert(_ context.Context, project uuid.UUID, a dataplane.Actor) (uuid.UUID, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.ids == nil {
 		e.ids = map[string]uuid.UUID{}
 	}
-	k := project.String() + "/" + value
+	k := endUserKey(project, a)
 	if id, ok := e.ids[k]; ok {
 		return id, nil
 	}
@@ -80,12 +80,18 @@ func (e *endUsers) UpsertAPIUser(_ context.Context, project uuid.UUID, value str
 	return e.ids[k], nil
 }
 
-func (e *endUsers) FindAPIUser(_ context.Context, project uuid.UUID, value string) (uuid.UUID, bool, error) {
+func (e *endUsers) Find(_ context.Context, project uuid.UUID, a dataplane.Actor) (uuid.UUID, bool, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	id, ok := e.ids[project.String()+"/"+value]
+	id, ok := e.ids[endUserKey(project, a)]
 	return id, ok, nil
 }
+
+func endUserKey(project uuid.UUID, a dataplane.Actor) string {
+	return project.String() + "/" + a.Kind + "/" + a.Value
+}
+
+func apiUser(value string) dataplane.Actor { return dataplane.Actor{Kind: "api_user", Value: value} }
 
 type plane struct {
 	srv            *httptest.Server
@@ -653,4 +659,13 @@ func TestAuthorize_OnlyAMissingAgentIs404(t *testing.T) {
 	assert.NotContains(t, resp.Body, "db down")
 	missing := newPlane(t, 4).post(t, projectKey, "NOSUCHpub", body(clientThread, "hello"))
 	assert.Equal(t, http.StatusNotFound, missing.StatusCode)
+}
+
+func TestPOSTRuns_DailyCapIs429WithRetryAfter(t *testing.T) {
+	p := newPlane(t, 1)
+	p.store.DailyCapped = true
+	resp := p.post(t, projectKey, "AGENTpub", body(clientThread, "hello"))
+	require.Equal(t, http.StatusTooManyRequests, resp.StatusCode)
+	assert.Equal(t, "3600", resp.Header.Get("Retry-After"))
+	assert.Contains(t, resp.Body, "WGT001")
 }

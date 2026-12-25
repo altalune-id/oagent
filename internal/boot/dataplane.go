@@ -17,7 +17,6 @@ import (
 	"altalune.id/oagent/internal/enduser"
 	"altalune.id/oagent/internal/kernel/session"
 	"altalune.id/oagent/internal/kernel/tenant"
-	"altalune.id/oagent/internal/run"
 	"altalune.id/oagent/internal/user"
 )
 
@@ -63,7 +62,7 @@ func newDataPlane(
 			Limiter: lims.dataPlane, TrustedProxyHops: cfg.HTTP.TrustedProxyHops, ClientIPHeader: cfg.HTTP.ClientIPHeader,
 			PerKey: dataplane.KeyRule(cfg.RateLimit.DataPlane.PerKeyPerMinute), PerIP: dataplane.IPRule(cfg.RateLimit.DataPlane.PerIPPerMinute),
 		},
-		Rate:         run.RateCap{Limiter: lims.shared, PerMinute: cfg.Run.MaxPerMinutePerProject},
+		Rate:         svcs.RunRate,
 		RuntimeReady: func() bool { return svcs.RuntimeReady },
 		LeaseTTL:     cfg.Run.LeaseTTL,
 		Unexpected:   unexpected,
@@ -106,16 +105,16 @@ func (n dataPlaneNames) UserPublicID(ctx context.Context, userID uuid.UUID) (str
 
 type dataPlaneEndUsers struct{ users *enduser.Service }
 
-func (e dataPlaneEndUsers) UpsertAPIUser(ctx context.Context, projectID uuid.UUID, value string) (uuid.UUID, error) {
-	u, err := e.users.Upsert(ctx, projectID, enduser.Identity{Kind: enduser.KindAPIUser, Value: value})
+func (e dataPlaneEndUsers) Upsert(ctx context.Context, projectID uuid.UUID, a dataplane.Actor) (uuid.UUID, error) {
+	u, err := e.users.Upsert(ctx, projectID, identityOf(a))
 	if err != nil {
 		return uuid.Nil, err
 	}
 	return u.ID, nil
 }
 
-func (e dataPlaneEndUsers) FindAPIUser(ctx context.Context, projectID uuid.UUID, value string) (uuid.UUID, bool, error) {
-	u, err := e.users.Lookup(ctx, projectID, enduser.Identity{Kind: enduser.KindAPIUser, Value: value})
+func (e dataPlaneEndUsers) Find(ctx context.Context, projectID uuid.UUID, a dataplane.Actor) (uuid.UUID, bool, error) {
+	u, err := e.users.Lookup(ctx, projectID, identityOf(a))
 	if enduser.IsNotFoundError(err) {
 		return uuid.Nil, false, nil
 	}
@@ -123,6 +122,10 @@ func (e dataPlaneEndUsers) FindAPIUser(ctx context.Context, projectID uuid.UUID,
 		return uuid.Nil, false, err
 	}
 	return u.ID, true, nil
+}
+
+func identityOf(a dataplane.Actor) enduser.Identity {
+	return enduser.Identity{Kind: enduser.Kind(a.Kind), Value: a.Value}
 }
 
 type memberNames struct{ users *user.Service }

@@ -8,6 +8,20 @@ import (
 	"github.com/google/uuid"
 )
 
+// RunQuota is a widget's daily cap, counted in the transaction that accepts a message.
+type RunQuota struct {
+	WidgetID uuid.UUID
+	Cap      int
+}
+
+// ThreadScope says which threads a caller may open.
+type ThreadScope struct {
+	Kind string
+	// WidgetID and Visitor are set for a widget thread only.
+	WidgetID uuid.UUID
+	Visitor  string
+}
+
 // Store persists threads' inboxes, leases, runs, checkpoints and snapshots; every method reads the tenant on ctx.
 type Store interface {
 	Reader
@@ -30,8 +44,8 @@ type Reader interface {
 	HoldLease(ctx context.Context, token string, threadID uuid.UUID) error
 	// AnswerMessage consumes pending message msgID into runID, under the thread's lease token.
 	AnswerMessage(ctx context.Context, token string, threadID, msgID, runID uuid.UUID) error
-	ThreadByExternalKey(ctx context.Context, agentID uuid.UUID, externalKey string) (*Thread, error)
-	TryThreadByExternalKey(ctx context.Context, agentID uuid.UUID, externalKey string) (*Thread, error)
+	// ThreadByKey loads the thread of agentID that scope's channel calls externalKey; only a widget scope also matches actor.
+	ThreadByKey(ctx context.Context, scope ThreadScope, agentID uuid.UUID, externalKey string, actor uuid.UUID) (*Thread, error)
 	RunByPublicID(ctx context.Context, publicID string) (*Run, error)
 	RunByID(ctx context.Context, id uuid.UUID) (*Run, error)
 	ThreadMessages(ctx context.Context, threadID uuid.UUID, afterSeq int64, limit int) ([]Message, error)
@@ -61,10 +75,11 @@ type Writer interface {
 	AppendMessage(ctx context.Context, threadID uuid.UUID, m Message) (seq int64, err error)
 	AppendChannelMessage(ctx context.Context, in ChannelMessage) (ChannelAppend, error)
 	Claim(ctx context.Context, threadID uuid.UUID, token string, ttl time.Duration) (ClaimResult, error)
-	ClaimAndAppend(ctx context.Context, threadID uuid.UUID, token string, ttl time.Duration, m Message) (ClaimResult, int64, error)
-	UpsertAPIThread(ctx context.Context, projectID, agentID uuid.UUID, externalKey string, actor uuid.UUID) (*Thread, error)
-	// UpsertTryThread is UpsertAPIThread for a console Try it thread, kept apart from API threads with the same key.
-	UpsertTryThread(ctx context.Context, projectID, agentID uuid.UUID, externalKey string, actor uuid.UUID) (*Thread, error)
+	ClaimAndAppend(
+		ctx context.Context, threadID uuid.UUID, token string, ttl time.Duration, m Message, quota *RunQuota,
+	) (ClaimResult, int64, error)
+	// UpsertThread returns scope's thread of agentID keyed externalKey, created bound to actor; another actor is a *ThreadActorMismatchError.
+	UpsertThread(ctx context.Context, scope ThreadScope, projectID, agentID uuid.UUID, externalKey string, actor uuid.UUID) (*Thread, error)
 	Heartbeat(ctx context.Context, threadID uuid.UUID, token string, ttl time.Duration) (cancel bool, err error)
 	Release(ctx context.Context, threadID uuid.UUID, token string) error
 	StartRun(ctx context.Context, token string, r *Run) ([]Message, error)

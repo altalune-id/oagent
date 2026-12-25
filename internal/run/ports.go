@@ -79,6 +79,8 @@ type ToolGrant struct {
 	RequireApproval bool
 	// FreeWhen is the tool's free_when conditions as JSON, empty when there are none.
 	FreeWhen json.RawMessage
+	// Visitors opens the tool to website visitors who are not signed in.
+	Visitors bool
 }
 
 // Agents loads agent versions of the org on ctx.
@@ -264,7 +266,7 @@ type RunApproval struct {
 	ExpiresAt          time.Time
 	Calls              []ApprovalCall
 	RaisedSnapshotHash []byte
-	// Channel is whatsapp, api or console; only a whatsapp approval is decided from the chat.
+	// Channel is whatsapp, api, console or widget; only a whatsapp approval is decided from the chat.
 	Channel string
 	// Requester is the end user whose message raised it; PromptExternalID is the sent prompt's provider id.
 	Requester        uuid.NullUUID

@@ -485,7 +485,7 @@ func (s *Service) approvalOf(ctx context.Context, t *turn) (parked bool, err err
 }
 
 func (s *Service) pin(ctx context.Context, th *Thread) (*AgentVersion, error) {
-	if th.Kind == threadKindTry {
+	if th.Kind == ThreadKindTry {
 		return s.agents.Draft(ctx, th.AgentID)
 	}
 	return s.agents.Latest(ctx, th.AgentID)
@@ -495,7 +495,7 @@ func (s *Service) charge(ctx context.Context, t *turn) error {
 	if t.observe != nil {
 		return nil
 	}
-	if err := s.rate.Allow(ctx, t.thread.ProjectID); err != nil {
+	if err := s.rate.AllowFor(ctx, t.thread.ProjectID, t.thread.Visitor); err != nil {
 		return s.errOrReport(ctx, "run: rate", err)
 	}
 	return nil
@@ -644,7 +644,8 @@ func (s *Service) refusal(ctx context.Context, t *turn) (apperror.Code, error) {
 		return apperror.CodeModelProviderSecretRequired, nil
 	}
 	t.model = m
-	if v.MaxCostCents > 0 && t.run.Prices == nil {
+	// SECURITY: anyone can be an anonymous visitor, so their run needs a cost cap.
+	if (v.MaxCostCents > 0 && t.run.Prices == nil) || (v.MaxCostCents <= 0 && t.thread.Visitor == VisitorAnonymous) {
 		return apperror.CodeAgentInvalidGrant, nil
 	}
 	return "", nil
@@ -719,7 +720,7 @@ func EventFor(s Status) events.Type {
 func (s *Service) emit(ctx context.Context, t *turn, u Usage) error {
 	r := t.run
 	kind := EventFor(r.Status)
-	if kind == "" || s.publisher == nil || t.thread.Kind == threadKindTry {
+	if kind == "" || s.publisher == nil || t.thread.Kind == ThreadKindTry {
 		return nil
 	}
 	agentPub := ""

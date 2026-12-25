@@ -20,7 +20,7 @@ func TestStore_ForgetEndUserLeavesNothingOfTheirs(t *testing.T) {
 	s := f.seed(t)
 	ctx := in(s.org)
 	alice, bob := f.endUser(t, s), f.endUser(t, s)
-	owned, err := f.store.UpsertAPIThread(ctx, s.project, s.agent, "alice-dm", alice)
+	owned, err := f.store.UpsertThread(ctx, run.ThreadScope{Kind: run.ThreadKindAPI}, s.project, s.agent, "alice-dm", alice)
 	require.NoError(t, err)
 	_, err = f.store.AppendMessage(ctx, owned.ID, userMsg("my address is 12 Elm St", ""))
 	require.NoError(t, err)

@@ -1,0 +1,836 @@
+openapi: 3.1.0
+info:
+  title: widget.v1
+paths:
+  /widget.v1.WidgetService/CreateWidget:
+    post:
+      tags:
+        - widget.v1.WidgetService
+      summary: CreateWidget
+      operationId: widget.v1.WidgetService.CreateWidget
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/widget.v1.CreateWidgetRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/widget.v1.CreateWidgetResponse'
+  /widget.v1.WidgetService/DeleteWidget:
+    post:
+      tags:
+        - widget.v1.WidgetService
+      summary: DeleteWidget
+      operationId: widget.v1.WidgetService.DeleteWidget
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/widget.v1.DeleteWidgetRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/widget.v1.DeleteWidgetResponse'
+  /widget.v1.WidgetService/EndWidgetSessions:
+    post:
+      tags:
+        - widget.v1.WidgetService
+      summary: EndWidgetSessions
+      operationId: widget.v1.WidgetService.EndWidgetSessions
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/widget.v1.EndWidgetSessionsRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/widget.v1.EndWidgetSessionsResponse'
+  /widget.v1.WidgetService/GetWidget:
+    post:
+      tags:
+        - widget.v1.WidgetService
+      summary: GetWidget
+      operationId: widget.v1.WidgetService.GetWidget
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/widget.v1.GetWidgetRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/widget.v1.GetWidgetResponse'
+  /widget.v1.WidgetService/GetWidgetUsage:
+    post:
+      tags:
+        - widget.v1.WidgetService
+      summary: GetWidgetUsage
+      operationId: widget.v1.WidgetService.GetWidgetUsage
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/widget.v1.GetWidgetUsageRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/widget.v1.GetWidgetUsageResponse'
+  /widget.v1.WidgetService/UpdateWidget:
+    post:
+      tags:
+        - widget.v1.WidgetService
+      summary: UpdateWidget
+      operationId: widget.v1.WidgetService.UpdateWidget
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/widget.v1.UpdateWidgetRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/widget.v1.UpdateWidgetResponse'
+components:
+  schemas:
+    connect-protocol-version:
+      type: number
+      title: Connect-Protocol-Version
+      enum:
+        - 1
+      description: Define the version of the Connect protocol
+      const: 1
+    connect-timeout-header:
+      type: number
+      title: Connect-Timeout-Ms
+      description: Define the timeout, in ms
+    connect.error:
+      type: object
+      properties:
+        code:
+          type: string
+          examples:
+            - not_found
+          enum:
+            - canceled
+            - unknown
+            - invalid_argument
+            - deadline_exceeded
+            - not_found
+            - already_exists
+            - permission_denied
+            - resource_exhausted
+            - failed_precondition
+            - aborted
+            - out_of_range
+            - unimplemented
+            - internal
+            - unavailable
+            - data_loss
+            - unauthenticated
+          description: The status code, which should be an enum value of [google.rpc.Code][google.rpc.Code].
+        message:
+          type: string
+          description: A developer-facing error message, which should be in English. Any user-facing error message should be localized and sent in the [google.rpc.Status.details][google.rpc.Status.details] field, or localized by the client.
+        details:
+          type: array
+          items:
+            $ref: '#/components/schemas/connect.error_details.Any'
+          description: A list of messages that carry the error details. There is no limit on the number of messages.
+      title: Connect Error
+      additionalProperties: true
+      description: 'Error type returned by Connect: https://connectrpc.com/docs/go/errors/#http-representation'
+    connect.error_details.Any:
+      type: object
+      properties:
+        type:
+          type: string
+          description: 'A URL that acts as a globally unique identifier for the type of the serialized message. For example: `type.googleapis.com/google.rpc.ErrorInfo`. This is used to determine the schema of the data in the `value` field and is the discriminator for the `debug` field.'
+        value:
+          type: string
+          format: binary
+          description: The Protobuf message, serialized as bytes and base64-encoded. The specific message type is identified by the `type` field.
+        debug:
+          oneOf:
+            - type: object
+              title: Any
+              additionalProperties: true
+              description: Detailed error information.
+          discriminator:
+            propertyName: type
+          title: Debug
+          description: Deserialized error detail payload. The 'type' field indicates the schema. This field is for easier debugging and should not be relied upon for application logic.
+      additionalProperties: true
+      description: Contains an arbitrary serialized message along with a @type that describes the type of the serialized message, with an additional debug field for ConnectRPC error details.
+    google.protobuf.Timestamp:
+      type: string
+      examples:
+        - "2023-01-15T01:30:15.01Z"
+        - "2024-12-25T12:00:00Z"
+      format: date-time
+      description: |-
+        A Timestamp represents a point in time independent of any time zone or local
+         calendar, encoded as a count of seconds and fractions of seconds at
+         nanosecond resolution. The count is relative to an epoch at UTC midnight on
+         January 1, 1970, in the proleptic Gregorian calendar which extends the
+         Gregorian calendar backwards to year one.
+
+         All minutes are 60 seconds long. Leap seconds are "smeared" so that no leap
+         second table is needed for interpretation, using a [24-hour linear
+         smear](https://developers.google.com/time/smear).
+
+         The range is from 0001-01-01T00:00:00Z to 9999-12-31T23:59:59.999999999Z. By
+         restricting to that range, we ensure that we can convert to and from [RFC
+         3339](https://www.ietf.org/rfc/rfc3339.txt) date strings.
+
+         # Examples
+
+         Example 1: Compute Timestamp from POSIX `time()`.
+
+             Timestamp timestamp;
+             timestamp.set_seconds(time(NULL));
+             timestamp.set_nanos(0);
+
+         Example 2: Compute Timestamp from POSIX `gettimeofday()`.
+
+             struct timeval tv;
+             gettimeofday(&tv, NULL);
+
+             Timestamp timestamp;
+             timestamp.set_seconds(tv.tv_sec);
+             timestamp.set_nanos(tv.tv_usec * 1000);
+
+         Example 3: Compute Timestamp from Win32 `GetSystemTimeAsFileTime()`.
+
+             FILETIME ft;
+             GetSystemTimeAsFileTime(&ft);
+             UINT64 ticks = (((UINT64)ft.dwHighDateTime) << 32) | ft.dwLowDateTime;
+
+             // A Windows tick is 100 nanoseconds. Windows epoch 1601-01-01T00:00:00Z
+             // is 11644473600 seconds before Unix epoch 1970-01-01T00:00:00Z.
+             Timestamp timestamp;
+             timestamp.set_seconds((INT64) ((ticks / 10000000) - 11644473600LL));
+             timestamp.set_nanos((INT32) ((ticks % 10000000) * 100));
+
+         Example 4: Compute Timestamp from Java `System.currentTimeMillis()`.
+
+             long millis = System.currentTimeMillis();
+
+             Timestamp timestamp = Timestamp.newBuilder().setSeconds(millis / 1000)
+                 .setNanos((int) ((millis % 1000) * 1000000)).build();
+
+         Example 5: Compute Timestamp from Java `Instant.now()`.
+
+             Instant now = Instant.now();
+
+             Timestamp timestamp =
+                 Timestamp.newBuilder().setSeconds(now.getEpochSecond())
+                     .setNanos(now.getNano()).build();
+
+         Example 6: Compute Timestamp from current time in Python.
+
+             timestamp = Timestamp()
+             timestamp.GetCurrentTime()
+
+         # JSON Mapping
+
+         In JSON format, the Timestamp type is encoded as a string in the
+         [RFC 3339](https://www.ietf.org/rfc/rfc3339.txt) format. That is, the
+         format is "{year}-{month}-{day}T{hour}:{min}:{sec}[.{frac_sec}]Z"
+         where {year} is always expressed using four digits while {month}, {day},
+         {hour}, {min}, and {sec} are zero-padded to two digits each. The fractional
+         seconds, which can go up to 9 digits (i.e. up to 1 nanosecond resolution),
+         are optional. The "Z" suffix indicates the timezone ("UTC"); the timezone
+         is required. A ProtoJSON serializer should always use UTC (as indicated by
+         "Z") when printing the Timestamp type and a ProtoJSON parser should be
+         able to accept both UTC and other timezones (as indicated by an offset).
+
+         For example, "2017-01-15T01:30:15.01Z" encodes 15.01 seconds past
+         01:30 UTC on January 15, 2017.
+
+         In JavaScript, one can convert a Date object to this format using the
+         standard
+         [toISOString()](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Date/toISOString)
+         method. In Python, a standard `datetime.datetime` object can be converted
+         to this format using
+         [`strftime`](https://docs.python.org/2/library/time.html#time.strftime) with
+         the time format spec '%Y-%m-%dT%H:%M:%S.%fZ'. Likewise, in Java, one can use
+         the Joda Time's [`ISODateTimeFormat.dateTime()`](
+         http://joda-time.sourceforge.net/apidocs/org/joda/time/format/ISODateTimeFormat.html#dateTime()
+         ) to obtain a formatter capable of generating timestamps in this format.
+    widget.v1.CreateWidgetRequest:
+      type: object
+      properties:
+        agentId:
+          type: string
+          title: agent_id
+          description: |
+            oagent.public_id = true
+        name:
+          type: string
+          title: name
+          description: |
+            oagent.name.blank = true
+            oagent.name.max_len.200 = true
+        enabled:
+          type: boolean
+          title: enabled
+        allowAnonymous:
+          type: boolean
+          title: allow_anonymous
+        allowSigned:
+          type: boolean
+          title: allow_signed
+        directLink:
+          type: boolean
+          title: direct_link
+        allowedOrigins:
+          type: array
+          items:
+            type: string
+            maxLength: 262
+            minLength: 1
+          title: allowed_origins
+          maxItems: 20
+          uniqueItems: true
+        dailyRunCap:
+          type:
+            - integer
+            - "null"
+          title: daily_run_cap
+          maximum: 1000000
+          minimum: 1
+          format: int32
+        config:
+          title: config
+          $ref: '#/components/schemas/widget.v1.WidgetConfig'
+      title: CreateWidgetRequest
+      required:
+        - agentId
+        - name
+      additionalProperties: false
+      description: CreateWidgetRequest creates the widget of an agent; allowed_origins are exact origins such as https://shop.example.com.
+    widget.v1.CreateWidgetResponse:
+      type: object
+      properties:
+        widget:
+          title: widget
+          $ref: '#/components/schemas/widget.v1.Widget'
+        defaults:
+          title: defaults
+          $ref: '#/components/schemas/widget.v1.WidgetDefaults'
+      title: CreateWidgetResponse
+      additionalProperties: false
+    widget.v1.DeleteWidgetRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          title: id
+          description: |
+            oagent.public_id = true
+      title: DeleteWidgetRequest
+      required:
+        - id
+      additionalProperties: false
+    widget.v1.DeleteWidgetResponse:
+      type: object
+      title: DeleteWidgetResponse
+      additionalProperties: false
+    widget.v1.EndWidgetSessionsRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          title: id
+          description: |
+            oagent.public_id = true
+      title: EndWidgetSessionsRequest
+      required:
+        - id
+      additionalProperties: false
+    widget.v1.EndWidgetSessionsResponse:
+      type: object
+      properties:
+        widget:
+          title: widget
+          $ref: '#/components/schemas/widget.v1.Widget'
+      title: EndWidgetSessionsResponse
+      additionalProperties: false
+    widget.v1.GetWidgetRequest:
+      type: object
+      properties:
+        agentId:
+          type: string
+          title: agent_id
+          description: |
+            oagent.public_id = true
+      title: GetWidgetRequest
+      required:
+        - agentId
+      additionalProperties: false
+    widget.v1.GetWidgetResponse:
+      type: object
+      properties:
+        widget:
+          title: widget
+          $ref: '#/components/schemas/widget.v1.Widget'
+        defaults:
+          title: defaults
+          $ref: '#/components/schemas/widget.v1.WidgetDefaults'
+      title: GetWidgetResponse
+      additionalProperties: false
+    widget.v1.GetWidgetUsageRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          title: id
+          description: |
+            oagent.public_id = true
+      title: GetWidgetUsageRequest
+      required:
+        - id
+      additionalProperties: false
+    widget.v1.GetWidgetUsageResponse:
+      type: object
+      properties:
+        day:
+          type: string
+          title: day
+        runs:
+          type: integer
+          title: runs
+          format: int32
+        dailyRunCap:
+          type:
+            - integer
+            - "null"
+          title: daily_run_cap
+          format: int32
+        resetsAt:
+          title: resets_at
+          $ref: '#/components/schemas/google.protobuf.Timestamp'
+      title: GetWidgetUsageResponse
+      additionalProperties: false
+    widget.v1.UpdateWidgetRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          title: id
+          description: |
+            oagent.public_id = true
+        name:
+          type: string
+          title: name
+          description: |
+            oagent.name.blank = true
+            oagent.name.max_len.200 = true
+        enabled:
+          type: boolean
+          title: enabled
+        allowAnonymous:
+          type: boolean
+          title: allow_anonymous
+        allowSigned:
+          type: boolean
+          title: allow_signed
+        directLink:
+          type: boolean
+          title: direct_link
+        allowedOrigins:
+          type: array
+          items:
+            type: string
+            maxLength: 262
+            minLength: 1
+          title: allowed_origins
+          maxItems: 20
+          uniqueItems: true
+        dailyRunCap:
+          type:
+            - integer
+            - "null"
+          title: daily_run_cap
+          maximum: 1000000
+          minimum: 1
+          format: int32
+        config:
+          title: config
+          $ref: '#/components/schemas/widget.v1.WidgetConfig'
+      title: UpdateWidgetRequest
+      required:
+        - id
+        - name
+      additionalProperties: false
+      description: UpdateWidgetRequest replaces every editable setting of a widget; an unset field is reset.
+    widget.v1.UpdateWidgetResponse:
+      type: object
+      properties:
+        widget:
+          title: widget
+          $ref: '#/components/schemas/widget.v1.Widget'
+        defaults:
+          title: defaults
+          $ref: '#/components/schemas/widget.v1.WidgetDefaults'
+      title: UpdateWidgetResponse
+      additionalProperties: false
+    widget.v1.Widget:
+      type: object
+      properties:
+        id:
+          type: string
+          title: id
+        orgId:
+          type: string
+          title: org_id
+        projectId:
+          type: string
+          title: project_id
+        agentId:
+          type: string
+          title: agent_id
+        name:
+          type: string
+          title: name
+        enabled:
+          type: boolean
+          title: enabled
+        allowAnonymous:
+          type: boolean
+          title: allow_anonymous
+        allowSigned:
+          type: boolean
+          title: allow_signed
+        directLink:
+          type: boolean
+          title: direct_link
+        allowedOrigins:
+          type: array
+          items:
+            type: string
+          title: allowed_origins
+        dailyRunCap:
+          type:
+            - integer
+            - "null"
+          title: daily_run_cap
+          format: int32
+        config:
+          title: config
+          $ref: '#/components/schemas/widget.v1.WidgetConfig'
+        effectiveConfig:
+          title: effective_config
+          $ref: '#/components/schemas/widget.v1.WidgetConfig'
+        createdAt:
+          title: created_at
+          $ref: '#/components/schemas/google.protobuf.Timestamp'
+        updatedAt:
+          title: updated_at
+          $ref: '#/components/schemas/google.protobuf.Timestamp'
+      title: Widget
+      additionalProperties: false
+      description: Widget is an agent's website widget; its id is the public key a page's snippet names.
+    widget.v1.WidgetConfig:
+      type: object
+      properties:
+        layout:
+          title: layout
+          $ref: '#/components/schemas/widget.v1.WidgetLayout'
+        side:
+          title: side
+          $ref: '#/components/schemas/widget.v1.WidgetSide'
+        launcherText:
+          type: string
+          title: launcher_text
+          maxLength: 24
+        edgeOffset:
+          type:
+            - integer
+            - "null"
+          title: edge_offset
+          maximum: 100
+          minimum: 0
+          format: int32
+        theme:
+          title: theme
+          $ref: '#/components/schemas/widget.v1.WidgetTheme'
+        texts:
+          type: object
+          title: texts
+          additionalProperties:
+            title: value
+            $ref: '#/components/schemas/widget.v1.WidgetTexts'
+        privacyUrl:
+          type: string
+          title: privacy_url
+          maxLength: 2048
+        contactUrl:
+          type: string
+          title: contact_url
+          maxLength: 2048
+        signInUrl:
+          type: string
+          title: sign_in_url
+          maxLength: 2048
+        logoUrl:
+          type: string
+          title: logo_url
+          maxLength: 2048
+      title: WidgetConfig
+      additionalProperties: false
+      description: WidgetConfig is the widget's look, copy and links; it takes no raw CSS or HTML.
+    widget.v1.WidgetConfig.TextsEntry:
+      type: object
+      properties:
+        key:
+          type: string
+          title: key
+        value:
+          title: value
+          $ref: '#/components/schemas/widget.v1.WidgetTexts'
+      title: TextsEntry
+      additionalProperties: false
+    widget.v1.WidgetDefaults:
+      type: object
+      properties:
+        config:
+          title: config
+          $ref: '#/components/schemas/widget.v1.WidgetConfig'
+        dailyRunCap:
+          type: integer
+          title: daily_run_cap
+          format: int32
+        maxDailyRunCap:
+          type: integer
+          title: max_daily_run_cap
+          format: int32
+        maxOrigins:
+          type: integer
+          title: max_origins
+          format: int32
+      title: WidgetDefaults
+      additionalProperties: false
+      description: WidgetDefaults are the recommended settings and their ranges.
+    widget.v1.WidgetFont:
+      type: string
+      title: WidgetFont
+      enum:
+        - WIDGET_FONT_UNSPECIFIED
+        - WIDGET_FONT_SITE
+        - WIDGET_FONT_SYSTEM
+      description: WidgetFont is the widget's typeface; unspecified is the recommended one.
+    widget.v1.WidgetLayout:
+      type: string
+      title: WidgetLayout
+      enum:
+        - WIDGET_LAYOUT_UNSPECIFIED
+        - WIDGET_LAYOUT_BUBBLE
+        - WIDGET_LAYOUT_PANEL
+        - WIDGET_LAYOUT_CONTAINER
+        - WIDGET_LAYOUT_PAGE
+      description: WidgetLayout is how the chat is placed on a page; unspecified is the recommended layout.
+    widget.v1.WidgetPalette:
+      type: object
+      properties:
+        accent:
+          type: string
+          title: accent
+          description: |
+            widget.color.format
+        surface:
+          type: string
+          title: surface
+          description: |
+            widget.color.format
+        text:
+          type: string
+          title: text
+          description: |
+            widget.color.format
+      title: WidgetPalette
+      additionalProperties: false
+      description: 'WidgetPalette is the colors of one scheme as #rrggbb; an empty color is the recommended one.'
+    widget.v1.WidgetSide:
+      type: string
+      title: WidgetSide
+      enum:
+        - WIDGET_SIDE_UNSPECIFIED
+        - WIDGET_SIDE_LEFT
+        - WIDGET_SIDE_RIGHT
+      description: WidgetSide is the page edge the launcher and panel sit on; unspecified is the recommended side.
+    widget.v1.WidgetTexts:
+      type: object
+      properties:
+        title:
+          type: string
+          title: title
+          maxLength: 40
+        greeting:
+          type: string
+          title: greeting
+          maxLength: 80
+        lead:
+          type: string
+          title: lead
+          maxLength: 120
+        suggestions:
+          type: array
+          items:
+            type: string
+            maxLength: 80
+            minLength: 1
+          title: suggestions
+          maxItems: 4
+      title: WidgetTexts
+      additionalProperties: false
+      description: WidgetTexts is the copy of one language; an empty field is the widget's own text.
+    widget.v1.WidgetTheme:
+      type: object
+      properties:
+        light:
+          title: light
+          $ref: '#/components/schemas/widget.v1.WidgetPalette'
+        dark:
+          title: dark
+          $ref: '#/components/schemas/widget.v1.WidgetPalette'
+        radius:
+          type:
+            - integer
+            - "null"
+          title: radius
+          maximum: 24
+          minimum: 0
+          format: int32
+        font:
+          title: font
+          $ref: '#/components/schemas/widget.v1.WidgetFont'
+      title: WidgetTheme
+      additionalProperties: false
+      description: WidgetTheme is the widget's colors and shape.
+security: []
+tags:
+  - name: widget.v1.WidgetService
+    description: WidgetService manages the chat widget that puts an agent on a website; an agent has at most one widget. Every id is a public id.

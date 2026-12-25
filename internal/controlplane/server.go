@@ -30,6 +30,7 @@ import (
 	threadv1connect "altalune.id/oagent/gen/go/thread/v1/threadv1connect"
 	webhookv1connect "altalune.id/oagent/gen/go/webhook/v1/webhookv1connect"
 	"altalune.id/oagent/gen/go/webtool/v1/webtoolv1connect"
+	"altalune.id/oagent/gen/go/widget/v1/widgetv1connect"
 	"altalune.id/oagent/internal/admin"
 	"altalune.id/oagent/internal/agent"
 	"altalune.id/oagent/internal/apikey"
@@ -52,6 +53,7 @@ import (
 	"altalune.id/oagent/internal/user"
 	"altalune.id/oagent/internal/webhook"
 	"altalune.id/oagent/internal/webtool"
+	"altalune.id/oagent/internal/widget"
 )
 
 // Options configures the optional parts of the controlplane surface.
@@ -99,6 +101,9 @@ type Services struct {
 	Auth          *auth.Service
 	Admin         *admin.Service
 	Refs          Refs
+	// Widgets, with its agent lookup, serves the widget API.
+	Widgets      *widget.Service
+	WidgetAgents widget.Agents
 	// Passwords is true when console password sign-in is on.
 	Passwords bool
 }
@@ -114,6 +119,7 @@ type Refs interface {
 	mcpserver.Refs
 	knowledge.Refs
 	memory.Refs
+	widget.Refs
 	channel.Refs
 	enduser.Refs
 	run.Refs
@@ -148,6 +154,7 @@ type Server struct {
 	ChannelSvc       *channel.ChannelService
 	EndUserSvc       *enduser.EndUserService
 	MemorySvc        *memory.MemoryService
+	WidgetSvc        *widget.WidgetService
 	ApprovalSvc      *approval.ApprovalService
 	ThreadSvc        *run.ThreadService
 	AdminSvc         *admin.ControlPlane
@@ -209,6 +216,9 @@ func New(svcs Services, unexpected apperror.UnexpectedFunc, opts Options) *Serve
 	}
 	if svcs.People != nil && svcs.PeopleActivity != nil {
 		s.EndUserSvc = enduser.NewControlPlane(svcs.People, svcs.Refs, svcs.PeopleActivity)
+	}
+	if svcs.Widgets != nil && svcs.WidgetAgents != nil {
+		s.WidgetSvc = widget.NewControlPlane(svcs.Widgets, svcs.WidgetAgents, svcs.Refs)
 	}
 	if svcs.Memory != nil {
 		s.MemorySvc = memory.NewControlPlane(svcs.Memory, svcs.Refs)
@@ -285,6 +295,10 @@ func (s *Server) Handler(basePath string) http.Handler {
 	if s.MemorySvc != nil {
 		memoryPath, memoryHandler := memoryv1connect.NewMemoryServiceHandler(s.MemorySvc, s.handlerOptions()...)
 		inner.Handle(memoryPath, memoryHandler)
+	}
+	if s.WidgetSvc != nil {
+		widgetPath, widgetHandler := widgetv1connect.NewWidgetServiceHandler(s.WidgetSvc, s.handlerOptions()...)
+		inner.Handle(widgetPath, widgetHandler)
 	}
 	if s.ApprovalSvc != nil {
 		approvalPath, approvalHandler := approvalv1connect.NewApprovalServiceHandler(s.ApprovalSvc, s.handlerOptions()...)

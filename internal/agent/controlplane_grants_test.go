@@ -258,8 +258,9 @@ func (f *cpGrants) withTools(tools ...*agentv1.AgentTool) *agentv1.AgentConfig {
 
 func TestAgentService_DraftWideningABoundServerNeedsReachAndScope(t *testing.T) {
 	for name, tools := range map[string][]*agentv1.AgentTool{
-		"a new tool":   {{Name: "record_expense", RequireApproval: true}, {Name: "list_wallets"}, {Name: "delete_tx"}},
-		"approval off": {{Name: "record_expense"}, {Name: "list_wallets"}},
+		"a new tool":       {{Name: "record_expense", RequireApproval: true}, {Name: "list_wallets"}, {Name: "delete_tx"}},
+		"approval off":     {{Name: "record_expense"}, {Name: "list_wallets"}},
+		"open to visitors": {{Name: "record_expense", RequireApproval: true}, {Name: "list_wallets", Visitors: true}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := newCPGrants(t)

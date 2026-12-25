@@ -85,3 +85,10 @@ describe('approval from the wire', () => {
     expect(toApprovalItem(create(ApprovalSchema, { id: 'x', status: 'expired', channel: 'odd' }), agents).channel).toBe('console');
   });
 });
+
+describe('widget approvals', () => {
+  it('keeps the widget channel and where it was decided', () => {
+    const item = toApprovalItem(create(ApprovalSchema, { id: 'Ap3', status: 'approved', channel: 'widget', decidedVia: 'widget' }), () => undefined);
+    expect([item.channel, item.approval.decidedVia]).toEqual(['widget', { channel: 'widget' }]);
+  });
+});

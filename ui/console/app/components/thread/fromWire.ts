@@ -22,7 +22,7 @@ const statuses: Record<RunStatusPB, RunStatus | undefined> = {
   [RunStatusPB.EXPIRED]: 'expired',
 };
 
-const kinds: Record<string, ThreadKind> = { dm: 'whatsapp_dm', group: 'whatsapp_group', api: 'api', try: 'try' };
+const kinds: Record<string, ThreadKind> = { dm: 'whatsapp_dm', group: 'whatsapp_group', api: 'api', try: 'try', widget: 'widget', openai: 'openai' };
 
 // skipReason maps why no turn took a channel message; a reason this console doesn't know yet still shows as skipped.
 export function skipReason(reason: string): SkipReason | undefined {

@@ -54,6 +54,16 @@ var unruled = map[string]string{
 	"mcpserver.v1.CreateMcpServerRequest.trusted":           "a bool; true lets read-only hints skip approval",
 	"mcpserver.v1.UpdateMcpServerRequest.trusted":           "a bool; true lets read-only hints skip approval",
 	"memory.v1.CreateMemoryStoreRequest.remember_api_users": "a bool; true lets agents remember named API users",
+	"widget.v1.CreateWidgetRequest.enabled":                 "a bool; true needs a signing secret (WGT006)",
+	"widget.v1.CreateWidgetRequest.allow_anonymous":         "a bool; true needs a daily cap and a cost limit (WGT007)",
+	"widget.v1.CreateWidgetRequest.allow_signed":            "a bool",
+	"widget.v1.CreateWidgetRequest.direct_link":             "a bool",
+	"widget.v1.CreateWidgetRequest.config":                  "an optional message; its fields carry rules",
+	"widget.v1.UpdateWidgetRequest.enabled":                 "a bool; true needs a signing secret (WGT006)",
+	"widget.v1.UpdateWidgetRequest.allow_anonymous":         "a bool; true needs a daily cap and a cost limit (WGT007)",
+	"widget.v1.UpdateWidgetRequest.allow_signed":            "a bool",
+	"widget.v1.UpdateWidgetRequest.direct_link":             "a bool",
+	"widget.v1.UpdateWidgetRequest.config":                  "an optional message; its fields carry rules",
 	"webhook.v1.ListWebhookDeliveriesRequest.limit":         "any int32 works today: clamped to 1..50",
 }
 

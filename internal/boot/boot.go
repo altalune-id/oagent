@@ -127,6 +127,7 @@ func Boot(ctx context.Context, cfg config.Config, log *slog.Logger, opts ...Opti
 	svcs.RunStore, svcs.Runs, svcs.RunTurns, svcs.RunKicker = runs.store, runs.svc, runs.runner, runs.kicker
 	svcs.EndUsers.WithForgetters(svcs.Memory, svcs.Runs)
 	svcs.RuntimeReady = runs.ready
+	svcs.RunRate, svcs.RunPruner = runs.rate, runs.pruner
 	if err := k.Queue.Declare(queueJobs(), queueBroadcasts()); err != nil {
 		return nil, fmt.Errorf("boot: declare queue jobs: %w", err)
 	}

@@ -96,7 +96,7 @@ func (m *memStack) person(t *testing.T) uuid.UUID {
 
 func (m *memStack) apiThread(t *testing.T, agentID, actor uuid.UUID) uuid.UUID {
 	t.Helper()
-	th, err := m.store.UpsertAPIThread(in(m.s.org), m.s.project, agentID, uuid.NewString(), actor)
+	th, err := m.store.UpsertThread(in(m.s.org), run.ThreadScope{Kind: run.ThreadKindAPI}, m.s.project, agentID, uuid.NewString(), actor)
 	require.NoError(t, err)
 	return th.ID
 }
@@ -151,9 +151,9 @@ func TestMemory_TwoPeopleNeverSeeEachOther(t *testing.T) {
 func TestMemory_AnotherPersonsThreadIsRefused(t *testing.T) {
 	m := newMemStack(t)
 	a, b := m.person(t), m.person(t)
-	th, err := m.store.UpsertAPIThread(in(m.s.org), m.s.project, m.s.agent, "a-thread", a)
+	th, err := m.store.UpsertThread(in(m.s.org), run.ThreadScope{Kind: run.ThreadKindAPI}, m.s.project, m.s.agent, "a-thread", a)
 	require.NoError(t, err)
-	_, err = m.store.UpsertAPIThread(in(m.s.org), m.s.project, m.s.agent, "a-thread", b)
+	_, err = m.store.UpsertThread(in(m.s.org), run.ThreadScope{Kind: run.ThreadKindAPI}, m.s.project, m.s.agent, "a-thread", b)
 	var mismatch *run.ThreadActorMismatchError
 	require.ErrorAs(t, err, &mismatch, "B cannot post to A's thread, so no run and no recall")
 	assert.Zero(t, m.count(t, `SELECT count(*) FROM `+m.schema+`.runs WHERE thread_id = $1`, th.ID))

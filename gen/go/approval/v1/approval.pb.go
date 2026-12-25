@@ -35,7 +35,7 @@ type Approval struct {
 	RunId     string                 `protobuf:"bytes,5,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
 	// status is pending, approved, rejected or expired.
 	Status string `protobuf:"bytes,6,opt,name=status,proto3" json:"status,omitempty"`
-	// channel is whatsapp, api or console.
+	// channel is whatsapp, api, console or widget.
 	Channel            string   `protobuf:"bytes,7,opt,name=channel,proto3" json:"channel,omitempty"`
 	Tools              []string `protobuf:"bytes,8,rep,name=tools,proto3" json:"tools,omitempty"`
 	Preview            string   `protobuf:"bytes,9,opt,name=preview,proto3" json:"preview,omitempty"`
@@ -49,7 +49,7 @@ type Approval struct {
 	CreatedAt      *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	ExpiresAt      *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	DecidedAt      *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=decided_at,json=decidedAt,proto3" json:"decided_at,omitempty"`
-	// decided_via is where the decision came from: console, mcp, whatsapp or api; empty while pending and for an expiry.
+	// decided_via is where the decision came from: console, mcp, whatsapp, api or widget; empty while pending and for an expiry.
 	DecidedVia    string `protobuf:"bytes,18,opt,name=decided_via,json=decidedVia,proto3" json:"decided_via,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

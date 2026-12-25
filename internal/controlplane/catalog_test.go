@@ -51,6 +51,7 @@ import (
 	"altalune.id/oagent/internal/user"
 	"altalune.id/oagent/internal/webhook"
 	"altalune.id/oagent/internal/webtool"
+	"altalune.id/oagent/internal/widget"
 	"altalune.id/oagent/password"
 	"altalune.id/oagent/scope"
 )
@@ -248,6 +249,18 @@ func samples() []error {
 		&enduser.InvalidIdentityError{Reason: enduser.IdentityKind},
 		&run.NotFoundError{ID: "r"},
 		&run.RateLimitedError{},
+		&run.DailyCapError{},
+		&widget.NotFoundError{},
+		&widget.AlreadyExistsError{},
+		&widget.InvalidOriginError{Origin: "http://a.com", Reason: widget.OriginHTTPSRequired},
+		&widget.InvalidOriginError{Origin: "*", Reason: widget.OriginFormat},
+		&widget.InvalidLinkError{Field: widget.LinkPrivacy},
+		&widget.InvalidLinkError{Field: widget.LinkContact},
+		&widget.InvalidLinkError{Field: widget.LinkSignIn},
+		&widget.InvalidLinkError{Field: widget.LinkLogo},
+		&widget.SigningSecretUnsetError{},
+		&widget.CostLimitRequiredError{Reason: widget.CostNotPublished},
+		&widget.CostLimitRequiredError{Reason: widget.CostNoLimit},
 		&run.RuntimeUnavailableError{},
 		&run.TimedOutError{},
 		&run.AttemptsExhaustedError{Attempts: 3},

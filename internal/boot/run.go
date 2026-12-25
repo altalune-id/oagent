@@ -30,19 +30,23 @@ type runParts struct {
 	runner *run.Runner
 	kicker run.Kicker
 	ready  bool
+	rate   run.RateCap
+	pruner run.Pruner
 }
 
 func buildRun(k kernel.Kernel, cfg config.Config, s *Services, limiter ratelimit.Limiter, log *slog.Logger) (runParts, error) {
 	store := run.NewStore(k.Pool, cfg.Postgres.Schema, cfg.Postgres.TablePrefix).
 		WithMaxConcurrentPerProject(cfg.Run.MaxConcurrentPerProject).
-		WithMaxMessageAge(cfg.Channel.MaxMessageAge)
+		WithMaxMessageAge(cfg.Channel.MaxMessageAge).
+		WithMeter(k.Meter)
+	rate := run.RateCap{Limiter: limiter, PerMinute: cfg.Run.MaxPerMinutePerProject}.WithMeter(k.Meter)
 	svc := run.NewService(store, db.NewTransactor(k.Pool), k.Reporter.Unexpected).
 		WithAgents(runAgents{store: s.AgentStore, agents: s.Agents}).
 		WithProviders(runProviders{providers: s.ModelProviders}).
 		WithMCPServers(runServers{servers: s.MCPServers}).
 		WithSnapshots(snapshotstore.NewPostgres(k.Pool, cfg.Postgres.Schema, cfg.Postgres.TablePrefix)).
 		WithPublisher(s.Webhooks).
-		WithRateCap(run.RateCap{Limiter: limiter, PerMinute: cfg.Run.MaxPerMinutePerProject}).
+		WithRateCap(rate).
 		WithTurnTimeout(cfg.Run.TurnTimeout).
 		WithMaxAttempts(cfg.Run.MaxAttempts).
 		WithApprovals(runApprovals{svcs: s}).
@@ -80,7 +84,7 @@ func buildRun(k kernel.Kernel, cfg config.Config, s *Services, limiter ratelimit
 	}
 	kicker := run.NewKicker(k.Queue, cfg.Queue.Enabled, runner)
 	runner.WithKicker(kicker)
-	return runParts{store: store, svc: svc, runner: runner, kicker: kicker, ready: rt != nil}, nil
+	return runParts{store: store, svc: svc, runner: runner, kicker: kicker, ready: rt != nil, rate: rate, pruner: store}, nil
 }
 
 func buildRuntime(c config.RuntimeConfig) (runtime.Runtime, error) {
@@ -159,7 +163,7 @@ func (a runAgents) pinned(ctx context.Context, v *agent.Version) (*run.AgentVers
 	for _, g := range c.MCPServers {
 		grant := run.MCPGrant{ServerID: g.ServerID}
 		for _, t := range g.Tools {
-			tool := run.ToolGrant{Name: t.Name, RequireApproval: t.RequireApproval}
+			tool := run.ToolGrant{Name: t.Name, RequireApproval: t.RequireApproval, Visitors: t.Visitors}
 			if len(t.FreeWhen) > 0 {
 				tool.FreeWhen, _ = json.Marshal(t.FreeWhen)
 			}

@@ -254,12 +254,13 @@ func (s *postgresStore) claim(ctx context.Context, threadID uuid.UUID, token str
 	}
 	tx, _ := db.CurrentTx(ctx)
 	t := s.threads
-	head := postgres.SELECT(t.ProjectID, t.LeaseUntil.GT(postgres.NOW()).AS("thread.live")).FROM(t).
+	head := postgres.SELECT(t.ProjectID, t.Visitor, t.LeaseUntil.GT(postgres.NOW()).AS("thread.live")).FROM(t).
 		WHERE(t.ID.EQ(postgres.UUID(threadID)).AND(t.OrgID.EQ(postgres.UUID(tc.OrgID)))).
 		FOR(postgres.UPDATE())
 	var row struct {
 		ProjectID uuid.UUID `alias:"threads.project_id"`
 		Live      *bool     `alias:"thread.live"`
+		Visitor   *string   `alias:"threads.visitor"`
 	}
 	if err := head.QueryContext(ctx, tx, &row); err != nil {
 		if db.IsNoRows(err) {
@@ -273,15 +274,21 @@ func (s *postgresStore) claim(ctx context.Context, threadID uuid.UUID, token str
 	if err := db.LockInTx(ctx, "run-project:"+row.ProjectID.String()); err != nil {
 		return LeaseLive, err
 	}
-	live := postgres.SELECT(postgres.COUNT(t.ID).AS("live.count")).FROM(t).
+	anonymous := postgres.CASE().WHEN(t.Visitor.EQ(postgres.String(VisitorAnonymous))).THEN(t.ID)
+	live := postgres.SELECT(postgres.COUNT(t.ID).AS("live.count"), postgres.COUNT(anonymous).AS("live.anonymous")).FROM(t).
 		WHERE(t.ProjectID.EQ(postgres.UUID(row.ProjectID)).AND(t.LeaseUntil.GT(postgres.NOW())))
-	var count struct {
-		Count int `alias:"live.count"`
+	var held struct {
+		Count     int `alias:"live.count"`
+		Anonymous int `alias:"live.anonymous"`
 	}
-	if err := live.QueryContext(ctx, tx, &count); err != nil {
+	if err := live.QueryContext(ctx, tx, &held); err != nil {
 		return LeaseLive, fmt.Errorf("run.postgres: Claim: count leases: %w", err)
 	}
-	if count.Count >= s.maxPerProject {
+	if held.Count >= s.maxPerProject {
+		return ProjectBusy, nil
+	}
+	if deref(row.Visitor) == VisitorAnonymous && held.Anonymous >= anonymousShare(s.maxPerProject) {
+		count(ctx, s.busyRefused)
 		return ProjectBusy, nil
 	}
 	stmt := t.UPDATE(t.LeaseOwner, t.LeaseUntil, t.UpdatedAt).
@@ -295,7 +302,7 @@ func (s *postgresStore) claim(ctx context.Context, threadID uuid.UUID, token str
 
 // ClaimAndAppend claims the thread and adds m as pending in one transaction; anything but Claimed stores nothing.
 func (s *postgresStore) ClaimAndAppend(
-	ctx context.Context, threadID uuid.UUID, token string, ttl time.Duration, m Message,
+	ctx context.Context, threadID uuid.UUID, token string, ttl time.Duration, m Message, quota *RunQuota,
 ) (ClaimResult, int64, error) {
 	tc, err := tenant.From(ctx)
 	if err != nil {
@@ -320,6 +327,10 @@ func (s *postgresStore) ClaimAndAppend(
 				return &DuplicateMessageError{Seq: known.Seq}
 			}
 		}
+		// NOTE: counted after the idempotency check, so a repeated key counts once; a refusal rolls back the lease too.
+		if err := s.spend(ctx, tx, tc.OrgID, threadID, quota); err != nil {
+			return err
+		}
 		m.Status, m.RunID = MessagePending, nil
 		added, err := s.insertMessages(ctx, tx, threadID, th, []Message{m})
 		if err != nil {
@@ -332,9 +343,44 @@ func (s *postgresStore) ClaimAndAppend(
 		return nil
 	})
 	if err != nil {
+		if IsDailyCapError(err) {
+			count(ctx, s.capRefused)
+		}
 		return LeaseLive, 0, err
 	}
 	return result, seq, nil
+}
+
+func (s *postgresStore) spend(ctx context.Context, tx *sql.Tx, orgID, threadID uuid.UUID, quota *RunQuota) error {
+	if quota == nil {
+		return nil
+	}
+	w, t := s.daily, s.threads
+	if quota.Cap > 0 {
+		today := postgres.SELECT(
+			t.OrgID, t.ProjectID, postgres.UUID(quota.WidgetID), postgres.Raw("(now() AT TIME ZONE 'UTC')::date"), postgres.Int(1),
+		).FROM(t).WHERE(t.ID.EQ(postgres.UUID(threadID)).AND(t.OrgID.EQ(postgres.UUID(orgID))))
+		n, err := rowsOf(w.INSERT(w.OrgID, w.ProjectID, w.WidgetID, w.Day, w.Runs).QUERY(today).
+			ON_CONFLICT(w.WidgetID, w.Day).
+			DO_UPDATE(postgres.SET(w.Runs.SET(w.Runs.ADD(postgres.Int(1)))).WHERE(w.Runs.LT(postgres.Int(int64(quota.Cap))))).
+			ExecContext(ctx, tx))
+		if err != nil {
+			return fmt.Errorf("run.postgres: daily cap: %w", err)
+		}
+		if n > 0 {
+			return nil
+		}
+	}
+	var wait struct {
+		Seconds float64 `alias:"wait.seconds"`
+	}
+	stmt := postgres.RawStatement(
+		`SELECT EXTRACT(EPOCH FROM date_trunc('day', now() AT TIME ZONE 'UTC') + interval '1 day' - (now() AT TIME ZONE 'UTC'))::float8
+			AS "wait.seconds"`)
+	if err := stmt.QueryContext(ctx, tx, &wait); err != nil {
+		return fmt.Errorf("run.postgres: daily cap reset: %w", err)
+	}
+	return &DailyCapError{RetryAfter: time.Duration(wait.Seconds * float64(time.Second))}
 }
 
 func (s *postgresStore) messageByExternalID(
@@ -357,27 +403,18 @@ func (s *postgresStore) messageByExternalID(
 	return &msg, nil
 }
 
-// UpsertAPIThread returns agentID's API thread keyed externalKey, created bound to actor; another actor is a *ThreadActorMismatchError.
-func (s *postgresStore) UpsertAPIThread(
-	ctx context.Context, projectID, agentID uuid.UUID, externalKey string, actor uuid.UUID,
+// UpsertThread implements Store.
+func (s *postgresStore) UpsertThread(
+	ctx context.Context, scope ThreadScope, projectID, agentID uuid.UUID, externalKey string, actor uuid.UUID,
 ) (*Thread, error) {
-	return s.upsertBoundThread(ctx, threadKindAPI, projectID, agentID, externalKey, actor)
+	return s.upsertBoundThread(ctx, scope, projectID, agentID, externalKey, actor)
 }
 
-// UpsertTryThread returns agentID's Try it thread keyed externalKey, created bound to actor; another actor is a *ThreadActorMismatchError.
-func (s *postgresStore) UpsertTryThread(
-	ctx context.Context, projectID, agentID uuid.UUID, externalKey string, actor uuid.UUID,
-) (*Thread, error) {
-	return s.upsertBoundThread(ctx, threadKindTry, projectID, agentID, externalKey, actor)
-}
-
-// NOTE: literals; as a parameter the kind stops matching the partial index once Postgres tries a generic plan.
-//
-//nolint:gochecknoglobals // read-only table.
-var keyedKinds = map[string]string{threadKindAPI: "kind = 'api'", threadKindTry: "kind = 'try'"}
+//nolint:gochecknoglobals // the predicates of the partial unique indexes on threads.
+var keyedKinds = map[string]string{ThreadKindAPI: "kind = 'api'", ThreadKindTry: "kind = 'try'", ThreadKindWidget: "kind = 'widget'"}
 
 func (s *postgresStore) upsertBoundThread(
-	ctx context.Context, kind string, projectID, agentID uuid.UUID, externalKey string, actor uuid.UUID,
+	ctx context.Context, scope ThreadScope, projectID, agentID uuid.UUID, externalKey string, actor uuid.UUID,
 ) (*Thread, error) {
 	tc, err := tenant.From(ctx)
 	if err != nil {
@@ -386,18 +423,37 @@ func (s *postgresStore) upsertBoundThread(
 	if actor == uuid.Nil {
 		return nil, errNoActor
 	}
+	kind := scope.Kind
 	var th *Thread
 	err = db.NewTransactor(s.pool).RunInTx(ctx, func(ctx context.Context) error {
 		tx, _ := db.CurrentTx(ctx)
 		t := s.threads
 		now := time.Now().UTC()
-		insert := t.INSERT(t.ID, t.PublicID, t.OrgID, t.ProjectID, t.AgentID, t.Kind, t.ExternalKey, t.ActorEndUserID, t.CreatedAt, t.UpdatedAt).
-			VALUES(uuid.Must(uuid.NewV7()), nanoid.MustNew(21), tc.OrgID, projectID, agentID, kind, externalKey, actor, now, now).
-			ON_CONFLICT(t.AgentID, t.ExternalKey).WHERE(postgres.RawBool(keyedKinds[kind])).DO_NOTHING()
-		if _, err := insert.ExecContext(ctx, tx); err != nil {
+		columns := t.INSERT(
+			t.ID, t.PublicID, t.OrgID, t.ProjectID, t.AgentID, t.Kind, t.ExternalKey, t.ActorEndUserID, t.WidgetID, t.Visitor,
+			t.CreatedAt, t.UpdatedAt,
+		)
+		widget := postgres.NULL
+		if scope.Kind == ThreadKindWidget {
+			widget = postgres.UUID(scope.WidgetID)
+		}
+		insert := columns.VALUES(
+			uuid.Must(uuid.NewV7()), nanoid.MustNew(21), tc.OrgID, projectID, agentID, kind, externalKey, actor, widget,
+			textOrNull(scope.Visitor), now, now,
+		)
+		// NOTE: the partial index predicate is a literal; bound as a parameter it stops matching once Postgres plans the statement generically.
+		ofKind, ok := keyedKinds[kind]
+		if !ok {
+			return fmt.Errorf("run.postgres: upsert thread: kind %q has no key index", kind)
+		}
+		onKey := insert.ON_CONFLICT(t.AgentID, t.ExternalKey)
+		if scope.Kind == ThreadKindWidget {
+			onKey = insert.ON_CONFLICT(t.WidgetID, t.ActorEndUserID, t.ExternalKey)
+		}
+		if _, err := onKey.WHERE(postgres.RawBool(ofKind)).DO_NOTHING().ExecContext(ctx, tx); err != nil {
 			return fmt.Errorf("run.postgres: upsert %s thread: %w", kind, err)
 		}
-		th, err = s.threadByExternalKey(ctx, tx, kind, tc.OrgID, agentID, externalKey)
+		th, err = s.threadByExternalKey(ctx, tx, scope, tc.OrgID, agentID, externalKey, actor)
 		return err
 	})
 	if err != nil {
