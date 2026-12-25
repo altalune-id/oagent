@@ -2,7 +2,7 @@ import type { Model, ModelStreamEvent } from '@strands-agents/sdk';
 import type { TurnRequest } from '../contract/index.ts';
 import type { Models } from '../models/index.ts';
 import type { Step } from '../test/scripted-model.ts';
-import { Agent, FunctionTool, Message, TextBlock } from '@strands-agents/sdk';
+import { Agent, FunctionTool, ImageBlock, Message, TextBlock } from '@strands-agents/sdk';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ModelProvider } from '../contract/index.ts';
@@ -55,6 +55,25 @@ describe('helperModel', () => {
     helperModel(request, models, emptyUsage(), 1500);
     expect(models.model).toHaveBeenLastCalledWith(request.ids.project, { ...helperSpec, maxTokens: 1500 }, request.agent.temperature);
     expect(models.model.mock.calls[0]![1]).toEqual(helperSpec);
+  });
+
+  it('counts the input of a call cancelled before any text', async () => {
+    const { models, request, usage } = setup([{ hang: true }]);
+    await expect(drain(helperModel(request, models, usage, 1500, 20).stream(ask()))).rejects.toThrow('aborted');
+    expect(usage.helper?.inputTokens).toBeGreaterThan(0);
+  });
+
+  it('does not count a photo as text when a call is cancelled', async () => {
+    const { models, request, usage } = setup([{ hang: true }]);
+    const photo = new Message({ role: 'user', content: [new ImageBlock({ format: 'png', source: { bytes: new Uint8Array(400_000) } })] });
+    await expect(drain(helperModel(request, models, usage, 1500, 20).stream([photo]))).rejects.toThrow('aborted');
+    expect(usage.helper?.inputTokens).toBeLessThan(1000);
+  });
+
+  it('cancels a call that outlives its time limit', async () => {
+    const { models, request, usage } = setup([{ text: ['part'], hang: true }]);
+    await expect(drain(helperModel(request, models, usage, 1500, 20).stream(ask()))).rejects.toThrow('aborted');
+    expect(usage.helper?.inputTokens).toBeGreaterThan(0);
   });
 
   it('falls back to the main model spec', () => {

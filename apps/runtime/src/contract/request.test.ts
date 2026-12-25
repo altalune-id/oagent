@@ -36,6 +36,12 @@ describe('validateRequest', () => {
     expect(validateRequest(req)).toEqual({ ok: false, fields: ['agent.model.provider'] });
   });
 
+  it('takes summarize as an optional flag', () => {
+    const on = validateRequest({ ...golden('plain_reply.request.json'), summarize: true });
+    expect(on.ok && on.request.summarize).toBe(true);
+    expect(validateRequest({ ...golden('plain_reply.request.json'), summarize: 'yes' })).toEqual({ ok: false, fields: ['summarize'] });
+  });
+
   it('refuses an unknown top-level field', () => {
     const result = validateRequest({ ...golden('plain_reply.request.json'), extra: true });
     expect(result).toEqual({ ok: false, fields: ['extra'] });

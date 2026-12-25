@@ -160,6 +160,7 @@ const TurnRequestShape = z.strictObject({
   memory: z.strictObject({ facts: z.array(MemoryFactSchema).max(MAX_MEMORY_FACTS), extract: z.enum(MemoryExtract) }).optional(),
   guardrails: z.strictObject({ keyPrefix: z.string().regex(/^[\w-]{1,32}$/).optional() }).optional(),
   web: WebSpec.optional(),
+  summarize: z.boolean().optional(),
 });
 
 function isJsonObjectText(text: string): boolean {

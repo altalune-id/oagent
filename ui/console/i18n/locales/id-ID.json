@@ -637,7 +637,7 @@
   "configure.helper_model": "Model pembantu",
   "configure.helper_same": "Sama dengan model utama",
   "configure.helper_uses": "Memakai model utama, {model}.",
-  "configure.helper_hint": "Mengerjakan tugas latar setelah balasan, seperti mencatat fakta tentang orang itu. Model yang lebih kecil lebih murah.",
+  "configure.helper_hint": "Mengerjakan tugas latar, seperti mencatat fakta tentang orang itu dan merangkum obrolan panjang. Model yang lebih kecil lebih murah.",
   "configure.memory_knowledge": "Memori dan pengetahuan",
   "configure.memory": "Ingat orang",
   "configure.memory_hint": "Setelah percakapan langsung, mencatat fakta yang dibagikan orang itu dan memakainya di percakapan agen ini berikutnya dengan orang tersebut. Tidak dipakai di grup, Coba, atau pengunjung widget web anonim. Mematikannya tetap menyimpan fakta; hapus di halaman orang itu. Sebutkan di pemberitahuan privasi bahwa agen ini mengingat yang mereka bagikan.",

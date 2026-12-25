@@ -36,7 +36,7 @@ A driver is one `Backend` value, one package, one enabled flag, one migration th
 
 ### Plan
 
-- [ ] `Extracts()` says whether the driver extracts facts from user texts itself; true makes every leg on its stores send `userTexts` and pins no helper prices.
+- [ ] `Extracts()` says whether the driver extracts facts from user texts itself; true makes every leg on its stores send `userTexts`.
 - [ ] Isolation is the contract: a fact is visible only to the scope that recorded it. Never key a fact on a thread, a phone number, a name or any value a client sends.
 - [ ] The driver's fact ids and paging tokens are opaque to oagent: ids match `^[A-Za-z0-9_-]{1,128}$`, tokens are at most 4096 bytes.
 - [ ] A driver whose flag goes off is no longer built, so its stores answer `MEM006` and their facts cannot be erased until it is on again.

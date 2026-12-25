@@ -83,7 +83,7 @@ func TestRun_MemorySentOnAnEligibleLeg(t *testing.T) {
 	assert.Equal(t, int64(150_000), *r.Prices.HelperInput, "the helper model's prices are pinned at run open")
 }
 
-func TestRun_NoMemoryNoNewFields(t *testing.T) {
+func TestRun_NoMemoryNoMemoryFields(t *testing.T) {
 	f := newMemSvc(t)
 	f.version.MemoryStoreID = uuid.Nil
 	f.version.MaxCostCents = 50
@@ -92,10 +92,8 @@ func TestRun_NoMemoryNoNewFields(t *testing.T) {
 	req := f.rt.LastRequest()
 	assert.Nil(t, req.Memory)
 	assert.Nil(t, req.Guardrails)
-	assert.Nil(t, req.Agent.HelperModel)
-	assert.Nil(t, req.Limits.Budget.HelperPrices)
 	assert.Empty(t, f.mem.Recalled)
-	assert.Nil(t, r.Prices.HelperInput, "no helper prices without memory")
+	assert.NotNil(t, r.Prices.HelperInput, "a chat pins the helper without memory too: it summarizes")
 }
 
 func TestRun_MemoryLegEligibility(t *testing.T) {
@@ -166,15 +164,13 @@ func TestRun_HelperPrices(t *testing.T) {
 		assert.Equal(t, runtime.ExtractFacts, req.Memory.Extract)
 		assert.Nil(t, req.Agent.HelperModel, "the runtime uses the main model")
 	})
-	t.Run("a store that extracts pins none and sends user texts", func(t *testing.T) {
+	t.Run("a store that extracts sends user texts", func(t *testing.T) {
 		f := newMemSvc(t)
 		f.mem.ExtractsFacts = true
 		f.speak(t, f.person, "hello")
 		r := f.execute(t, fakes.RuntimeReply{Stream: stream(t, "plain_reply")})
-		assert.Nil(t, r.Prices.HelperInput)
-		req := f.rt.LastRequest()
-		assert.Equal(t, runtime.ExtractUserTexts, req.Memory.Extract)
-		assert.Nil(t, req.Agent.HelperModel)
+		assert.Equal(t, int64(150_000), *r.Prices.HelperInput)
+		assert.Equal(t, runtime.ExtractUserTexts, f.rt.LastRequest().Memory.Extract)
 	})
 }
 
@@ -326,14 +322,11 @@ func TestRun_AStoreThatExtractsGetsTheUserTexts(t *testing.T) {
 	store := memorytest.NewFake(memorytest.Extracting())
 	f.svc.WithMemory(storeMemory{store: store}, f.people)
 	f.speak(t, f.person, "my number is 0812 3456 7891, call after 6")
-	r := f.execute(t, fakes.RuntimeReply{Stream: stream(t, "memory_user_texts")})
+	f.execute(t, fakes.RuntimeReply{Stream: stream(t, "memory_user_texts")})
 
 	req := f.rt.LastRequest()
 	require.NotNil(t, req.Memory)
 	assert.Equal(t, runtime.ExtractUserTexts, req.Memory.Extract, "the store extracts, so the runtime sends the person's texts")
-	assert.Nil(t, req.Agent.HelperModel, "no helper runs")
-	assert.Nil(t, req.Limits.Budget.HelperPrices)
-	assert.Nil(t, r.Prices.HelperInput, "and no helper prices are pinned")
 
 	scope := memory.Scope{OrgID: f.org, ProjectID: f.project, StoreID: f.storeID, AgentID: f.agentID, EndUserID: f.person}
 	facts, _, _, err := store.List(f.ctx, scope, "", 10)
@@ -351,8 +344,6 @@ func TestRun_AnUnusableStoreGivesNoMemory(t *testing.T) {
 	assert.Equal(t, run.StatusCompleted, r.Status, "the turn still runs")
 	req := f.rt.LastRequest()
 	assert.Nil(t, req.Memory, "a gone store or a disabled backend fails closed")
-	assert.Nil(t, req.Agent.HelperModel)
-	assert.Nil(t, r.Prices.HelperInput, "no helper prices are pinned for a leg that cannot remember")
 	assert.Empty(t, f.mem.Recalled)
 	assert.Empty(t, f.mem.Records)
 	assert.Len(t, f.mem.Stores, 1, "the store is asked once per turn")

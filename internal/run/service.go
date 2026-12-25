@@ -460,7 +460,6 @@ func (s *Service) open(ctx context.Context, th *Thread, token string, obs Observ
 	if !t.version.Legacy {
 		if m, err := s.providers.ResolveModel(ctx, t.version.ProviderID, t.version.Model); err == nil {
 			t.model, t.run.Prices = m, s.pinWebSearch(ctx, t, s.pinTranscription(ctx, t, s.pinPrices(ctx, t, s.pinHelper(ctx, t, m.Prices))))
-			s.resolveHelper(ctx, t)
 		}
 	}
 	t.taken, err = s.store.StartRun(ctx, token, t.run)
@@ -663,6 +662,7 @@ func (s *Service) refusal(ctx context.Context, t *turn) (apperror.Code, error) {
 		return apperror.CodeModelProviderSecretRequired, nil
 	}
 	t.model = m
+	s.resolveHelper(ctx, t)
 	// SECURITY: anyone can be an anonymous visitor, so their run needs a cost cap.
 	if (v.MaxCostCents > 0 && t.run.Prices == nil) || (v.MaxCostCents <= 0 && t.thread.Visitor == VisitorAnonymous) {
 		return apperror.CodeAgentInvalidGrant, nil

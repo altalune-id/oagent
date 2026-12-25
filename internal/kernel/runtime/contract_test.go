@@ -432,6 +432,13 @@ func TestGoldens_MemoryRecallOnlyHasNoTerminalMemory(t *testing.T) {
 	assert.Nil(t, term.Usage.Helper, "and calls no helper")
 }
 
+func TestGoldens_SummarizeIsDecoded(t *testing.T) {
+	req, err := DecodeRequest(readGolden(t, "memory_extract.request.json"))
+	require.NoError(t, err)
+	assert.True(t, req.Summarize)
+	require.NotNil(t, req.Agent.HelperModel)
+}
+
 func TestDecode_TerminalWebSearchCalls(t *testing.T) {
 	ev, err := DecodeEvent(fmt.Appendf(nil, helperTerminal, `,"webSearchCalls":3`))
 	require.NoError(t, err)

@@ -118,10 +118,10 @@ func (s *Service) webHTTP(ctx context.Context, t *turn, hosts, headers []string)
 func (s *Service) helperUsable(t *turn) bool {
 	switch {
 	case t.run.Prices != nil && t.run.Prices.HelperInput == nil:
-		s.log.Debug("run: web fetch left out; the helper is unpriced", "run", t.run.PublicID)
+		s.log.Debug("run: no helper model; it is unpriced", "run", t.run.PublicID)
 		return false
 	case separateHelper(t.version) && t.helper == nil:
-		s.log.Debug("run: web fetch left out; the helper is unresolved", "run", t.run.PublicID)
+		s.log.Debug("run: no helper model; it is unresolved", "run", t.run.PublicID)
 		return false
 	}
 	return true
