@@ -58,7 +58,7 @@ data: {"type":"RUN_FINISHED","threadId":"conv-42","runId":"Rn5Q8wYk2HhT3mVz7XcLp
 ```
 
 - **Events:** `RUN_STARTED`, `TEXT_MESSAGE_START`/`CONTENT`/`END`, `TOOL_CALL_START`/`ARGS`/`END`, `TOOL_CALL_RESULT`, then `RUN_FINISHED` or `RUN_ERROR`.
-- **Ids:** `threadId` is always your own key, and `runId` is the run's public id.
+- **Ids:** `threadId` is always your own key, and `runId` is the run's public id. A `messageId` is unique in its thread; threads stored by an earlier runtime can repeat ids across turns.
 - **Heartbeat:** `: ping` comments keep the connection open, at least every 15 s.
 - **The last event is sent only once the run is stored.** `RUN_ERROR` carries `{message, code}` and no `runId`. Its `code` is:
   - `awaiting_approval`: the run waits on an approval, but its interrupt could not be read; reload the thread.

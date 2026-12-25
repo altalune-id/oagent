@@ -87,7 +87,8 @@ const cases: Record<string, Case> = {
 type Event = Record<string, unknown>;
 
 function normalize(events: Event[]): Event[] {
-  return events.filter(e => e.type !== 'OAGENT_HEARTBEAT').map((e) => {
+  const plain = JSON.parse(JSON.stringify(events).replace(/"msg_[0-9a-f]{12}_/g, '"msg_')) as Event[];
+  return plain.filter(e => e.type !== 'OAGENT_HEARTBEAT').map((e) => {
     if (e.type !== 'OAGENT_TERMINAL') {
       return e;
     }

@@ -119,8 +119,8 @@ describe('terminal', () => {
     expect(events.map(e => e.type)).toEqual(['RUN_STARTED', 'TEXT_MESSAGE_START', 'TEXT_MESSAGE_CONTENT', 'TEXT_MESSAGE_END', 'RUN_FINISHED', 'OAGENT_TERMINAL']);
     const terminal = events.at(-1)!;
     expect(terminal).toMatchObject({ status: 'limit_reached', stopReason: 'budget' });
-    expect((terminal.messagesAppended as { id: string }[]).map(m => m.id)).toEqual(['msg_user_1', 'msg_asst_1']);
-    expect(events[1]).toMatchObject({ messageId: 'msg_asst_1' });
+    expect((terminal.messagesAppended as { id: string }[]).map(m => m.id)).toEqual(['msg_user_1', events[1]!.messageId]);
+    expect(events[1]).toMatchObject({ messageId: expect.stringMatching(/^msg_[0-9a-f]{12}_asst_1$/) });
   });
 
   it('refuses an unloadable snapshot before any event', async () => {
@@ -167,11 +167,11 @@ describe('toAgUiMessages', () => {
       ] }),
       new Msg({ role: 'assistant', content: [new TextBlock('All set.')] }),
     ];
-    expect(toAgUiMessages(request, messages)).toEqual([
+    expect(toAgUiMessages(request, messages, 'a1')).toEqual([
       { id: 'msg_user_1', role: 'user', content: 'record lunch 25000 from cash' },
-      { id: 'msg_asst_1', role: 'assistant', content: 'On it.', toolCalls: [{ id: 'c1', type: 'function', function: { name: 'x', arguments: '{"a":1}' } }] },
-      { id: 'msg_tool_c1', role: 'tool', toolCallId: 'c1', content: 'done' },
-      { id: 'msg_asst_2', role: 'assistant', content: 'All set.' },
+      { id: 'msg_a1_asst_1', role: 'assistant', content: 'On it.', toolCalls: [{ id: 'c1', type: 'function', function: { name: 'x', arguments: '{"a":1}' } }] },
+      { id: 'msg_a1_tool_c1', role: 'tool', toolCallId: 'c1', content: 'done' },
+      { id: 'msg_a1_asst_2', role: 'assistant', content: 'All set.' },
     ]);
   });
 
@@ -182,7 +182,7 @@ describe('toAgUiMessages', () => {
         { type: 'image', source: { type: 'data', value: 'iVBORw0KGgo=', mimeType: 'image/png' } },
       ] } } as never;
     });
-    const out = toAgUiMessages(request, [new Msg({ role: 'user', content: [new TextBlock('my receipt')] })]);
+    const out = toAgUiMessages(request, [new Msg({ role: 'user', content: [new TextBlock('my receipt')] })], 'a1');
     expect(out).toEqual([{ id: 'msg_user_1', role: 'user', content: [{ type: 'text', text: 'my receipt' }, { type: 'text', text: '[image removed]' }] }]);
     expect(JSON.stringify(out)).not.toContain('iVBORw0KGgo=');
   });
