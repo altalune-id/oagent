@@ -140,7 +140,7 @@ func New(agent AgentRef, s Settings, now time.Time) (*Widget, error) {
 	if err != nil {
 		return nil, err
 	}
-	now = now.UTC()
+	now = now.UTC().Truncate(time.Microsecond)
 	w := &Widget{
 		ID: uuid.Must(uuid.NewV7()), PublicID: publicID,
 		OrgID: agent.OrgID, ProjectID: agent.ProjectID, AgentID: agent.ID, CreatedAt: now,
@@ -167,6 +167,6 @@ func (w *Widget) Update(s Settings, now time.Time) error {
 	}
 	s.AllowedOrigins = slices.Clone(s.AllowedOrigins)
 	w.Settings = s
-	w.UpdatedAt = now.UTC()
+	w.UpdatedAt = now.UTC().Truncate(time.Microsecond)
 	return nil
 }

@@ -22,6 +22,7 @@ import { RoleService } from '#gen/role/v1/role_pb';
 import { ThreadService } from '#gen/thread/v1/thread_pb';
 import { WebhookService } from '#gen/webhook/v1/webhook_pb';
 import { WebToolService } from '#gen/webtool/v1/webtool_pb';
+import { WidgetService } from '#gen/widget/v1/widget_pb';
 import { loginURL } from '~/lib/auth/urls';
 
 // One Connect transport for every client: same origin as the app and cookie-bearing. A 401 sends the
@@ -69,6 +70,7 @@ export default defineNuxtPlugin({
         knowledgeClient: createClient(KnowledgeService, transport),
         memoryClient: createClient(MemoryService, transport),
         webToolClient: createClient(WebToolService, transport),
+        widgetClient: createClient(WidgetService, transport),
         adminClient: createClient(AdminService, transport),
         authClient: createClient(AuthService, whoamiTransport),
       },

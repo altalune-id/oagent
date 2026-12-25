@@ -28,6 +28,22 @@ func IsAlreadyExistsError(err error) bool {
 	return ok
 }
 
+// StaleError reports a write refused because the widget changed after the caller read it.
+type StaleError struct{}
+
+func (*StaleError) Error() string { return "widget: changed since it was read" }
+
+// ToAppError maps StaleError to its own code.
+func (e *StaleError) ToAppError() *apperror.AppError {
+	return apperror.New(apperror.CodeWidgetStale, "The widget changed since you opened it").WithCause(e)
+}
+
+// IsStaleError reports whether err's tree contains a *StaleError.
+func IsStaleError(err error) bool {
+	_, ok := errors.AsType[*StaleError](err)
+	return ok
+}
+
 // OriginReason is the stable cause of an InvalidOriginError, sent to clients as meta.reason.
 type OriginReason string
 
@@ -146,7 +162,7 @@ func IsTokenError(err error) bool {
 func IsExpectedError(err error) bool {
 	_, app := errors.AsType[*apperror.AppError](err)
 	return app || IsNotFoundError(err) || IsAlreadyExistsError(err) || IsInvalidOriginError(err) || IsInvalidLinkError(err) ||
-		IsSigningSecretUnsetError(err) || IsCostLimitRequiredError(err) || IsTokenError(err)
+		IsSigningSecretUnsetError(err) || IsCostLimitRequiredError(err) || IsStaleError(err) || IsTokenError(err)
 }
 
 // ToAppError maps NotFoundError to its own code.

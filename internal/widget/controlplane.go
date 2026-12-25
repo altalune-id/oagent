@@ -47,7 +47,10 @@ func (s *WidgetService) GetWidget(
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&widgetv1.GetWidgetResponse{Widget: out, Defaults: defaultsToProto()}), nil
+	info, canSwitchOn := s.widgets.Server()
+	return connect.NewResponse(&widgetv1.GetWidgetResponse{Widget: out, Defaults: defaultsToProto(), Server: &widgetv1.WidgetServer{
+		CanSwitchOn: canSwitchOn, BaseUrl: info.BaseURL, PageEmbed: info.PageEmbed, DirectLink: info.DirectLink,
+	}}), nil
 }
 
 // CreateWidget creates the widget of an agent.
@@ -79,7 +82,12 @@ func (s *WidgetService) UpdateWidget(
 	if err != nil {
 		return nil, err
 	}
-	w, err := s.widgets.Update(ctx, ref.ID, settingsFrom(req.Msg))
+	var w *Widget
+	if at := req.Msg.GetExpectedUpdatedAt(); at != nil {
+		w, err = s.widgets.UpdateSeen(ctx, ref.ID, settingsFrom(req.Msg), at.AsTime())
+	} else {
+		w, err = s.widgets.Update(ctx, ref.ID, settingsFrom(req.Msg))
+	}
 	if err != nil {
 		return nil, err
 	}

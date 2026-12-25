@@ -4,10 +4,12 @@ import (
 	"context"
 	"testing"
 
+	"buf.build/go/protovalidate"
 	"connectrpc.com/connect"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/proto"
 
 	widgetv1 "altalune.id/oagent/gen/go/widget/v1"
 	"altalune.id/oagent/internal/kernel/session"
@@ -202,4 +204,16 @@ func TestControlPlane_APreviewSessionActsAsTheMember(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, widget.VisitorPreview, claims.Kind)
 	assert.Equal(t, "person:userpublicid000000001", claims.Value)
+}
+
+func TestWidgetRequests_AZeroCapIsRefusedAndNotReadAsLeftOut(t *testing.T) {
+	zero := int32(0)
+	for name, req := range map[string]proto.Message{
+		"create": &widgetv1.CreateWidgetRequest{AgentId: "agentagentagentagent3", Name: "Help", AllowAnonymous: true, DailyRunCap: &zero},
+		"update": &widgetv1.UpdateWidgetRequest{Id: "wgtwgtwgtwgtwgtwgtwg2", Name: "Help", AllowAnonymous: true, DailyRunCap: &zero},
+	} {
+		t.Run(name, func(t *testing.T) {
+			assert.ErrorContains(t, protovalidate.Validate(req), "daily_run_cap")
+		})
+	}
 }

@@ -222,3 +222,32 @@ func TestService_UpdateKeepsTheEpoch(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, int32(1), got.TokenEpoch)
 }
+
+func TestService_ANewAnonymousWidgetTakesTheRecommendedCapWhenNoneIsSent(t *testing.T) {
+	f := newFixture(true)
+	in := anonymous(false)
+	in.DailyRunCap = nil
+	w, err := f.svc.Create(f.ctx, f.agent, in)
+	require.NoError(t, err)
+	require.NotNil(t, w.DailyRunCap)
+	assert.Equal(t, int32(widget.RecommendedDailyRunCap), *w.DailyRunCap)
+}
+
+func TestService_AnUpdateOfAnAnonymousWidgetStillHasToSayTheCap(t *testing.T) {
+	f := newFixture(true)
+	w, err := f.svc.Create(f.ctx, f.agent, anonymous(false))
+	require.NoError(t, err)
+	in := anonymous(false)
+	in.DailyRunCap = nil
+	_, err = f.svc.Update(f.ctx, w.ID, in)
+	ae, ok := apperror.AsAppError(err)
+	require.True(t, ok, "got %v", err)
+	assert.Equal(t, "daily_run_cap", ae.Meta()["field"])
+}
+
+func TestService_OnlyALeftOutCapTakesTheDefault(t *testing.T) {
+	f := newFixture(true)
+	w, err := f.svc.Create(f.ctx, f.agent, signed(false))
+	require.NoError(t, err)
+	assert.Nil(t, w.DailyRunCap, "a widget with no anonymous visitors has no cap to default")
+}

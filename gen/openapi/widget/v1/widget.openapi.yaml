@@ -490,7 +490,9 @@ components:
         - agentId
         - name
       additionalProperties: false
-      description: CreateWidgetRequest creates the widget of an agent; allowed_origins are exact origins such as https://shop.example.com.
+      description: |-
+        CreateWidgetRequest creates the widget of an agent; allowed_origins are exact origins such as https://shop.example.com.
+         An unset daily_run_cap with anonymous visitors takes the recommended cap; a signed-only widget has none.
     widget.v1.CreateWidgetResponse:
       type: object
       properties:
@@ -559,6 +561,9 @@ components:
         defaults:
           title: defaults
           $ref: '#/components/schemas/widget.v1.WidgetDefaults'
+        server:
+          title: server
+          $ref: '#/components/schemas/widget.v1.WidgetServer'
       title: GetWidgetResponse
       additionalProperties: false
     widget.v1.GetWidgetUsageRequest:
@@ -640,12 +645,15 @@ components:
         config:
           title: config
           $ref: '#/components/schemas/widget.v1.WidgetConfig'
+        expectedUpdatedAt:
+          title: expected_updated_at
+          $ref: '#/components/schemas/google.protobuf.Timestamp'
       title: UpdateWidgetRequest
       required:
         - id
         - name
       additionalProperties: false
-      description: UpdateWidgetRequest replaces every editable setting of a widget; an unset field is reset.
+      description: UpdateWidgetRequest replaces every editable setting of a widget; an unset field is reset, so anonymous visitors need daily_run_cap sent every time.
     widget.v1.UpdateWidgetResponse:
       type: object
       properties:
@@ -833,6 +841,28 @@ components:
       title: WidgetPalette
       additionalProperties: false
       description: 'WidgetPalette is the colors of one scheme as #rrggbb; an empty color is the recommended one.'
+    widget.v1.WidgetServer:
+      type: object
+      properties:
+        canSwitchOn:
+          type: boolean
+          title: can_switch_on
+          description: False when the server has no state secret of its own, so no widget can be switched on.
+        baseUrl:
+          type: string
+          title: base_url
+          description: Where the loader, the iframe page and the browser API are served; empty when the server has no public address.
+        pageEmbed:
+          type: boolean
+          title: page_embed
+          description: True when the iframe page is served.
+        directLink:
+          type: boolean
+          title: direct_link
+          description: True when a direct link can work.
+      title: WidgetServer
+      additionalProperties: false
+      description: WidgetServer is what this server offers widgets.
     widget.v1.WidgetSide:
       type: string
       title: WidgetSide

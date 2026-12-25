@@ -21,7 +21,7 @@ service WidgetService {
   rpc CreateWidget(CreateWidgetRequest) returns (CreateWidgetResponse) {
     option (mcp.v1.tool) = {
       name: "widget_create"
-      description: "Create an agent's website widget. Turning it on lets visitors of the listed sites chat with the agent; anonymous visitors need a daily cap and a published agent with a cost limit per run."
+      description: "Create an agent's website widget. Turning it on lets visitors of the listed sites chat with the agent; anonymous visitors need a published agent with a cost limit per run, and get the recommended daily cap when none is sent."
       required: ["agent_id", "name"]
       mutation: true
     };
@@ -29,7 +29,7 @@ service WidgetService {
   rpc UpdateWidget(UpdateWidgetRequest) returns (UpdateWidgetResponse) {
     option (mcp.v1.tool) = {
       name: "widget_update"
-      description: "Replace a widget's settings; every field left unset is reset, so send the whole settings read with widget_get. Changes are live at once."
+      description: "Replace a widget's settings; every field left unset is reset (with anonymous visitors an unset daily_run_cap is refused), so send the whole settings read with widget_get. Send its updated_at as expected_updated_at to refuse the write if it changed since. Changes are live at once."
       required: ["id", "name"]
       mutation: true
       destructive: true
@@ -165,12 +165,26 @@ message GetWidgetRequest {
   ];
 }
 
+// WidgetServer is what this server offers widgets.
+message WidgetServer {
+  // False when the server has no state secret of its own, so no widget can be switched on.
+  bool can_switch_on = 1;
+  // Where the loader, the iframe page and the browser API are served; empty when the server has no public address.
+  string base_url = 2;
+  // True when the iframe page is served.
+  bool page_embed = 3;
+  // True when a direct link can work.
+  bool direct_link = 4;
+}
+
 message GetWidgetResponse {
   Widget widget = 1;
   WidgetDefaults defaults = 2;
+  WidgetServer server = 3;
 }
 
 // CreateWidgetRequest creates the widget of an agent; allowed_origins are exact origins such as https://shop.example.com.
+// An unset daily_run_cap with anonymous visitors takes the recommended cap; a signed-only widget has none.
 message CreateWidgetRequest {
   string agent_id = 1 [
     (buf.validate.field).required = true,
@@ -200,7 +214,7 @@ message CreateWidgetResponse {
   WidgetDefaults defaults = 2;
 }
 
-// UpdateWidgetRequest replaces every editable setting of a widget; an unset field is reset.
+// UpdateWidgetRequest replaces every editable setting of a widget; an unset field is reset, so anonymous visitors need daily_run_cap sent every time.
 message UpdateWidgetRequest {
   string id = 1 [
     (buf.validate.field).required = true,
@@ -223,6 +237,7 @@ message UpdateWidgetRequest {
     (buf.validate.field).int32 = {gte: 1, lte: 1000000}
   ];
   WidgetConfig config = 9;
+  google.protobuf.Timestamp expected_updated_at = 10;
 }
 
 message UpdateWidgetResponse {

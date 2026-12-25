@@ -37,6 +37,7 @@ import (
 
 //nolint:gochecknoglobals // a fixed allowlist.
 var unruled = map[string]string{
+	"widget.v1.UpdateWidgetRequest.expected_updated_at":   "optional; any time is valid, and one that does not match refuses the write",
 	"auth.v1.WhoamiRequest":                               "empty request",
 	"auth.v1.SignOutEverywhereRequest":                    "empty request",
 	"auth.v1.ListMyInvitesRequest":                        "empty request",
