@@ -3,6 +3,7 @@
   "bootstrap-sha": "2dc4f59e26a09016ce9f5b3f06e9be7fc306cf1c",
   "release-type": "simple",
   "bump-minor-pre-major": true,
+  "bump-patch-for-minor-pre-major": true,
   "initial-version": "0.1.0",
   "draft": true,
   "force-tag-creation": true,
