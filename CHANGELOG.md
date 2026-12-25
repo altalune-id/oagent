@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.8](https://github.com/altalune-id/oagent/compare/v0.1.7...v0.1.8) (2026-12-25)
+
+
+### Features
+
+* **widget:** serve the widget script from a separate host ([4edcd87](https://github.com/altalune-id/oagent/commit/4edcd87507d087e2f3eb4259b5ae90db5607edce))
+
 ## [0.1.7](https://github.com/altalune-id/oagent/compare/v0.1.6...v0.1.7) (2026-12-25)
 
 
