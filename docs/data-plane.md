@@ -248,6 +248,15 @@ A widget's browser code calls these. `{widget}` is the widget's public id.
   - `TOOL_CALL_RESULT.content` is the JSON string `{"state":"done"|"failed"|"declined","label":"…"}`. `label` is the done label, or `""` without one; a failed or declined call always has `""`. `declined` is a call a person refused without a note of their own.
   - In stored messages, `function.name` is the running label, `arguments` is `""` and a tool message's `content` is the same JSON string.
   - The server sends no text of its own for a tool: the widget words each state.
+- **Cards:** a tool whose grant has a `card` also shows the values that card maps, and nothing else of the result.
+  - The stream and a replay send an `ACTIVITY_SNAPSHOT` after the call's result: `messageId` `card_<call id>`, `activityType` `a2ui-surface`, `replace` true.
+  - `content` is `{toolCallId, fallback, a2ui_operations}`: one A2UI v1.0 `createSurface` with `catalogId` `urn:oagent:cards:v1` and a `root` component `DetailCard`, `ListCard` or `TableCard`. Values are strings; a number keeps the digits the tool sent.
+  - In stored messages the same `content` is the tool message's `card`.
+  - The card comes from the agent version the run used. Deleting an MCP server also removes its cards from past chats, like its labels.
+  - A mapped value that is missing, `null`, of another type or an exponent number is left out. In a `json` content block the database writes an exponent number out, so history can show what the live stream left out. A list or table keeps the row with an empty cell. A link that is missing, or not `https` to a listed host, is left out.
+  - No card: a failed call, a result that is not one JSON object or array, a result over 64 KiB, a `rows` path that is not an array, or no mapped value at all.
+  - Caps: 12 fields, 2 links, 200 characters a value. Rows past 20 are cut; `more` says how many.
+  - An anonymous visitor sees cards only of tools open to visitors.
 - **Ids:** a model provider may build a tool call id from the tool's name, so these routes send a digest of each call id and of each message id except the visitor's own. A call id is the same in the live stream, a replay, history and an approval's interrupt; answer an approval with the `interruptId` you were sent. `/api/v1/agents` sends the ids as they are.
 - **Approvals are the one exception:** when an agent has tools that need approval, signed-in visitors see that tool's name and arguments, in the approval's interrupt at the end of the stream and in `GET run` while the run waits.
 - **Errors in a stream:** `RUN_ERROR` keeps only the codes `cancelled`, `interrupted`, `awaiting_approval` and `detached`.
@@ -290,6 +299,13 @@ The server side:
 - With `widget.embedHost` set, that host serves only `/embed/`, `/widget/` and `/api/v1/widget/`, and no other host serves `/embed/`.
 - The page holds a ticket that opens anonymous sessions for 12 hours. It reloads itself in the last hour, while no reply is running, and keeps the draft.
 - A loader and a bundle or page one release apart work together: `init` and the frame's messages only gain fields, and each side ignores what it does not know.
+
+**Cards** (tool results with a `card` grant):
+
+- The chat draws them under their call, the same from the live stream and from history.
+- Dates, numbers and money follow the chat's locale and the visitor's time zone. A number past 15 digits is shown as sent.
+- Links open in a new tab and show their host. A wide table scrolls inside its card.
+- A card of an unknown catalog, version or component shows its `fallback` as plain text.
 
 ## Example
 

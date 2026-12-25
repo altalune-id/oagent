@@ -12,12 +12,19 @@ export const autosaveDelayMs = 1000;
 export interface FieldError {
   reason: string;
   name?: string;
+  // field is the part of a card that was refused.
+  field?: string;
   message: string;
 }
 
 function fieldErrorOf(e: unknown, message: string): FieldError | null {
   const { reason = '', name, field = '' } = errorMeta(e);
   if (errorCode(e) === 'GEN004') {
+    // NOTE: the request rules count the grants and fields in the path, the config rules don't.
+    const card = /^config\.mcp_servers\.tools\.card\.(.+)$/.exec(field.replace(/\[\d+\]/g, ''));
+    if (card) {
+      return { reason: 'card', field: card[1], ...(name ? { name } : {}), message };
+    }
     return field.startsWith('config.web.') ? { reason: field, message } : null;
   }
   if (errorCode(e) !== 'AGT007') {

@@ -11,6 +11,7 @@ import (
 	"altalune.id/oagent/apperror"
 	"altalune.id/oagent/internal/kernel/authn"
 	"altalune.id/oagent/internal/kernel/session"
+	"altalune.id/oagent/internal/kernel/toolcard"
 	"altalune.id/oagent/internal/run"
 	"altalune.id/oagent/internal/widget"
 )
@@ -46,6 +47,7 @@ type Agents interface {
 type RunDetails interface {
 	Interrupts(ctx context.Context, runID uuid.UUID) ([]run.Interrupt, error)
 	ToolLabels(ctx context.Context, versionID uuid.UUID) (map[string]run.ToolLabel, error)
+	ToolCards(ctx context.Context, versionID uuid.UUID, visitorsOnly bool) (map[string]toolcard.Template, error)
 }
 
 // Widgets is the widget domain the browser routes call; *widget.Service is one.

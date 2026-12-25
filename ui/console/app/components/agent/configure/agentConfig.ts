@@ -8,6 +8,31 @@ export interface FreeCondition {
   absent: boolean;
 }
 
+export interface CardField {
+  label: string;
+  path: string;
+  kind: string;
+  currency: string;
+  currencyPath: string;
+}
+
+export interface CardLink {
+  label: string;
+  path: string;
+  hosts: string[];
+}
+
+export interface CardConfig {
+  layout: string;
+  title: string;
+  titlePath: string;
+  rows: string;
+  rowName: string;
+  empty: string;
+  fields: CardField[];
+  actions: CardLink[];
+}
+
 export interface AgentToolConfig {
   name: string;
   requireApproval: boolean;
@@ -15,6 +40,7 @@ export interface AgentToolConfig {
   visitors?: boolean;
   labelRunning?: string;
   labelDone?: string;
+  card?: CardConfig;
 }
 
 export interface AgentGrant {
@@ -87,6 +113,7 @@ interface WireTool {
   visitors?: boolean;
   labelRunning?: string;
   labelDone?: string;
+  card?: CardConfig;
 }
 
 export interface AgentLimits {
@@ -180,7 +207,7 @@ export function fromWire(c?: WireConfig): AgentConfig {
   if (!c) {
     return emptyConfig();
   }
-  const tool = (t: WireTool): AgentToolConfig => ({ name: t.name, requireApproval: t.requireApproval, freeWhen: t.freeWhen?.map(f => ({ arg: f.arg, values: [...f.values], absent: f.absent })) ?? [], visitors: t.visitors || undefined, labelRunning: t.labelRunning || undefined, labelDone: t.labelDone || undefined });
+  const tool = (t: WireTool): AgentToolConfig => ({ name: t.name, requireApproval: t.requireApproval, freeWhen: t.freeWhen?.map(f => ({ arg: f.arg, values: [...f.values], absent: f.absent })) ?? [], visitors: t.visitors || undefined, labelRunning: t.labelRunning || undefined, labelDone: t.labelDone || undefined, ...(t.card ? { card: cardOf(t.card) } : {}) });
   return {
     identity: c.identity ?? '',
     persona: c.persona ?? '',
@@ -216,12 +243,26 @@ export function toWire(c: AgentConfig) {
     temperature: c.temperature,
     maxSteps: c.maxSteps,
     maxCostCents: c.maxCostCents,
-    mcpServers: c.grants.filter(g => !g.missing).map(g => ({ serverId: g.serverId, tools: g.tools.map(t => ({ name: t.name, requireApproval: t.requireApproval, freeWhen: t.requireApproval ? (t.freeWhen ?? []) : [], visitors: (!t.requireApproval && t.visitors) || undefined, labelRunning: t.labelRunning, labelDone: t.labelDone })) })),
+    mcpServers: c.grants.filter(g => !g.missing).map(g => ({ serverId: g.serverId, tools: g.tools.map(t => ({ name: t.name, requireApproval: t.requireApproval, freeWhen: t.requireApproval ? (t.freeWhen ?? []) : [], visitors: (!t.requireApproval && t.visitors) || undefined, labelRunning: t.labelRunning, labelDone: t.labelDone, ...(t.card ? { card: cardOf(t.card) } : {}) })) })),
     knowledgeSourceIds: [...c.knowledgeSourceIds],
     knowledgeTuning: tuningOf(c.knowledgeTuning),
     memoryStoreId: c.memoryStoreId,
     web: webOf(c.web),
     ...(c.transcriptionModel.providerId && !c.transcriptionModel.providerMissing ? { transcriptionModel: { providerId: c.transcriptionModel.providerId, model: c.transcriptionModel.model } } : {}),
+  };
+}
+
+// cardOf copies a card field by field, which drops what the decoded message carries beside its values.
+export function cardOf(c: CardConfig): CardConfig {
+  return {
+    layout: c.layout,
+    title: c.title,
+    titlePath: c.titlePath,
+    rows: c.rows,
+    rowName: c.rowName,
+    empty: c.empty,
+    fields: c.fields.map(f => ({ label: f.label, path: f.path, kind: f.kind, currency: f.currency, currencyPath: f.currencyPath })),
+    actions: c.actions.map(a => ({ label: a.label, path: a.path, hosts: [...a.hosts] })),
   };
 }
 
@@ -289,6 +330,9 @@ export function changes(draft: AgentConfig, live: AgentConfig | undefined, money
     }
     if (old && ((old.labelRunning ?? '') !== (tool.labelRunning ?? '') || (old.labelDone ?? '') !== (tool.labelDone ?? ''))) {
       out.push({ key: 'configure.change_tool_labels', params: { tool: name } });
+    }
+    if (old && JSON.stringify(old.card) !== JSON.stringify(tool.card)) {
+      out.push({ key: tool.card ? 'configure.change_tool_card' : 'configure.change_tool_card_removed', params: { tool: name } });
     }
   }
   for (const name of before.keys()) {

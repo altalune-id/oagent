@@ -10,6 +10,7 @@ import (
 
 	enduserv1 "altalune.id/oagent/gen/go/enduser/v1"
 	"altalune.id/oagent/internal/kernel/events"
+	"altalune.id/oagent/internal/kernel/toolcard"
 )
 
 // SnapshotStore keeps one runtime snapshot per thread of the org on ctx; Load of a missing one is nil, nil.
@@ -81,6 +82,8 @@ type ToolGrant struct {
 	FreeWhen json.RawMessage
 	// Visitors opens the tool to website visitors who are not signed in.
 	Visitors bool
+	// Card is what a website visitor is shown of the tool's result; nil shows only its labels.
+	Card *toolcard.Template
 	// LabelRunning and LabelDone are what a website visitor reads for the tool.
 	LabelRunning, LabelDone string
 }

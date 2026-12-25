@@ -164,7 +164,7 @@ func (a runAgents) pinned(ctx context.Context, v *agent.Version) (*run.AgentVers
 		grant := run.MCPGrant{ServerID: g.ServerID}
 		for _, t := range g.Tools {
 			tool := run.ToolGrant{Name: t.Name, RequireApproval: t.RequireApproval, Visitors: t.Visitors,
-				LabelRunning: t.LabelRunning, LabelDone: t.LabelDone}
+				LabelRunning: t.LabelRunning, LabelDone: t.LabelDone, Card: t.Card}
 			if len(t.FreeWhen) > 0 {
 				tool.FreeWhen, _ = json.Marshal(t.FreeWhen)
 			}

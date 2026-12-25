@@ -532,9 +532,12 @@ components:
           type: string
           title: label_done
           maxLength: 60
+        card:
+          title: card
+          $ref: '#/components/schemas/agent.v1.ToolCard'
       title: AgentTool
       additionalProperties: false
-      description: AgentTool is a tool the agent may call; require_approval makes a person approve each call, and free_when lets a call run without asking when every condition holds. visitors opens it to website visitors who are not signed in, and is refused with either; the labels are what a visitor reads while it runs and after.
+      description: AgentTool is a tool the agent may call; require_approval makes a person approve each call, and free_when lets a call run without asking when every condition holds. visitors opens it to website visitors who are not signed in, and is refused with either; the labels are what a visitor reads while it runs and after, and card shows website visitors the mapped values of its result.
     agent.v1.AgentVersion:
       type: object
       properties:
@@ -802,6 +805,115 @@ components:
           description: created is false when the draft matched the latest version, which is returned instead.
       title: PublishAgentResponse
       additionalProperties: false
+    agent.v1.ToolCard:
+      type: object
+      properties:
+        layout:
+          type: string
+          title: layout
+          enum:
+            - detail
+            - list
+            - table
+        title:
+          type: string
+          title: title
+          maxLength: 60
+        titlePath:
+          type: string
+          title: title_path
+          description: |
+            string.max_bytes = 256
+        rows:
+          type: string
+          title: rows
+          description: |
+            string.max_bytes = 256
+        rowName:
+          type: string
+          title: row_name
+          description: |
+            string.max_bytes = 256
+        empty:
+          type: string
+          title: empty
+          maxLength: 200
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/agent.v1.ToolCardField'
+          title: fields
+          maxItems: 12
+          minItems: 1
+        actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/agent.v1.ToolCardAction'
+          title: actions
+          maxItems: 2
+      title: ToolCard
+      additionalProperties: false
+      description: ToolCard is the card website visitors see for a tool's result, filled only from the values it maps; layout detail shows one record, list and table show the array at rows (empty for a result that is itself an array), with paths then relative to the row. A result that does not fit the card shows no card.
+    agent.v1.ToolCardAction:
+      type: object
+      properties:
+        label:
+          type: string
+          title: label
+          maxLength: 60
+          minLength: 1
+        path:
+          type: string
+          title: path
+          minLength: 1
+          description: |
+            string.max_bytes = 256
+        hosts:
+          type: array
+          items:
+            type: string
+            maxLength: 253
+          title: hosts
+          maxItems: 8
+          minItems: 1
+      title: ToolCardAction
+      additionalProperties: false
+      description: ToolCardAction is an open-link button; the https URL comes from the result and its host must be one of hosts.
+    agent.v1.ToolCardField:
+      type: object
+      properties:
+        label:
+          type: string
+          title: label
+          maxLength: 60
+          minLength: 1
+        path:
+          type: string
+          title: path
+          minLength: 1
+          description: |
+            string.max_bytes = 256
+        kind:
+          type: string
+          title: kind
+          enum:
+            - text
+            - date
+            - badge
+            - number
+            - money
+        currency:
+          type: string
+          title: currency
+          maxLength: 3
+        currencyPath:
+          type: string
+          title: currency_path
+          description: |
+            string.max_bytes = 256
+      title: ToolCardField
+      additionalProperties: false
+      description: ToolCardField maps one value by JSON Pointer; a money field takes a currency code or the path of one.
     agent.v1.TranscriptionModel:
       type: object
       properties:

@@ -137,6 +137,7 @@ linters:
             - altalune.id/oagent/apperror
             - altalune.id/oagent/gen/go
             - altalune.id/oagent/internal/kernel/events
+            - altalune.id/oagent/internal/kernel/toolcard
             - altalune.id/oagent/internal/kernel/webpolicy
             - altalune.id/oagent/nanoid
             - altalune.id/oagent/scope

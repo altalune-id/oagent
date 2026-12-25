@@ -1,4 +1,8 @@
 {
+  "cardDetails": "Rincian",
+  "cardItem": "Item",
+  "cardMore": "{n} lainnya tidak ditampilkan",
+  "cardEmpty": "Tidak ada data",
   "toolRunning": "Sedang diproses",
   "toolDone": "Selesai",
   "toolFailed": "Tidak berhasil",

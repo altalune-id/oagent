@@ -376,6 +376,161 @@ a {
   background: var(--muted);
 }
 
+/* NOTE: a wide table scrolls inside the card, never the page. */
+.card {
+  flex: none;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  font-size: 14px;
+  line-height: 20px;
+  overflow: hidden;
+}
+.card h3 {
+  padding: 12px 16px 0;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.card h3:last-child {
+  padding-bottom: 12px;
+}
+.card dl {
+  display: grid;
+  grid-template-columns: fit-content(50%) minmax(0, 1fr);
+  gap: 4px 16px;
+  padding: 12px 16px;
+  overflow-wrap: anywhere;
+}
+.card dt {
+  color: var(--muted);
+}
+.card dd {
+  margin: 0;
+  text-align: end;
+  white-space: pre-wrap;
+}
+.card ul {
+  list-style: none;
+}
+.card li {
+  padding: 12px 16px 0;
+  overflow-wrap: anywhere;
+}
+.card li + li {
+  border-top: 1px solid var(--line);
+  margin-top: 0;
+}
+.card li dl {
+  padding: 4px 0 12px;
+}
+/* NOTE: a shadow shows on a side with more to scroll to; the covers move with the content and hide it at each end. */
+.card .scroll {
+  --shade: color-mix(in oklab, var(--oa-text) 22%, transparent);
+  overflow-x: auto;
+  margin-top: 8px;
+  background:
+    linear-gradient(to right, var(--oa-surface) 40%, transparent) left / 40px 100% no-repeat local,
+    linear-gradient(to left, var(--oa-surface) 40%, transparent) right / 40px 100% no-repeat local,
+    linear-gradient(to right, var(--shade), transparent) left / 12px 100% no-repeat scroll,
+    linear-gradient(to left, var(--shade), transparent) right / 12px 100% no-repeat scroll;
+}
+.card .scroll:focus-visible {
+  outline-offset: -2px;
+}
+.card table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.card th,
+.card td {
+  padding: 8px;
+  text-align: start;
+  vertical-align: top;
+  border-top: 1px solid var(--line);
+}
+/* NOTE: a column is as wide as its text up to a cap, so the table scrolls before words stack. */
+.card .cell {
+  display: block;
+  width: max-content;
+  max-width: 13em;
+  overflow-wrap: anywhere;
+}
+.card tr > :first-child {
+  padding-inline-start: 16px;
+}
+.card tr > :last-child {
+  padding-inline-end: 16px;
+}
+.card thead th {
+  border-top: 0;
+  color: var(--muted);
+  font-weight: 400;
+}
+.card tbody th {
+  font-weight: 600;
+}
+.card .num {
+  text-align: end;
+  white-space: nowrap;
+}
+.card .num .cell {
+  margin-inline-start: auto;
+  max-width: none;
+}
+.card .tag {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--fill);
+  color: var(--oa-text);
+  font-size: 12px;
+  line-height: 18px;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.card .note {
+  padding: 8px 16px 12px;
+  color: var(--muted);
+}
+.card .fallback {
+  padding: 12px 16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.card .links {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+}
+.card .links:first-child {
+  border-top: 0;
+}
+.card .links a {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 12px;
+  min-height: 44px;
+  padding: 8px 16px;
+  overflow-wrap: anywhere;
+}
+.card .links a + a {
+  border-top: 1px solid var(--line);
+}
+.card .links a:focus-visible {
+  outline-offset: -2px;
+}
+.card .host {
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .approve {
   border: 1px solid var(--control);
   border-radius: var(--r-card);

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import type { AgentConfig } from '~/components/agent/configure/agentConfig';
 import type { McpServer } from '~/stores/mcpServers';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -228,5 +228,93 @@ describe('mcp grants: website visitors', () => {
 
   it('names the account the server\'s tools act with', () => {
     expect(picker(emptyConfig()).w.text()).toContain('widget.acts_as_key|{"server":"yasaku"}');
+  });
+});
+
+describe('mcp grants: result cards', () => {
+  const tool = yasaku.tools.find(t => t.grantable)!;
+  const card = { layout: 'detail', title: '', titlePath: '', rows: '', rowName: '', empty: '', fields: [{ label: 'Total', path: '/total', kind: 'number', currency: '', currencyPath: '' }], actions: [] };
+  const granted = () => withGrant(emptyConfig(), yasaku, tool, true);
+
+  it('offers a card on a granted tool, and removes it', async () => {
+    const { w, config } = picker(granted());
+    const row = () => w.get('[data-testid="card-row"]');
+    expect(row().text()).toContain('card.show');
+    expect(row().text()).not.toContain('card.who_');
+    await row().get('[data-testid="card-edit"]').trigger('click');
+    await w.get('[data-testid="field-0-label"]').setValue('Total');
+    await w.get('[data-testid="field-0-path"]').setValue('/total');
+    await w.get('[data-testid="card-apply"]').trigger('click');
+    expect(grantFor(config(), yasaku.id, tool.name)!.card).toMatchObject({ layout: 'detail', fields: [{ label: 'Total', path: '/total' }] });
+    expect(w.find('[data-testid="card-apply"]').exists()).toBe(false);
+    expect(row().text()).toContain('card.who_signed');
+    await row().get('[data-testid="card-remove"]').trigger('click');
+    expect(grantFor(config(), yasaku.id, tool.name)!.card).toBeUndefined();
+  });
+
+  it('says every visitor sees it on a tool open to them', () => {
+    const config = granted();
+    const open = { ...config, grants: config.grants.map(g => ({ ...g, tools: g.tools.map(t => ({ ...t, requireApproval: false, visitors: true, card })) })) };
+    expect(picker(open).w.get('[data-testid="card-row"]').text()).toContain('card.who_all');
+  });
+
+  it('shows a refused card on the tool the server names', () => {
+    const config = granted();
+    const withCard = { ...config, grants: config.grants.map(g => ({ ...g, tools: g.tools.map(t => ({ ...t, card })) })) };
+    const w = mount(McpGrants, { props: { servers: [yasaku], serversLink: '/s', modelValue: withCard, fieldError: { reason: 'card', field: 'fields.path', name: tool.name, message: 'bad card path' } } });
+    expect(w.get('[data-testid="card-row"]').text()).toContain('card.refused');
+  });
+});
+
+describe('mcp grants: result cards, read-only', () => {
+  const tool = yasaku.tools.find(t => t.grantable)!;
+  const card = { layout: 'detail', title: '', titlePath: '', rows: '', rowName: '', empty: '', fields: [{ label: 'Total', path: '/total', kind: 'number', currency: '', currencyPath: '' }], actions: [] };
+
+  it('lets a viewer open the card and not change it, inside the form that is off for them', async () => {
+    const granted = withGrant(emptyConfig(), yasaku, tool, true);
+    const config = { ...granted, grants: granted.grants.map(g => ({ ...g, tools: g.tools.map(t => ({ ...t, card })) })) };
+    const form = document.createElement('fieldset');
+    form.disabled = true;
+    const host = form.appendChild(document.createElement('div'));
+    document.body.append(form);
+    const w = mount(McpGrants, { attachTo: host, props: { servers: [yasaku], serversLink: '/s', modelValue: config, disabled: true } });
+    const row = w.get('[data-testid="card-row"]');
+    expect(row.find('[data-testid="card-remove"]').exists()).toBe(false);
+    const view = row.get('[data-testid="card-edit"]');
+    expect(view.text()).toBe('card.view');
+    // NOTE: a button inside a disabled fieldset is disabled whatever it says itself; a link is not.
+    expect(view.element.tagName).toBe('A');
+    await view.trigger('click');
+    const close = document.querySelector('[data-testid="card-cancel"]')!;
+    expect(close.closest('fieldset[disabled]')).toBeNull();
+    expect(document.querySelector('[data-testid="card-apply"]')).toBeNull();
+    w.unmount();
+    form.remove();
+  });
+});
+
+describe('mcp grants: a refusal that names no tool', () => {
+  const tool = yasaku.tools.find(t => t.grantable)!;
+  const card = { layout: 'detail', title: '', titlePath: '', rows: '', rowName: '', empty: '', fields: [{ label: 'Total', path: '/total', kind: 'number', currency: '', currencyPath: '' }], actions: [] };
+
+  it('shows on every tool that has a card', () => {
+    const granted = withGrant(emptyConfig(), yasaku, tool, true);
+    const config = { ...granted, grants: granted.grants.map(g => ({ ...g, tools: g.tools.map(t => ({ ...t, card })) })) };
+    const w = mount(McpGrants, { props: { servers: [yasaku], serversLink: '/s', modelValue: config, fieldError: { reason: 'card', field: 'layout', message: 'x' } } });
+    expect(w.get('[data-testid="card-row"]').text()).toContain('card.refused');
+  });
+});
+
+describe('mcp grants: result cards, focus', () => {
+  const tool = yasaku.tools.find(t => t.grantable)!;
+
+  it('gives focus back to the button that opened the editor', async () => {
+    const w = mount(McpGrants, { attachTo: document.body, props: { servers: [yasaku], serversLink: '/s', modelValue: withGrant(emptyConfig(), yasaku, tool, true) } });
+    const button = w.get('[data-testid="card-edit"]');
+    await button.trigger('click');
+    await w.get('[data-testid="card-cancel"]').trigger('click');
+    await flushPromises();
+    expect(document.activeElement).toBe(button.element);
+    w.unmount();
   });
 });

@@ -134,7 +134,8 @@ func toClient(e runtime.Event, ids IDMap) (runtime.Event, bool) {
 		cp.ThreadID = ids.ThreadID
 		return &cp, true
 	case *runtime.TextMessageStart, *runtime.TextMessageContent, *runtime.TextMessageEnd,
-		*runtime.ToolCallStart, *runtime.ToolCallArgs, *runtime.ToolCallEnd, *runtime.ToolCallResult, *runtime.RunError:
+		*runtime.ToolCallStart, *runtime.ToolCallArgs, *runtime.ToolCallEnd, *runtime.ToolCallResult, *runtime.RunError,
+		*activitySnapshot:
 		return e, true
 	default:
 		return nil, false

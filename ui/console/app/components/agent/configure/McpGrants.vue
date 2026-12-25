@@ -8,6 +8,7 @@ import ErrorText from '#base/components/ui/ErrorText.vue';
 import FieldError from '#base/components/ui/FieldError.vue';
 import SearchInput from '#base/components/ui/SearchInput.vue';
 import SelectAllCheckbox from '#base/components/ui/SelectAllCheckbox.vue';
+import CardRow from '~/components/agent/card/CardRow.vue';
 import { hintBadges, nameParts, toolName } from '~/components/mcpserver/tools';
 import { actsAs } from '~/components/widget/visitorTools';
 import { useIntegrationsStore } from '~/stores/integrations';
@@ -54,10 +55,14 @@ const refusedShown = computed(() => !!refused.value && servers.some(s => s.tools
 const untrusted = computed(() => readsUntrusted(config.value, memoryStores));
 
 function holdsRefusal(server: McpServer) {
+  // NOTE: unapproved_tool names server__tool, a card refusal the tool alone.
+  if (fieldError?.reason === 'card') {
+    return server.tools.some(tool => tool.name === fieldError.name && !!grantFor(config.value, server.id, tool.name)?.card);
+  }
   return !!refused.value?.name?.startsWith(toolName(server.name, ''));
 }
 
-watch(refused, () => servers.filter(holdsRefusal).forEach((s) => {
+watch(() => fieldError, () => servers.filter(holdsRefusal).forEach((s) => {
   open.value[s.id] = true;
 }), { immediate: true });
 
@@ -230,6 +235,7 @@ function removeMissing(serverId: string) {
                 @change="setRule(server, $event)" @refresh="void store.loadTools(server.id)"
               />
               <VisitorGrant :grant="grantFor(config, server.id, tool.name)!" :hint="tool.hint" :disabled="disabled" @change="setRule(server, $event)" />
+              <CardRow :grant="grantFor(config, server.id, tool.name)!" :tool-name="toolName(server.name, tool.name)" :field-error="fieldError" :disabled="disabled" @change="setRule(server, $event)" />
             </div>
             <FieldError v-if="isRefused(server, tool)" :id="`${descId(server, tool)}-err`" class="ps-7" :message="refused!.message" />
           </li>

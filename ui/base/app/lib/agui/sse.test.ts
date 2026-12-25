@@ -86,4 +86,10 @@ describe('the AG-UI SSE reader', () => {
       { type: 'RUN_FINISHED' },
     ]);
   });
+
+  it('reads an activity snapshot, which a tool card travels in', async () => {
+    const event = { type: 'ACTIVITY_SNAPSHOT', messageId: 'card_c1', activityType: 'a2ui-surface', replace: true, content: {} };
+
+    expect(await all(`data: ${JSON.stringify(event)}\n\n`)).toEqual([event]);
+  });
 });

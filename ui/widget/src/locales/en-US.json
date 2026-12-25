@@ -1,4 +1,8 @@
 {
+  "cardDetails": "Details",
+  "cardItem": "Item",
+  "cardMore": "{n} more not shown",
+  "cardEmpty": "Nothing to show",
   "toolRunning": "Working on it",
   "toolDone": "Done",
   "toolFailed": "That didn’t work",

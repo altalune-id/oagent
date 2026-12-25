@@ -220,7 +220,7 @@ func (h *Handler) getMessages(d door) http.HandlerFunc {
 		page := messagesPage{Messages: make([]messageView, 0, len(msgs)), Next: after}
 		var visitor []json.RawMessage
 		if c.threads.Kind == run.ThreadKindWidget {
-			visitor = h.visitorBodies(c.ctx, c.threads.WidgetID, msgs)
+			visitor = h.visitorBodies(c.ctx, c.threads, msgs)
 		}
 		for i, m := range msgs {
 			body := m.AGUIBody()

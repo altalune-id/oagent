@@ -23,6 +23,7 @@ type storedMessage struct {
 	Content    json.RawMessage `json:"content"`
 	ToolCallID string          `json:"toolCallId"`
 	Error      json.RawMessage `json:"error"`
+	Result     json.RawMessage `json:"result"`
 	ToolCalls  []struct {
 		ID       string `json:"id"`
 		Function struct {
