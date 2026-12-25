@@ -4,9 +4,9 @@ import { site } from '../site';
 export const en: SiteCopy = {
   meta: {
     title: 'OAgent: AI agents for WhatsApp, no code',
-    description: 'Build an AI support agent in plain words, teach it your website and files, and publish it to WhatsApp. Approvals and spend caps built in.',
+    description: 'Build an AI support agent in plain words, teach it your business, and publish it to WhatsApp or your website. Approvals and spend caps built in.',
     ogTitle: 'Build an AI agent that answers on WhatsApp',
-    ogDescription: 'Build an AI support agent in plain words, teach it your website and files, and publish it to WhatsApp. Approvals and spend caps built in.',
+    ogDescription: 'Build an AI support agent in plain words, teach it your business, and publish it to WhatsApp or your website. Approvals and spend caps built in.',
   },
   nav: {
     links: [
@@ -48,8 +48,8 @@ export const en: SiteCopy = {
   hero: {
     eyebrow: 'Open source, free at launch',
     prefix: 'Build an AI agent',
-    phrases: ['in plain words', 'that answers on WhatsApp', 'that knows your business', 'that asks before it acts'],
-    sub: 'Your agent answers customers on WhatsApp from your website and files. Refunds and other actions you choose wait for your yes.',
+    phrases: ['in plain words', 'that answers on WhatsApp', 'that chats on your website', 'that knows your business', 'that asks before it acts'],
+    sub: 'Your agent answers customers on WhatsApp and your website, using your own pages and files. Refunds and other actions you choose wait for approval.',
     primaryCta: 'Build your first agent',
     secondaryCta: 'Add to your AI',
   },
@@ -90,7 +90,7 @@ export const en: SiteCopy = {
   channels: {
     eyebrow: 'Channels',
     title: 'Meet customers where they are.',
-    body: 'Link your WhatsApp number through GOpenWA. Developers can call the same agent from any website or app with one API.',
+    body: 'Link your WhatsApp number through GOpenWA, or add a chat to your website with one snippet of code. Developers can call the same agent from their own app, through our API or an OpenAI SDK.',
     risk: 'Is the WhatsApp connection official?',
   },
   console: {
@@ -117,13 +117,14 @@ export const en: SiteCopy = {
     eyebrow: 'FAQ',
     title: 'Questions',
     items: [
-      { q: 'Do I need to code?', a: 'No. Write instructions, add knowledge, connect WhatsApp. Only adding it to your own website or app needs a developer.' },
+      { q: 'Do I need to code?', a: 'No. Write instructions, add knowledge, then connect WhatsApp or paste one snippet of code into your website. A custom app does need a developer.' },
       { q: 'Can the agent make mistakes?', a: 'Yes, like any AI. Test it in Try it before you publish, tell it in Instructions to say "I don\'t know" instead of guessing, read its conversations, and require approval for actions that matter.' },
       { q: 'Is it free?', a: 'Yes, at launch. You pay your model provider for tokens with your own key. We\'ll tell you before any pricing starts.' },
       { q: 'Where do my customers\' messages go?', a: 'To OAgent and the model provider you choose, under that provider\'s terms. We never sell your data.' },
       { q: 'Is the WhatsApp connection official?', a: 'No. OAgent connects through GOpenWA, an unofficial client, and WhatsApp can ban a linked number.' },
       { q: 'Can I host it myself?', a: `Yes. OAgent is open source under Apache-2.0: ${site.githubUrl}` },
       { q: 'Which AI apps work?', a: 'Any AI app or coding tool that supports MCP servers with OAuth sign-in. Some need a paid plan for this.' },
+      { q: 'Does it work with OpenAI SDKs?', a: 'Yes, for chat completions. In your app, set the SDK\'s base URL to OAgent, use an OAgent API key and put your agent\'s ID as the model. The agent still answers with the model you chose for it. Actions that need approval don\'t run this way.' },
     ],
   },
   finalCta: { title: 'Your first agent, live today.', cta: 'Build your first agent', github: 'View on GitHub' },
@@ -133,13 +134,13 @@ export const en: SiteCopy = {
     manual: 'Press Ctrl/⌘+C to copy',
   },
   footer: {
-    tagline: 'OAgent lets you build an AI agent in plain words, teach it your business, and put it on WhatsApp, with your approval on the actions you choose.',
+    tagline: 'OAgent lets you build an AI agent in plain words, teach it your business, and put it on WhatsApp or your website. You choose which actions wait for approval.',
     columnTitles: { apps: 'Apps', legal: 'Legal', resources: 'Resources' },
     terms: 'Terms',
     privacy: 'Privacy',
     github: 'GitHub',
     copyright: `© ${__BUILD_YEAR__} altalune.id`,
-    trademarks: 'ChatGPT and Claude are trademarks of their owners.',
+    trademarks: 'ChatGPT, Claude and OpenAI are trademarks of their owners.',
   },
   mocks: {
     steps: { signIn: 'Continue with Altalune', ask: 'Build a support agent for my shop and publish it.' },
@@ -209,10 +210,14 @@ export const en: SiteCopy = {
       },
     },
     channels: {
-      alt: 'One agent answers on WhatsApp and, through the API, in your app',
+      alt: 'One agent answers on WhatsApp, in a chat on your website and in your app',
       voiceNote: 'Voice note',
       photo: 'Photo',
-      api: 'API',
+      site: 'Your website',
+      app: 'Your app',
+      sdk: 'Works with OpenAI SDKs',
+      key: 'your OAgent key',
+      agentId: 'your agent\'s ID',
     },
   },
 };

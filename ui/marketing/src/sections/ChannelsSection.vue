@@ -1,12 +1,18 @@
 <script setup lang="ts">
 import type { SiteCopy } from '../content';
+import { computed } from 'vue';
 import { jumpTo } from '../components/jump';
-import { apiJson } from '../mocks/apiJson';
 import MockUrlBar from '../mocks/MockUrlBar.vue';
 import { appHost } from '../site';
 import SectionEyebrow from './SectionEyebrow.vue';
 
-defineProps<{ copy: SiteCopy['channels'], mocks: SiteCopy['mocks']['channels'], hero: SiteCopy['mocks']['hero'] }>();
+const props = defineProps<{ copy: SiteCopy['channels'], mocks: SiteCopy['mocks']['channels'], hero: SiteCopy['mocks']['hero'] }>();
+
+const settings = computed(() => [
+  `baseURL: "https://${appHost}/api/v1/openai"`,
+  `apiKey: "${props.mocks.key}"`,
+  `model: "${props.mocks.agentId}"`,
+].join('\n'));
 
 function openFaq(event: MouseEvent) {
   const item = document.getElementById('faq-5');
@@ -36,19 +42,24 @@ function openFaq(event: MouseEvent) {
         </div>
       </div>
       <div role="img" :aria-label="mocks.alt" class="mt-[clamp(32px,4vw,48px)]">
-        <div aria-hidden="true" class="flex flex-col items-center gap-4">
+        <div aria-hidden="true" class="flex flex-col items-center">
           <span class="brutal grid size-16 place-items-center bg-primary text-primary-content">
             <svg viewBox="0 0 24 24" class="size-8" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="7" width="16" height="12" rx="3" /><path d="M12 3v4M9 12h.01M15 12h.01M9 16h6" /></svg>
           </span>
-          <div class="grid w-full grid-cols-1 gap-4 sm:grid-cols-2">
-            <div class="h-8 border-r-2 border-dashed border-[var(--brutal-line)] max-sm:hidden" />
-            <div class="h-8 border-l-2 border-dashed border-[var(--brutal-line)] max-sm:hidden" />
+          <div class="w-full max-lg:hidden">
+            <div class="mx-auto h-6 w-0 border-l-2 border-dashed border-[var(--brutal-line)]" />
+            <div class="relative h-6">
+              <div class="absolute inset-y-0 inset-x-[calc((100%-2rem)/6)] border-2 border-b-0 border-dashed border-[var(--brutal-line)]" />
+              <div class="absolute inset-y-0 left-1/2 -translate-x-1/2 border-l-2 border-dashed border-[var(--brutal-line)]" />
+            </div>
+          </div>
+          <div class="mx-auto grid w-full max-w-xl grid-cols-1 gap-4 max-lg:mt-4 lg:max-w-none lg:grid-cols-3">
             <div class="card brutal bg-base-100 p-4">
-              <p class="mb-3 flex items-center gap-2 text-sm font-semibold">
-                <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 18.7L4 20z" /></svg>
+              <p class="mb-3 flex flex-wrap items-center gap-2 text-sm font-semibold">
+                <svg viewBox="0 0 24 24" class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 18.7L4 20z" /></svg>
                 WhatsApp
               </p>
-              <div class="flex flex-col gap-1 rounded-field bg-neutral p-3 text-sm text-neutral-content">
+              <div class="flex flex-1 flex-col justify-center gap-1 rounded-field bg-neutral p-3 text-sm text-neutral-content">
                 <div class="chat chat-start">
                   <div class="chat-bubble">
                     {{ hero.ask }}
@@ -72,12 +83,51 @@ function openFaq(event: MouseEvent) {
               </div>
             </div>
             <div class="card brutal bg-base-100 p-4">
-              <div class="flex h-full flex-col overflow-hidden rounded-field border-2 border-[var(--brutal-line)]">
-                <MockUrlBar :host="appHost" :path="hero.apiPath.replace(/^\w+ /, '')" :badge="mocks.api" />
-                <div class="flex flex-1 flex-col gap-2 p-3 font-mono text-xs leading-snug">
-                  <pre class="rounded-field bg-base-200 px-2 py-1.5 whitespace-pre-wrap [overflow-wrap:anywhere]" v-text="apiJson('message', hero.ask)" />
-                  <pre class="rounded-field bg-primary px-2 py-1.5 whitespace-pre-wrap text-primary-content [overflow-wrap:anywhere]" v-text="apiJson('reply', hero.answer)" />
+              <p class="mb-3 flex flex-wrap items-center gap-2 text-sm font-semibold">
+                <svg viewBox="0 0 24 24" class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" /></svg>
+                {{ mocks.site }}
+              </p>
+              <div class="flex flex-1 flex-col overflow-hidden rounded-field border-2 border-[var(--brutal-line)]">
+                <MockUrlBar :host="hero.agent.knowledge" path="" />
+                <div class="flex flex-1 items-end gap-3 bg-base-200 p-3">
+                  <div class="flex w-14 shrink-0 flex-col gap-2 self-stretch">
+                    <div class="h-2 rounded-field bg-base-300" />
+                    <div class="flex-1 rounded-field bg-base-300" />
+                    <div class="flex-1 rounded-field bg-base-300" />
+                  </div>
+                  <div class="min-w-0 flex-1 overflow-hidden rounded-box border-2 border-[var(--brutal-line)] bg-base-100 text-sm">
+                    <div class="flex items-center gap-2 border-b-2 border-[var(--brutal-line)] px-3 py-2 text-xs font-semibold">
+                      <span class="grid size-5 place-items-center rounded-full bg-primary text-primary-content">
+                        <svg viewBox="0 0 24 24" class="size-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 18.7L4 20z" /></svg>
+                      </span>
+                      {{ hero.agent.name }}
+                    </div>
+                    <div class="p-2">
+                      <div class="chat chat-end">
+                        <div class="chat-bubble">
+                          {{ hero.ask }}
+                        </div>
+                      </div>
+                      <div class="chat chat-start">
+                        <div class="chat-bubble chat-bubble-primary">
+                          {{ hero.answer }}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
+              </div>
+            </div>
+            <div class="card brutal bg-base-100 p-4">
+              <p class="mb-3 flex flex-wrap items-center gap-2 text-sm font-semibold">
+                <svg viewBox="0 0 24 24" class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4" /></svg>
+                {{ mocks.app }}
+                <span class="badge badge-sm ms-auto whitespace-nowrap border-[var(--brutal-line)]">{{ mocks.sdk }}</span>
+              </p>
+              <div class="flex flex-1 flex-col justify-center gap-2 rounded-field border-2 border-[var(--brutal-line)] p-3 font-mono text-[11px] leading-snug">
+                <pre class="rounded-field bg-base-200 px-1.5 py-1.5 whitespace-pre-wrap [overflow-wrap:anywhere]" v-text="settings" />
+                <pre class="rounded-field bg-base-200 px-1.5 py-1.5 whitespace-pre-wrap [overflow-wrap:anywhere]" v-text="hero.ask" />
+                <pre class="rounded-field bg-primary px-1.5 py-1.5 whitespace-pre-wrap text-primary-content [overflow-wrap:anywhere]" v-text="hero.answer" />
               </div>
             </div>
           </div>

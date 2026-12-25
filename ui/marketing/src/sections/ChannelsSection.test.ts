@@ -1,25 +1,40 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vite-plus/test';
 import { id } from '../content/id';
-import { apiJson } from '../mocks/apiJson';
+import { appHost } from '../site';
 import ChannelsSection from './ChannelsSection.vue';
 
 describe('ChannelsSection', () => {
   const wrapper = mount(ChannelsSection, { props: { copy: id.channels, mocks: id.mocks.channels, hero: id.mocks.hero } });
 
-  it('draws one labeled picture with a real chat and a real API call', () => {
+  it('draws one labeled picture of WhatsApp, the website chat and the app', () => {
     const picture = wrapper.find('[role="img"]');
-    expect(picture.attributes('aria-label')).toBe(id.mocks.channels.alt);
-    for (const text of [id.mocks.hero.ask, id.mocks.hero.answer, id.mocks.hero.apiPath.replace(/^\w+ /, ''), id.mocks.channels.voiceNote, id.mocks.channels.photo]) {
-      expect(picture.text()).toContain(text);
+    const { channels, hero } = id.mocks;
+    expect(picture.attributes('aria-label')).toBe(channels.alt);
+    const cards = picture.findAll('.card');
+    expect(cards.map(card => card.find('p').text())).toEqual([
+      'WhatsApp',
+      channels.site,
+      expect.stringContaining(channels.app),
+    ]);
+    for (const card of cards) {
+      expect(card.text()).toContain(hero.ask);
+      expect(card.text()).toContain(hero.answer);
     }
-    expect(picture.find('button, a, [tabindex]').exists()).toBe(false);
+    expect(cards[0]!.text()).toContain(channels.voiceNote);
+    expect(cards[0]!.text()).toContain(channels.photo);
+    expect(cards[1]!.findComponent({ name: 'MockUrlBar' }).text()).toContain(hero.agent.knowledge);
+    expect(cards[2]!.find('.badge').text()).toBe(channels.sdk);
+    expect(picture.find('button, a, input, textarea, [tabindex]').exists()).toBe(false);
     expect(picture.find('wbr').exists()).toBe(false);
-    expect(picture.findComponent({ name: 'MockUrlBar' }).exists()).toBe(true);
     expect(picture.find('.break-all').exists()).toBe(false);
     expect(picture.text()).not.toMatch(/\b[A-Z]+(?:_[A-Z]+)+\b/);
     const pres = picture.findAll('pre');
-    expect(pres.map(p => p.element.textContent)).toEqual([apiJson('message', id.mocks.hero.ask), apiJson('reply', id.mocks.hero.answer)]);
+    expect(pres.map(p => p.element.textContent)).toEqual([
+      `baseURL: "https://${appHost}/api/v1/openai"\napiKey: "${channels.key}"\nmodel: "${channels.agentId}"`,
+      hero.ask,
+      hero.answer,
+    ]);
     for (const pre of pres) {
       expect(pre.classes()).toEqual(expect.arrayContaining(['whitespace-pre-wrap', '[overflow-wrap:anywhere]']));
     }

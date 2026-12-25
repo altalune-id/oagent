@@ -4,9 +4,9 @@ import { site } from '../site';
 export const id: SiteCopy = {
   meta: {
     title: 'OAgent: agen AI untuk WhatsApp tanpa coding',
-    description: 'Buat agen AI layanan pelanggan dengan bahasa biasa, ajari dari situs dan file Anda, lalu terbitkan ke WhatsApp. Ada persetujuan dan batas biaya.',
+    description: 'Buat agen AI layanan pelanggan dengan bahasa biasa, ajari soal bisnis Anda, lalu terbitkan ke WhatsApp atau situs Anda. Ada persetujuan dan batas biaya.',
     ogTitle: 'Buat agen AI yang menjawab di WhatsApp',
-    ogDescription: 'Buat agen AI layanan pelanggan dengan bahasa biasa, ajari dari situs dan file Anda, lalu terbitkan ke WhatsApp. Ada persetujuan dan batas biaya.',
+    ogDescription: 'Buat agen AI layanan pelanggan dengan bahasa biasa, ajari soal bisnis Anda, lalu terbitkan ke WhatsApp atau situs Anda. Ada persetujuan dan batas biaya.',
   },
   nav: {
     links: [
@@ -48,8 +48,8 @@ export const id: SiteCopy = {
   hero: {
     eyebrow: 'Open source, gratis saat peluncuran',
     prefix: 'Buat agen AI',
-    phrases: ['dengan bahasa biasa', 'yang menjawab di WhatsApp', 'yang paham bisnis Anda', 'yang bertanya sebelum bertindak'],
-    sub: 'Agen Anda menjawab pelanggan di WhatsApp dari situs dan file Anda. Refund dan tindakan lain yang Anda pilih menunggu persetujuan Anda.',
+    phrases: ['dengan bahasa biasa', 'yang menjawab di WhatsApp', 'yang chat di situs Anda', 'yang paham bisnis Anda', 'yang bertanya sebelum bertindak'],
+    sub: 'Agen Anda menjawab pelanggan di WhatsApp dan di situs Anda, berdasarkan halaman dan file Anda. Refund dan tindakan lain yang Anda pilih menunggu persetujuan.',
     primaryCta: 'Buat agen pertama Anda',
     secondaryCta: 'Tambahkan ke AI Anda',
   },
@@ -89,8 +89,8 @@ export const id: SiteCopy = {
   },
   channels: {
     eyebrow: 'Saluran',
-    title: 'Layani pelanggan langsung di WhatsApp.',
-    body: 'Tautkan nomor WhatsApp Anda lewat GOpenWA. Developer bisa memanggil agen yang sama dari situs atau aplikasi mana pun dengan satu API.',
+    title: 'Layani pelanggan di mana pun mereka berada.',
+    body: 'Tautkan nomor WhatsApp Anda lewat GOpenWA, atau pasang chat di situs Anda dengan satu potongan kode. Developer bisa memanggil agen yang sama dari aplikasi mereka, lewat API kami atau SDK OpenAI.',
     risk: 'Apakah koneksi WhatsApp‑nya resmi?',
   },
   console: {
@@ -117,13 +117,14 @@ export const id: SiteCopy = {
     eyebrow: 'FAQ',
     title: 'Pertanyaan',
     items: [
-      { q: 'Apakah harus bisa coding?', a: 'Tidak. Tulis instruksi, tambahkan pengetahuan, hubungkan WhatsApp. Hanya pemasangan di situs atau aplikasi Anda yang perlu developer.' },
+      { q: 'Apakah harus bisa coding?', a: 'Tidak. Tulis instruksi, tambahkan pengetahuan, lalu hubungkan WhatsApp atau tempel satu potongan kode di situs Anda. Untuk aplikasi buatan sendiri, Anda perlu developer.' },
       { q: 'Bisakah agen salah?', a: 'Bisa, seperti AI mana pun. Uji di Coba sebelum terbit, tulis di Instruksi agar ia bilang "tidak tahu" daripada menebak, baca percakapannya, dan wajibkan persetujuan untuk tindakan penting.' },
       { q: 'Apakah gratis?', a: 'Ya, saat peluncuran. Anda membayar token ke penyedia model dengan kunci sendiri. Kami kabari sebelum ada harga.' },
       { q: 'Ke mana pesan pelanggan saya dikirim?', a: 'Ke OAgent dan penyedia model yang Anda pilih, sesuai ketentuan penyedia itu. Kami tidak pernah menjual data Anda.' },
       { q: 'Apakah koneksi WhatsApp‑nya resmi?', a: 'Tidak. OAgent terhubung lewat GOpenWA, klien tidak resmi, dan WhatsApp bisa memblokir nomor yang ditautkan.' },
       { q: 'Bisakah saya pasang sendiri?', a: `Bisa. OAgent open source dengan lisensi Apache-2.0: ${site.githubUrl}` },
       { q: 'Aplikasi AI apa saja yang bisa?', a: 'Aplikasi AI atau alat coding apa pun yang mendukung server MCP dengan masuk OAuth. Sebagian perlu paket berbayar untuk ini.' },
+      { q: 'Apakah bisa dipakai dengan SDK OpenAI?', a: 'Bisa, untuk chat completions. Di aplikasi Anda, arahkan base URL SDK ke OAgent, pakai kunci API OAgent, dan isi model dengan ID agen Anda. Agen tetap menjawab dengan model yang Anda pilih untuknya. Tindakan yang menunggu persetujuan tidak dijalankan lewat cara ini.' },
     ],
   },
   finalCta: { title: 'Agen pertama Anda, aktif hari ini.', cta: 'Buat agen pertama Anda', github: 'Lihat di GitHub' },
@@ -133,13 +134,13 @@ export const id: SiteCopy = {
     manual: 'Tekan Ctrl/⌘+C untuk menyalin',
   },
   footer: {
-    tagline: 'OAgent membantu Anda membuat agen AI dengan bahasa sehari‑hari, mengajarinya bisnis Anda, dan memasangnya di WhatsApp, dengan persetujuan Anda untuk tindakan yang Anda pilih.',
+    tagline: 'OAgent membantu Anda membuat agen AI dengan bahasa sehari‑hari, mengajarinya bisnis Anda, dan memasangnya di WhatsApp atau situs Anda. Anda yang memilih tindakan mana yang menunggu persetujuan.',
     columnTitles: { apps: 'Aplikasi', legal: 'Legal', resources: 'Sumber' },
     terms: 'Ketentuan',
     privacy: 'Privasi',
     github: 'GitHub',
     copyright: `© ${__BUILD_YEAR__} altalune.id`,
-    trademarks: 'ChatGPT dan Claude adalah merek dagang milik pemiliknya masing-masing.',
+    trademarks: 'ChatGPT, Claude, dan OpenAI adalah merek dagang milik pemiliknya masing-masing.',
   },
   mocks: {
     steps: { signIn: 'Continue with Altalune', ask: 'Buatkan agen layanan pelanggan untuk toko saya, lalu terbitkan.' },
@@ -209,10 +210,14 @@ export const id: SiteCopy = {
       },
     },
     channels: {
-      alt: 'Satu agen menjawab di WhatsApp dan, lewat API, di aplikasi Anda',
+      alt: 'Satu agen menjawab di WhatsApp, lewat chat di situs Anda, dan di aplikasi Anda',
       voiceNote: 'Pesan suara',
       photo: 'Foto',
-      api: 'API',
+      site: 'Situs Anda',
+      app: 'Aplikasi Anda',
+      sdk: 'Bisa pakai SDK OpenAI',
+      key: 'kunci OAgent Anda',
+      agentId: 'ID agen Anda',
     },
   },
 };
