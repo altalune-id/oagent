@@ -26,7 +26,7 @@ function withoutImageBytes<T>(content: T): T {
   return content.map(p => ((p as { type?: string }).type === 'text' ? p : { type: 'text', text: IMAGE_NOTE })) as T;
 }
 
-export function toAgUiMessages(request: TurnRequest, messages: Message[]): Json[] {
+export function toAgUiMessages(request: TurnRequest, messages: Message[], turn: string): Json[] {
   const out: Json[] = [];
   let assistants = 0;
   let users = 0;
@@ -39,14 +39,14 @@ export function toAgUiMessages(request: TurnRequest, messages: Message[]): Json[
         type: 'function',
         function: { name: b.name, arguments: JSON.stringify(b.input) },
       }));
-      out.push({ id: `msg_asst_${assistants}`, role: 'assistant', ...(text && { content: text }), ...(calls.length > 0 && { toolCalls: calls }) });
+      out.push({ id: `msg_${turn}_asst_${assistants}`, role: 'assistant', ...(text && { content: text }), ...(calls.length > 0 && { toolCalls: calls }) });
       continue;
     }
     const results = m.content.filter(b => b.type === 'toolResultBlock');
     if (results.length > 0) {
       for (const r of results) {
         const data = r.toJSON().toolResult;
-        out.push({ id: `msg_tool_${data.toolUseId}`, role: 'tool', toolCallId: data.toolUseId, content: contentText(data.content) });
+        out.push({ id: `msg_${turn}_tool_${data.toolUseId}`, role: 'tool', toolCallId: data.toolUseId, content: contentText(data.content) });
       }
       continue;
     }
@@ -55,7 +55,7 @@ export function toAgUiMessages(request: TurnRequest, messages: Message[]): Json[
       out.push({ id: request.input.message.id, role: 'user', content: withoutImageBytes(request.input.message.content) });
       continue;
     }
-    out.push({ id: `msg_user_${users}`, role: 'user', content: m.content.filter(b => b.type === 'textBlock').map(b => b.text).join('') });
+    out.push({ id: `msg_${turn}_user_${users}`, role: 'user', content: m.content.filter(b => b.type === 'textBlock').map(b => b.text).join('') });
   }
   return out;
 }
@@ -66,14 +66,16 @@ export class StreamMapper {
   private textOpen = false;
   private streamedSinceTools = false;
   private readonly emit: Emit;
+  private readonly turn: string;
 
-  constructor(emit: Emit) {
+  constructor(emit: Emit, turn: string) {
     this.emit = emit;
+    this.turn = turn;
   }
 
   private nextAssistant(): string {
     this.assistants++;
-    this.current = `msg_asst_${this.assistants}`;
+    this.current = `msg_${this.turn}_asst_${this.assistants}`;
     return this.current;
   }
 
@@ -121,7 +123,7 @@ export class StreamMapper {
   }
 
   async onToolResult(report: ToolResultReport): Promise<void> {
-    await this.emit({ type: 'TOOL_CALL_RESULT', messageId: `msg_tool_${report.toolUseId}`, toolCallId: report.toolUseId, content: contentText(report.result.content), role: 'tool' });
+    await this.emit({ type: 'TOOL_CALL_RESULT', messageId: `msg_${this.turn}_tool_${report.toolUseId}`, toolCallId: report.toolUseId, content: contentText(report.result.content), role: 'tool' });
     if (!report.replayed) {
       await this.emit({ type: 'OAGENT_CHECKPOINT', toolUseId: report.toolUseId, name: report.name, input: report.input, result: report.result });
     }

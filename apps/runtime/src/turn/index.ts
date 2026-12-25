@@ -3,6 +3,7 @@ import type { RunTurn, TurnRequest } from '../contract/index.ts';
 import type { Logger } from '../log.ts';
 import type { Models } from '../models/index.ts';
 import type { TurnDeps, TurnOutcome } from './execute.ts';
+import { randomBytes } from 'node:crypto';
 import { checkImages } from '../contract/index.ts';
 import { approvalSpecs, checkApprovalReady, interventionsFor } from '../interventions/index.ts';
 import { StreamMapper, toAgUiMessages } from './agui.ts';
@@ -44,7 +45,9 @@ export function createRunTurn(deps: RunTurnDeps): RunTurn {
     checkImages(request);
     checkApprovalReady(request, interventionsFor(approvalSpecs(request)));
     const model = deps.modelFor?.(request) ?? deps.models.model(request.ids.project, request.agent.model, request.agent.temperature);
-    const mapper = new StreamMapper(emit);
+    // NOTE: not the run id: a resumed or retried run counts its messages from 1 again.
+    const turn = randomBytes(6).toString('hex');
+    const mapper = new StreamMapper(emit, turn);
     const ids = { threadId: request.ids.thread, runId: request.ids.run };
     await emit({ type: 'RUN_STARTED', ...ids });
     const beat = setInterval(() => {
@@ -88,7 +91,7 @@ export function createRunTurn(deps: RunTurnDeps): RunTurn {
       stopReason: outcome.stopReason,
       snapshot: outcome.snapshot,
       usage: outcome.usage,
-      messagesAppended: toAgUiMessages(request, outcome.newMessages),
+      messagesAppended: toAgUiMessages(request, outcome.newMessages, turn),
       interrupts: outcome.interrupts,
       notes: outcome.notes,
       ...(outcome.error && { error: outcome.error }),
