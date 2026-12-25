@@ -78,6 +78,16 @@ jobs:
         uses: actions/attest-build-provenance@v4
         with:
           subject-path: dist/oagent_*.tar.gz
+      - name: Hand the widget scripts to the deploy job
+        uses: actions/upload-artifact@v7
+        with:
+          name: widget-scripts
+          path: |
+            ui/widget/dist/loader.js
+            ui/widget/dist/inline.js
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
 
   deploy:
     needs: goreleaser
@@ -121,3 +131,19 @@ jobs:
           SERVICE: ${{ vars.DEPLOY_SERVICE || 'oagent' }}
           IMAGE: ghcr.io/${{ github.repository_owner }}/oagent
         run: bash scripts/deploy/deploy.sh "$SERVICE" "$IMAGE:${TAG#v}"
+      - name: Fetch the widget scripts
+        if: ${{ vars.DEPLOY_TARGET != '' && vars.SCRIPTS_S3_BUCKET != '' }}
+        uses: actions/download-artifact@v8
+        with:
+          name: widget-scripts
+          path: ${{ runner.temp }}/widget-scripts
+      - name: Upload the widget scripts
+        if: ${{ vars.DEPLOY_TARGET != '' && vars.SCRIPTS_S3_BUCKET != '' }}
+        env:
+          SCRIPTS_S3_ENDPOINT: ${{ secrets.SCRIPTS_S3_ENDPOINT }}
+          SCRIPTS_S3_REGION: ${{ vars.SCRIPTS_S3_REGION }}
+          SCRIPTS_S3_BUCKET: ${{ vars.SCRIPTS_S3_BUCKET }}
+          SCRIPTS_S3_ACCESS_KEY_ID: ${{ secrets.SCRIPTS_S3_ACCESS_KEY_ID }}
+          SCRIPTS_S3_SECRET_ACCESS_KEY: ${{ secrets.SCRIPTS_S3_SECRET_ACCESS_KEY }}
+          SCRIPTS_PUBLIC_URL: ${{ vars.SCRIPTS_PUBLIC_URL }}
+        run: bash scripts/deploy/widget-scripts.sh "$RUNNER_TEMP/widget-scripts"

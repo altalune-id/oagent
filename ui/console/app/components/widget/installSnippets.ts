@@ -6,6 +6,8 @@ export interface InstallTarget {
   base: string;
   tokenUrl: string;
   widget: string;
+  // scriptUrl is where a separate host serves the loader; empty when base does.
+  scriptUrl: string;
   // inElement is the container layout, which draws into an element of the page.
   inElement: boolean;
 }
@@ -27,7 +29,7 @@ function loader(t: InstallTarget, form: 'script' | 'frame', signed: boolean): st
   return [
     ...slot(t),
     signed ? '<script' : '<script async',
-    `  src="${attr(t.base)}/widget/v1/loader.js"`,
+    ...(t.scriptUrl ? [`  src="${attr(t.scriptUrl)}"`, `  data-api="${attr(t.base)}"`] : [`  src="${attr(t.base)}/widget/v1/loader.js"`]),
     `  data-key="${attr(t.widget)}"`,
     ...(form === 'frame' ? ['  data-form="iframe"'] : []),
     ...(t.inElement ? ['  data-target="#chat"'] : []),

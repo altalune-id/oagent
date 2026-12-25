@@ -46,7 +46,7 @@ func (w widgetAgents) CostLimit(ctx context.Context, id uuid.UUID) (published bo
 // NOTE: an embed host serves the loader and the browser API too, so every snippet names it.
 func widgetServer(cfg config.Config) widget.ServerInfo {
 	host := cfg.Widget.EmbedHost
-	info := widget.ServerInfo{PageEmbed: host != "" || cfg.Mode != config.ModeCloud, DirectLink: host != ""}
+	info := widget.ServerInfo{PageEmbed: host != "" || cfg.Mode != config.ModeCloud, DirectLink: host != "", ScriptURL: cfg.Widget.ScriptURL}
 	u, err := url.Parse(cfg.HTTP.BaseURL)
 	if err != nil || u.Host == "" {
 		return info

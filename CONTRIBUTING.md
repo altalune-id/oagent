@@ -140,7 +140,8 @@ Prereleases (`v0.2.0-rc.1`) are marked by `prerelease: auto` and get no `:latest
 
 After a release of the newest line (not a prerelease), the `deploy` job in `release.yml` points both
 services at `:<version>`: the runtime first, then the app. A runtime must accept a contract version
-before Go sends it (see [runtime-contract](docs/howto/runtime-contract.md)). The job runs in the
+before Go sends it (see [runtime-contract](docs/howto/runtime-contract.md)). It waits until each
+deployment succeeds, for up to 15 minutes on Railway. The job runs in the
 GitHub environment `prod` and does nothing until that environment sets `DEPLOY_TARGET`.
 `scripts/deploy/deploy.sh <service> <image:tag>` runs the matching adapter, so it also works by hand.
 
@@ -153,6 +154,17 @@ GitHub environment `prod` and does nothing until that environment sets `DEPLOY_T
 trusts GitHub OIDC for this repository and may describe and update the services and register task
 definitions. The deploy changes only the image: variables and secrets stay with the platform.
 
+After the app deploy, and only when `SCRIPTS_S3_BUCKET` is set too, the job uploads the widget's
+`loader.js` and `inline.<hash>.js` to `oagent/widget/v1/` in an S3-compatible bucket, then checks
+both public addresses (`scripts/deploy/widget-scripts.sh`).
+
+| Variables                                                      | Secrets                                                                           |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `SCRIPTS_S3_BUCKET`, `SCRIPTS_S3_REGION`, `SCRIPTS_PUBLIC_URL` | `SCRIPTS_S3_ENDPOINT`, `SCRIPTS_S3_ACCESS_KEY_ID`, `SCRIPTS_S3_SECRET_ACCESS_KEY` |
+
+If the upload fails, use "Re-run failed jobs" on the workflow run, within 7 days. Do not start the
+workflow again for the same tag: it would rebuild a published release.
+
 ### Owner setup
 
 1. Install the `altalune-release` GitHub App on this repository.
@@ -163,3 +175,6 @@ definitions. The deploy changes only the image: variables and secrets stay with 
 4. Create the `prod` environment with the variable `DEPLOY_TARGET` and the secret `RAILWAY_TOKEN`.
    Set `DEPLOY_SERVICE` and `DEPLOY_RUNTIME_SERVICE` when the service names differ from `oagent` and
    `oagent-runtime`.
+5. To serve the widget script from a public bucket, set the variables and secrets listed under
+   [Deploy](#deploy). `SCRIPTS_PUBLIC_URL` is the bucket's public address, such as
+   `https://scripts.example.com`. The bucket must allow `GET` from any origin (CORS).

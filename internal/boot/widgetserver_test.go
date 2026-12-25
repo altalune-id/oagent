@@ -12,6 +12,7 @@ import (
 func TestWidgetServer_NamesTheAddressesSnippetsUse(t *testing.T) {
 	for name, tc := range map[string]struct {
 		base, path, embed string
+		script            string
 		mode              config.Mode
 		want              widget.ServerInfo
 	}{
@@ -31,6 +32,10 @@ func TestWidgetServer_NamesTheAddressesSnippetsUse(t *testing.T) {
 			base: "http://localhost:5150", embed: "127.0.0.1:5150", mode: config.ModeSelfhosted,
 			want: widget.ServerInfo{BaseURL: "http://127.0.0.1:5150", PageEmbed: true, DirectLink: true},
 		},
+		"with a scripts address": {
+			base: "https://app.example.com", embed: "chat.example.com", script: "https://scripts.example.com/loader.js", mode: config.ModeCloud,
+			want: widget.ServerInfo{BaseURL: "https://chat.example.com", ScriptURL: "https://scripts.example.com/loader.js", PageEmbed: true, DirectLink: true},
+		},
 		"cloud without an embed host": {
 			base: "https://app.example.com", mode: config.ModeCloud,
 			want: widget.ServerInfo{BaseURL: "https://app.example.com"},
@@ -40,6 +45,7 @@ func TestWidgetServer_NamesTheAddressesSnippetsUse(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			cfg := config.Config{Mode: tc.mode}
 			cfg.HTTP.BaseURL, cfg.HTTP.BasePath, cfg.Widget.EmbedHost = tc.base, tc.path, tc.embed
+			cfg.Widget.ScriptURL = tc.script
 			assert.Equal(t, tc.want, widgetServer(cfg))
 		})
 	}

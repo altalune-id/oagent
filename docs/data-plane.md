@@ -290,7 +290,8 @@ Know what each credential does:
 - **`init`** shows one chat for each element; a second call returns the first one. A `target` that matches no element shows no chat and logs an error to the console: it never falls back to a floating chat.
 - **`data-manual`:** the loader starts nothing. Calls made before the bundle has loaded are queued; if it does not load, the `error` event fires and the console says why.
 - **`data-api`** names another server for the loader to use: https, or http on localhost.
-- **A host page with a Content Security Policy** allows `{origin}` in `script-src` and `connect-src` for the script, or in `script-src` and `frame-src` for the iframe by loader. The loader passes its own `nonce` on to the bundle.
+- **A separate host for the two script files:** the loader takes the bundle from the folder it came from, so `loader.js` and `inline.js` can be served from another host, and the tag then needs `data-api`. With `widget.scriptURL` set to that loader's address, the console's snippets use it as `src` and add `data-api="{origin}"`, and `http.baseURL` has to be https, or http on localhost.
+- **A host page with a Content Security Policy** allows `{origin}` in `script-src` and `connect-src` for the script, or in `script-src` and `frame-src` for the iframe by loader. With a separate script host, `script-src` names that host instead, and `connect-src` or `frame-src` still names `{origin}`. The loader passes its own `nonce` on to the bundle.
 
 The server side:
 

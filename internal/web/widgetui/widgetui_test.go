@@ -79,6 +79,7 @@ func TestEmbedded_AnswersWhetherOrNotItWasBuilt(t *testing.T) {
 	}
 	require.Equal(t, http.StatusOK, got.Code)
 	assert.Equal(t, `"`+BundleVersion()+`"`, got.Header().Get("ETag"))
+	assert.Contains(t, get(Handler(), "/v1/loader.js").Body.String(), "inline.js?v="+BundleVersion())
 }
 
 func TestAssets_ATreeThatCannotBeReadServesNothing(t *testing.T) {

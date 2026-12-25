@@ -19,6 +19,7 @@ const target = computed<InstallTarget>(() => ({
   base: store.server?.baseUrl ?? '',
   tokenUrl: new URL(`${(apiUrl || '/api').replace(/\/$/, '')}/v1/widget-tokens`, window.location.origin).href,
   widget: widget.value.id,
+  scriptUrl: store.server?.scriptUrl ?? '',
   inElement: widget.value.effectiveConfig?.layout === WidgetLayout.CONTAINER,
 }));
 const framed = computed(() => chosen.value === 'page' || chosen.value === 'link');
@@ -31,7 +32,11 @@ const unavailable = computed(() => {
 });
 const linkOff = computed(() => chosen.value === 'link' && !widget.value.directLink);
 const csp = computed(() => cspDirectives(chosen.value));
-const origin = computed(() => new URL(target.value.base).origin);
+
+function originOf(directive: string): string {
+  const { base, scriptUrl } = target.value;
+  return new URL(directive === 'script-src' && scriptUrl ? scriptUrl : base).origin;
+}
 </script>
 
 <template>
@@ -87,7 +92,7 @@ const origin = computed(() => new URL(target.value.base).origin);
                 {{ directive }}
               </dt>
               <dd class="break-all">
-                {{ origin }}
+                {{ originOf(directive) }}
               </dd>
             </template>
           </dl>

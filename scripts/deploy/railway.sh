@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Points one Railway service at an image and deploys it: RAILWAY_TOKEN=<project token> railway.sh <service> <image:tag>
+# Points one Railway service at an image, deploys it and waits until it succeeds: RAILWAY_TOKEN=<project token> railway.sh <service> <image:tag>
 set -euo pipefail
 
 service=${1:?usage: railway.sh <service> <image:tag>}
@@ -35,3 +35,21 @@ deployment=$(gql "$(jq -nc --arg s "$service_id" --arg e "$environment_id" \
     variables: {s: $s, e: $e}}')" | jq -r '.serviceInstanceDeployV2')
 
 echo "railway-deploy: $service -> $image (deployment $deployment)"
+
+query=$(jq -nc --arg id "$deployment" '{query: "query($id: String!) { deployment(id: $id) { status } }", variables: {id: $id}}')
+for _ in $(seq "${RAILWAY_POLLS:-180}"); do
+  status=$(gql "$query" | jq -r '.deployment.status') || status=""
+  case "$status" in
+    SUCCESS | SLEEPING)
+      echo "railway-deploy: deployment $deployment succeeded"
+      exit 0
+      ;;
+    FAILED | CRASHED | REMOVED | SKIPPED)
+      echo "railway-deploy: deployment $deployment ended as $status" >&2
+      exit 1
+      ;;
+  esac
+  sleep "${RAILWAY_POLL_SECONDS:-5}"
+done
+echo "railway-deploy: deployment $deployment did not finish in time (last status: ${status:-unknown})" >&2
+exit 1

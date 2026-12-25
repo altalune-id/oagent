@@ -3,13 +3,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { start } from '../../../../widget/src/frame/loader';
 import { anonymousSnippet, cspDirectives, mintSnippet, signedSnippet } from './installSnippets';
 
-const target = { base: 'https://chat.example.com/oa', tokenUrl: 'https://app.example.com/api/v1/widget-tokens', widget: 'wgtwgtwgtwgtwgtwgtwg2', inElement: false };
+const target = { base: 'https://chat.example.com/oa', tokenUrl: 'https://app.example.com/api/v1/widget-tokens', widget: 'wgtwgtwgtwgtwgtwgtwg2', inElement: false, scriptUrl: '' };
+const hosted = { ...target, scriptUrl: 'https://scripts.example.com/oagent/widget/v1/loader.js' };
 
-// NOTE: happy-dom would fetch a real script tag, so the pasted tag is rebuilt as a plain element for the loader to read.
+// NOTE: happy-dom would fetch a real script tag, so the pasted tag is rebuilt as an inert script for the loader to read.
 function pasted(snippet: string): HTMLScriptElement {
   const tag = new DOMParser().parseFromString(snippet, 'text/html').querySelector('script')!;
-  const dataset = Object.fromEntries([...tag.attributes].filter(a => a.name.startsWith('data-')).map(a => [a.name.slice(5), a.value]));
-  return { src: tag.getAttribute('src')!, nonce: '', dataset, getAttribute: (name: string) => tag.getAttribute(name) } as unknown as HTMLScriptElement;
+  const script = document.createElement('script');
+  script.setAttribute('type', 'text/plain');
+  Object.defineProperty(script, 'src', { value: tag.getAttribute('src') });
+  for (const { name, value } of [...tag.attributes].filter(a => a.name.startsWith('data-'))) {
+    script.setAttribute(name, value);
+  }
+  return script;
 }
 
 afterEach(() => {
@@ -23,6 +29,12 @@ describe('install snippets against the real loader', () => {
     const appended = vi.spyOn(document.head, 'append').mockImplementation(() => {});
     start(pasted(anonymousSnippet(target, 'script')));
     expect((appended.mock.calls[0]![0] as HTMLScriptElement).src).toContain(`${target.base}/widget/v1/inline.js`);
+  });
+
+  it('loads the bundle from the scripts host and talks to the server', () => {
+    const appended = vi.spyOn(document.head, 'append').mockImplementation(() => {});
+    start(pasted(anonymousSnippet(hosted, 'script')));
+    expect((appended.mock.calls[0]![0] as HTMLScriptElement).src).toContain('https://scripts.example.com/oagent/widget/v1/inline.js');
   });
 
   it('frames the widget\'s page for the iframe bubble, in the element of the snippet', () => {
@@ -51,6 +63,28 @@ describe('install snippets against the real loader', () => {
 });
 
 describe('install snippets', () => {
+  it('keeps the loader tag as it is without a scripts address', () => {
+    expect(anonymousSnippet(target, 'script')).toBe([
+      '<script async',
+      `  src="${target.base}/widget/v1/loader.js"`,
+      `  data-key="${target.widget}"`,
+      '></script>',
+    ].join('\n'));
+  });
+
+  it('takes the loader from the scripts address and names the server in data-api', () => {
+    const tag = [`  src="${hosted.scriptUrl}"`, `  data-api="${target.base}"`, `  data-key="${target.widget}"`];
+    expect(anonymousSnippet(hosted, 'script')).toBe(['<script async', ...tag, '></script>'].join('\n'));
+    expect(anonymousSnippet(hosted, 'frame')).toBe(['<script async', ...tag, '  data-form="iframe"', '></script>'].join('\n'));
+    expect(signedSnippet(hosted, 'script')).toContain(['<script', ...tag, '  data-manual', '></script>'].join('\n'));
+  });
+
+  it('leaves the page iframe, the direct link and the token example alone with a scripts address', () => {
+    expect(anonymousSnippet(hosted, 'page')).toBe(anonymousSnippet(target, 'page'));
+    expect(anonymousSnippet(hosted, 'link')).toBe(anonymousSnippet(target, 'link'));
+    expect(mintSnippet(hosted)).toBe(mintSnippet(target));
+  });
+
   it('gives the page iframe and the direct link the widget\'s page', () => {
     expect(anonymousSnippet(target, 'page')).toContain(`src="${target.base}/embed/${target.widget}"`);
     expect(anonymousSnippet(target, 'link')).toBe(`${target.base}/embed/${target.widget}`);
@@ -63,7 +97,7 @@ describe('install snippets', () => {
 
   it('keeps a value from leaving its attribute or its string', () => {
     const hostile = { ...target, base: 'https://x.test/"><script>alert(1)</script>', widget: '"</script>', tokenUrl: 'https://x.test/"</script>' };
-    for (const snippet of [anonymousSnippet(hostile, 'script'), anonymousSnippet(hostile, 'page')]) {
+    for (const snippet of [anonymousSnippet({ ...hostile, scriptUrl: hostile.base }, 'script'), anonymousSnippet(hostile, 'script'), anonymousSnippet(hostile, 'page')]) {
       expect(snippet).not.toContain('<script>alert');
       expect(snippet).not.toContain('""');
     }

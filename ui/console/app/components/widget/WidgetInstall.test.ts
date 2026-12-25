@@ -75,6 +75,21 @@ describe('widget install tab', () => {
     expect(w.text()).toContain('widget.install_no_link');
   });
 
+  it('names, in the policy help, the scripts host for scripts and the server for the rest', async () => {
+    const { w, pick } = install({}, { scriptUrl: 'https://scripts.example.com/oagent/widget/v1/loader.js' });
+    const policy = () => w.findAll('details dt').map(dt => [dt.text(), dt.element.nextElementSibling!.textContent!.trim()]);
+    expect(policy()).toEqual([['script-src', 'https://scripts.example.com'], ['connect-src', server.baseUrl]]);
+    await pick('frame');
+    expect(policy()).toEqual([['script-src', 'https://scripts.example.com'], ['frame-src', server.baseUrl]]);
+    await pick('page');
+    expect(policy()).toEqual([['frame-src', server.baseUrl]]);
+  });
+
+  it('names the server for every directive without a scripts address', () => {
+    const { w } = install();
+    expect(w.findAll('details dd').map(dd => dd.text())).toEqual([server.baseUrl, server.baseUrl]);
+  });
+
   it('offers nothing on a server with no public address', () => {
     const { w, has } = install({}, { baseUrl: '' });
     expect(w.text()).toContain('widget.install_no_address');

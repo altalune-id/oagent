@@ -103,7 +103,7 @@ ui-widget: ui-base ## build the chat widget, check its size and embed it
 	pnpm --filter @oagent/widget build
 	@size=$$(gzip -9 -c ui/widget/dist/inline.js | wc -c); if [ $$size -gt $(WIDGET_MAX_GZIP) ]; then echo "widget bundle is $$size bytes gzipped, over $(WIDGET_MAX_GZIP)"; exit 1; fi
 	@find internal/web/widgetui/public -mindepth 1 ! -name .gitkeep -delete
-	@grep -q __INLINE_VERSION__ ui/widget/dist/loader.js || { echo "widget loader lost the bundle version mark"; exit 1; }
+	@grep -qF 'inline.js?v=__INLINE_VERSION__' ui/widget/dist/loader.js || { echo "widget loader lost the bundle version mark"; exit 1; }
 	@cp ui/widget/dist/inline.js ui/widget/dist/loader.js internal/web/widgetui/public/
 	node ui/scripts/compress.mts internal/web/widgetui/public
 
