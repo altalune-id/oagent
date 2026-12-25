@@ -104,22 +104,14 @@ func (s *Service) storeMode(ctx context.Context, t *turn) (StoreMode, bool) {
 	return t.memStore.StoreMode, t.memStore.ok
 }
 
-func (s *Service) needsHelper(ctx context.Context, t *turn) bool {
-	if t.version.Web.Fetch {
-		return true
-	}
-	if !s.mayRemember(t) {
-		return false
-	}
-	m, ok := s.storeMode(ctx, t)
-	return ok && !m.Extracts
-}
+// NOTE: a one-shot thread is never summarized: each request brings its own history, so it would pay each time and keep nothing.
+func needsHelper(t *turn) bool { return !t.oneShot() || t.version.Web.Fetch }
 
 func separateHelper(v *AgentVersion) bool { return v.HelperModel != "" && v.HelperModel != v.Model }
 
-// NOTE: a leg that may extract has helper prices pinned with the run; a priced run never takes on helper tokens it cannot price.
+// NOTE: a leg that may use the helper has its prices pinned with the run; a priced run never takes on helper tokens it cannot price.
 func (s *Service) pinHelper(ctx context.Context, t *turn, p *Prices) *Prices {
-	if p == nil || !s.needsHelper(ctx, t) {
+	if p == nil || !needsHelper(t) {
 		return p
 	}
 	pinned := *p
@@ -127,7 +119,7 @@ func (s *Service) pinHelper(ctx context.Context, t *turn, p *Prices) *Prices {
 	if separateHelper(t.version) {
 		m, err := s.providers.ResolveModel(ctx, t.version.ProviderID, t.version.HelperModel)
 		if err != nil || m.Prices == nil {
-			s.log.DebugContext(ctx, "run: helper model unresolved or unpriced; the leg recalls only", "run", t.run.PublicID)
+			s.log.DebugContext(ctx, "run: helper model unresolved or unpriced; the leg runs without it", "run", t.run.PublicID)
 			return &pinned
 		}
 		t.helper, src = &m, m.Prices
@@ -138,7 +130,7 @@ func (s *Service) pinHelper(ctx context.Context, t *turn, p *Prices) *Prices {
 }
 
 func (s *Service) resolveHelper(ctx context.Context, t *turn) {
-	if t.helper != nil || !separateHelper(t.version) || !s.needsHelper(ctx, t) {
+	if t.helper != nil || !separateHelper(t.version) || !needsHelper(t) {
 		return
 	}
 	if m, err := s.providers.ResolveModel(ctx, t.version.ProviderID, t.version.HelperModel); err == nil {
@@ -238,6 +230,15 @@ func (s *Service) remember(ctx context.Context, t *turn, req *runtime.TurnReques
 		setHelper(req, t)
 	}
 	t.memory = leg
+}
+
+// NOTE: without a usable helper the runtime keeps the newest messages and drops the rest.
+func (s *Service) summarize(t *turn, req *runtime.TurnRequest) {
+	if t.oneShot() || !s.helperUsable(t) {
+		return
+	}
+	req.Summarize = true
+	setHelper(req, t)
 }
 
 func setHelper(req *runtime.TurnRequest, t *turn) {

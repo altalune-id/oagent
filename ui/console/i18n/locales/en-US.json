@@ -637,7 +637,7 @@
   "configure.helper_model": "Helper model",
   "configure.helper_same": "Same as main model",
   "configure.helper_uses": "Uses the main model, {model}.",
-  "configure.helper_hint": "Does background work after a reply, such as noting facts about the person. A smaller model costs less.",
+  "configure.helper_hint": "Does background work, such as noting facts about the person and summarizing long chats. A smaller model costs less.",
   "configure.memory_knowledge": "Memory and knowledge",
   "configure.memory": "Remember people",
   "configure.memory_hint": "After a direct conversation, notes facts the person shares and uses them in this agent's later conversations with that person. Not used in group chats, Try it or anonymous web widget visitors. Turning it off keeps stored facts; delete them on the person's page. Tell people in your privacy notice that this agent remembers what they share.",

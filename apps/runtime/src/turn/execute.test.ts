@@ -56,7 +56,7 @@ describe('executeTurn', () => {
     expect(out.usage).toEqual({ inputTokens: 30, outputTokens: 2, cacheReadInputTokens: 0, cacheWriteInputTokens: 0, estimated: false });
   });
 
-  it('returns the reply when the sliding window trims a full snapshot at the end of the turn', async () => {
+  it('returns the reply when the message window trims a full snapshot', async () => {
     const messages = Array.from({ length: 40 }, (_, i) => new Message({ role: i % 2 === 0 ? 'user' : 'assistant', content: [new TextBlock(`m${i}`)] }));
     const full = new Agent({ model: new ScriptedModel([]), messages, sandbox: false, printer: false }).takeSnapshot({ preset: 'session', appData });
     const model = new ScriptedModel([{ text: ['Good morning!'], usage: { inputTokens: 3600, outputTokens: 5 } }]);
@@ -66,10 +66,10 @@ describe('executeTurn', () => {
     expect(out.status).toBe('completed');
     expect(out.newMessages.map(m => m.role)).toEqual(['user', 'assistant']);
     expect(out.newMessages[1]!.content).toEqual([new TextBlock('Good morning!')]);
-    expect((out.snapshot!.data.messages as unknown[]).length, 'the snapshot itself stays trimmed').toBeLessThanOrEqual(40);
+    expect((out.snapshot!.data.messages as unknown[]).length, 'the first message, a marker for the dropped ones and the newest 40').toBeLessThanOrEqual(42);
   });
 
-  it('returns a whole tool round when the sliding window trims a full snapshot', async () => {
+  it('returns a whole tool round when the message window trims a full snapshot', async () => {
     const messages = Array.from({ length: 40 }, (_, i) => new Message({ role: i % 2 === 0 ? 'user' : 'assistant', content: [new TextBlock(`m${i}`)] }));
     const full = new Agent({ model: new ScriptedModel([]), messages, sandbox: false, printer: false }).takeSnapshot({ preset: 'session', appData });
     const model = new ScriptedModel([

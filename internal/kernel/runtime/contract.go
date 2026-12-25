@@ -29,6 +29,8 @@ type TurnRequest struct {
 	Memory          *MemoryRequest    `json:"memory,omitempty"`
 	Guardrails      *Guardrails       `json:"guardrails,omitempty"`
 	Web             *WebSpec          `json:"web,omitempty"`
+	// Summarize asks the runtime to summarize old messages with the helper model instead of dropping them.
+	Summarize bool `json:"summarize,omitempty"`
 }
 
 // WebSpec turns on the built-in web tools a sub-object is present for. SECURITY: it carries the search key and secret values; never log it.

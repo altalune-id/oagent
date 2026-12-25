@@ -45,6 +45,7 @@ func (s *Service) request(ctx context.Context, t *turn) (runtime.TurnRequest, []
 	if err := s.web(ctx, t, &req); err != nil {
 		return req, nil, err
 	}
+	s.summarize(t, &req)
 	if req.Input, err = input(t.taken, s.speaker(ctx, t), s.photo(ctx, t)); err != nil {
 		return req, nil, err
 	}

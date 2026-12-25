@@ -47,9 +47,10 @@ func TestWebFetch_UnpricedHelperPinsNone(t *testing.T) {
 	assert.Nil(t, r.Prices.HelperInput, "a priced run never takes on helper tokens it cannot price")
 }
 
-func TestWebOff_PinsNoHelper(t *testing.T) {
-	f := newWebSvc(t)
+func TestWebOff_OneShotPinsNoHelper(t *testing.T) {
+	f := newOneShot(t)
+	f.version.HelperModel = "gpt-4o-mini"
 	f.version.Web = run.WebTools{}
-	r := f.execute(t, fakes.RuntimeReply{Stream: stream(t, "plain_reply")})
+	r := f.request(t, fakes.RuntimeReply{Stream: stream(t, "plain_reply")})
 	assert.Nil(t, r.Prices.HelperInput)
 }

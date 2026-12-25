@@ -67,6 +67,7 @@
     ],
     "extract": "facts"
   },
+  "summarize": true,
   "guardrails": {
     "keyPrefix": "oagent_"
   }

@@ -1,3 +1,5 @@
+import type { Message } from '@strands-agents/sdk';
+
 export type Prices = {
   input: number,
   output: number,
@@ -27,7 +29,7 @@ export type TurnUsage = TokenUsage & {
 
 export const LIMIT_REPLY = 'This agent reached its spending limit for this conversation.';
 export const BUDGET_REFUSAL = 'DENIED: budget exhausted';
-const CHARS_PER_TOKEN = 4;
+export const CHARS_PER_TOKEN = 4;
 export const DEFAULT_MAX_STEPS = 20;
 
 export function stepLimit(maxSteps: number): number {
@@ -86,6 +88,10 @@ export function addHelperUsage(usage: TurnUsage, call: TurnUsage): void {
   helper.cacheReadInputTokens += call.cacheReadInputTokens;
   helper.cacheWriteInputTokens += call.cacheWriteInputTokens;
   usage.estimated ||= call.estimated;
+}
+
+export function contentChars(messages: Message[]): number {
+  return messages.reduce((sum, m) => sum + JSON.stringify(m.content, (key, value: unknown) => (key === 'bytes' ? undefined : value)).length, 0);
 }
 
 export class UsageMeter {

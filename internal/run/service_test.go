@@ -250,6 +250,7 @@ func withHelperUsage(t *testing.T, raw []byte, helper string) []byte {
 
 func TestRun_TerminalHelperUsageStored(t *testing.T) {
 	f := newSvc(t)
+	f.version.HelperModel = "unresolved"
 	f.say(t, "hello")
 	r := f.execute(t, fakes.RuntimeReply{Stream: withHelperUsage(t, stream(t, "plain_reply"),
 		`{"inputTokens":50,"outputTokens":7,"cacheReadInputTokens":10,"cacheWriteInputTokens":2}`)})

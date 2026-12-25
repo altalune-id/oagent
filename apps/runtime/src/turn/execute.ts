@@ -11,10 +11,10 @@ import {
   BeforeModelCallEvent,
   ContextWindowOverflowError,
   ExecuteToolStage,
+  HookOrder,
   MaxTokensError,
   Message,
   MessageAddedEvent,
-  SlidingWindowConversationManager,
   TextBlock,
   ToolResultBlock,
 } from '@strands-agents/sdk';
@@ -22,6 +22,7 @@ import {
 import { inputParts, ModelProvider } from '../contract/index.ts';
 import { approvalSpecs, interventionsFor } from '../interventions/index.ts';
 import { openMcpServers } from '../mcp/index.ts';
+import { contextManager, needsSummaryLine, SUMMARY_LINE } from './context.ts';
 import { rememberLeg } from './extract.ts';
 import { injectOnFirstCall } from './firstcall.ts';
 import { historyToMessages } from './history.ts';
@@ -147,7 +148,7 @@ export async function executeTurn(request: TurnRequest, signal: AbortSignal, dep
     model: deps.model,
     tools: [...mcp.tools, ...web.tools],
     interventions: interventionsFor(approvalSpecs(request)),
-    conversationManager: new SlidingWindowConversationManager({ proactiveCompression: true }),
+    contextManager: contextManager(request, meter.usage, deps.models),
     retryStrategy: null,
     sandbox: false,
     printer: false,
@@ -162,6 +163,7 @@ export async function executeTurn(request: TurnRequest, signal: AbortSignal, dep
     request.agent.instructions,
     ...(memory === '' ? [] : [MEMORY_LINE]),
     ...(knowledge === '' ? [] : [KNOWLEDGE_LINE]),
+    ...(needsSummaryLine(request, agent.messages) ? [SUMMARY_LINE] : []),
     ...mcp.promptLines,
     ...(web.promptLine === undefined ? [] : [web.promptLine]),
   ].join('\n\n');
@@ -188,7 +190,7 @@ export async function executeTurn(request: TurnRequest, signal: AbortSignal, dep
       return;
     }
     meter.startCall(JSON.stringify(agent.messages).length + String(agent.systemPrompt ?? '').length);
-  });
+  }, { order: HookOrder.SDK_LAST });
   agent.addHook(AfterToolCallEvent, async (event) => {
     if (!deps.onToolResult) {
       return;

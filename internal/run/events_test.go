@@ -247,6 +247,7 @@ func TestRun_HelperUsageInTheRunEvent(t *testing.T) {
 	f := newSvc(t)
 	pub := &fakes.Publisher{}
 	f.svc.WithPublisher(pub)
+	f.version.HelperModel = "unresolved"
 	f.say(t, "hello")
 	f.execute(t, fakes.RuntimeReply{Stream: withHelperUsage(t, stream(t, "plain_reply"),
 		`{"inputTokens":50,"outputTokens":7,"cacheReadInputTokens":10,"cacheWriteInputTokens":2}`)})
