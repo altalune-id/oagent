@@ -1,0 +1,29 @@
+package views
+
+// EmbedData is what the iframe page hands the widget.
+type EmbedData struct {
+	Widget  string
+	Ticket  string
+	Origins string
+	Base    string
+	Script  string
+	Nonce   string
+	TTL     string
+}
+
+templ Embed(v EmbedData) {
+	<!DOCTYPE html>
+	<html>
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<meta name="robots" content="noindex"/>
+			<title>Chat</title>
+			<style nonce={ v.Nonce }>html,body{margin:0;height:100%;background:transparent;font-family:system-ui,sans-serif}</style>
+		</head>
+		<body>
+			<div id="oagent-embed" data-widget={ v.Widget } data-ticket={ v.Ticket } data-origins={ v.Origins } data-base={ v.Base } data-ttl={ v.TTL }></div>
+			<script src={ v.Script } defer></script>
+		</body>
+	</html>
+}

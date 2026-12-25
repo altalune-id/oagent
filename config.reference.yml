@@ -397,3 +397,7 @@ telemetry:
     enabled: ""
     # env: OAGENT_TELEMETRY_TRACING_SAMPLE_RATIO
     sampleRatio: ""
+
+widget:
+  # env: OAGENT_WIDGET_EMBED_HOST
+  embedHost: ""

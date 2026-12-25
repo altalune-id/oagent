@@ -169,7 +169,7 @@ func Boot(ctx context.Context, cfg config.Config, log *slog.Logger, opts ...Opti
 	sup := worker.New(log)
 	sup.Register(httpserver.New(
 		httpConfig(cfg.HTTP),
-		buildHTTPHandler(httpSurfaces{
+		buildHTTPHandler(withEmbed(httpSurfaces{
 			log:          log,
 			unexpected:   k.Reporter.Unexpected,
 			probes:       health.NewWeb(health.NewService(readinessChecks(dbHealth, rh, nh)...)),
@@ -190,7 +190,7 @@ func Boot(ctx context.Context, cfg config.Config, log *slog.Logger, opts ...Opti
 			requireAcceptance: cfg.Compliance.RequireAcceptance && svcs.Caps.LocalLogin,
 			termsUpdated:      svcs.Legal.TermsUpdatedAt(),
 			crossOrigin:       crossOrigin,
-		}),
+		}, cfg, svcs, lims, k.Reporter.Unexpected)),
 		log,
 	))
 	if rh != nil {

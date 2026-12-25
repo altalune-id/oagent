@@ -66,10 +66,8 @@ func (h *Handler) visitorBodies(ctx context.Context, widgetID uuid.UUID, msgs []
 				view.ToolCalls = append(view.ToolCalls, call)
 			}
 		case "tool":
-			state := toolDone
-			if len(in.Error) > 0 {
-				state = toolFailed
-			}
+			text, _ := textOf(in.Content)
+			state := endedAs(text, len(in.Error) > 0)
 			view.ToolCallID = visitorID(widgetID, in.ToolCallID)
 			view.Content = toolView(labelsFor(m)[names[in.ToolCallID]], state).content()
 		default:

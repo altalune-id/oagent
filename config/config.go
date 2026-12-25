@@ -35,6 +35,7 @@ type Config struct {
 	Memory       MemoryConfig       `yaml:"memory"     mapstructure:"memory"`
 	OIDC         OIDCConfig         `yaml:"oidc"       mapstructure:"oidc"`
 	Integrations IntegrationsConfig `yaml:"integrations" mapstructure:"integrations"`
+	Widget       WidgetConfig       `yaml:"widget"       mapstructure:"widget"`
 }
 
 // CLIConfig configures the oagent CLI; SessionFile may start with "~/", expanded when used.
@@ -185,6 +186,7 @@ func (c *Config) Validate() error {
 		c.validateStorage,
 		c.validateS3,
 		c.validateIntegrations,
+		c.validateWidget,
 	} {
 		if err := check(); err != nil {
 			return err

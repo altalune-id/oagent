@@ -50,6 +50,8 @@ func TestValidate_EveryRule(t *testing.T) {
 		{"http.stateSecret short", func(c *Config) { c.HTTP.StateSecret = "short" }, invalidSetting("http.stateSecret")},
 		{"http.stateSecret empty in production", func(c *Config) { c.HTTP.StateSecret = "" }, missingSetting("http.stateSecret")},
 		{"http.stateSecret empty in development", func(c *Config) { c.Env = EnvDevelopment; c.HTTP.StateSecret = "" }, valid},
+		{"widget.embedHost a host", func(c *Config) { c.Widget.EmbedHost = "chat.example.com" }, valid},
+		{"widget.embedHost a URL", func(c *Config) { c.Widget.EmbedHost = "https://chat.example.com" }, invalidSetting("widget.embedHost")},
 		{"install.token 32", func(c *Config) { c.Install.Token = testStateSecret[:32] }, valid},
 		{"install.token short", func(c *Config) { c.Install.Token = testStateSecret[:31] }, invalidSetting("install.token")},
 		{"postgres.dsn empty", func(c *Config) { c.Postgres.DSN = "" }, missingSetting("postgres.dsn")},

@@ -12,6 +12,7 @@ COPY ui/base/package.json ui/base/
 COPY ui/console/package.json ui/console/
 COPY ui/mcp/package.json ui/mcp/
 COPY ui/web/package.json ui/web/
+COPY ui/widget/package.json ui/widget/
 COPY ui/scripts/package.json ui/scripts/
 COPY ui/vitest-config/package.json ui/vitest-config/
 RUN corepack enable \
@@ -42,6 +43,7 @@ COPY . .
 COPY --from=ui /src/internal/web/static/ internal/web/static/
 COPY --from=ui /src/internal/web/console/public/ internal/web/console/public/
 COPY --from=ui /src/internal/mcp/ui/assets/ internal/mcp/ui/assets/
+COPY --from=ui /src/internal/web/widgetui/public/ internal/web/widgetui/public/
 
 # VERSION defaults to version/VERSION; COMMIT and BUILD_TIME come from the build (no .git in the context)
 ARG VERSION=

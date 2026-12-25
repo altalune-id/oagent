@@ -220,7 +220,7 @@ func (s *Service) Config(ctx context.Context, key string) (PublicConfig, error) 
 	return PublicConfig{Enabled: true, Anonymous: w.AllowAnonymous, Signed: w.AllowSigned, Config: &c}, nil
 }
 
-// EmbedTicket signs the short-lived proof that the embed page of w was served.
+// EmbedTicket signs the proof that the embed page of w was served.
 func (s *Service) EmbedTicket(ctx context.Context, w *Widget) (string, error) {
 	now := s.codec.now()
 	token, err := s.codec.signTicket(Claims{

@@ -36,6 +36,8 @@ import (
 	"altalune.id/oagent/internal/web"
 	"altalune.id/oagent/internal/web/layout"
 	"altalune.id/oagent/internal/web/middleware"
+	"altalune.id/oagent/internal/web/widgetui"
+	"altalune.id/oagent/internal/widget"
 	rootmcp "altalune.id/oagent/mcp"
 	"altalune.id/oagent/scope"
 )
@@ -318,6 +320,26 @@ func buildRoutes(cfg config.Config, svcs *Services, log *slog.Logger, unexpected
 	return routes
 }
 
+// NOTE: nil without the widget service, so no iframe page is mounted.
+func buildEmbed(cfg config.Config, svcs *Services, lims limiters, unexpected apperror.UnexpectedFunc) http.Handler {
+	if svcs == nil || svcs.Widgets == nil {
+		return nil
+	}
+	base := strings.TrimRight(cfg.HTTP.BasePath, "/")
+	return widget.NewWeb(widget.WebOpts{
+		Service: svcs.Widgets,
+		Limiter: lims.shared, TrustedProxyHops: cfg.HTTP.TrustedProxyHops, ClientIPHeader: cfg.HTTP.ClientIPHeader,
+		EmbedHost: cfg.Widget.EmbedHost, Cloud: cfg.Mode == config.ModeCloud,
+		BasePath: base, Script: base + "/widget/v1/inline.js?v=" + widgetui.BundleVersion(),
+		Unexpected: unexpected,
+	})
+}
+
+func withEmbed(s httpSurfaces, cfg config.Config, svcs *Services, lims limiters, unexpected apperror.UnexpectedFunc) httpSurfaces {
+	s.embedHost, s.embed = cfg.Widget.EmbedHost, buildEmbed(cfg, svcs, lims, unexpected)
+	return s
+}
+
 func authLimits(cfg config.Config, svcs *Services) auth.Limits {
 	return auth.Limits{Limiter: svcs.AuthLimiter, TrustedProxyHops: cfg.HTTP.TrustedProxyHops, ClientIPHeader: cfg.HTTP.ClientIPHeader}
 }
@@ -361,6 +383,8 @@ type httpSurfaces struct {
 	dataPlane    http.Handler
 	ingest       http.Handler
 	console      http.Handler
+	embedHost    string
+	embed        http.Handler
 	consoleTry   map[string]http.Handler
 	mcp          http.Handler
 	resourceDocs map[string]http.Handler
@@ -382,6 +406,9 @@ func buildHTTPHandler(s httpSurfaces) http.Handler {
 		Ingest:     s.ingest,
 		MCPHandler: s.mcp,
 		Console:    s.console,
+		Widget:     widgetui.Handler(),
+		Embed:      s.embed,
+		EmbedHost:  s.embedHost,
 		Routes:     s.routes,
 
 		ConsoleRoutes: s.consoleTry,

@@ -145,6 +145,10 @@ func TestLockdown_NoCredential(t *testing.T) {
 		rec = l.do(http.MethodGet, path, nil, "")
 		assert.Equal(t, http.StatusOK, rec.Code, path)
 	}
+	// NOTE: the widget's pages take no credential, so an unknown one answers as absent rather than redirecting.
+	for _, path := range []string{"/embed/abcdefghijklmnopqrstu", "/widget/v1/nope.js"} {
+		assert.Equal(t, http.StatusNotFound, l.do(http.MethodGet, path, nil, "").Code, path)
+	}
 	rec = l.do(http.MethodGet, "/install", nil, "")
 	assert.Equal(t, http.StatusSeeOther, rec.Code, "/install")
 	assert.Equal(t, "/login", rec.Header().Get("Location"))
