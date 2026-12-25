@@ -2,6 +2,7 @@
 package weburl
 
 import (
+	"net"
 	"net/url"
 	"strconv"
 	"strings"
@@ -73,4 +74,20 @@ func (r Reason) Text() string {
 	default:
 		return "is invalid"
 	}
+}
+
+// HostName folds the spellings of one host[:port]: case, a trailing dot and a default port.
+func HostName(host string) string {
+	name, port, err := net.SplitHostPort(host)
+	if err != nil {
+		return strings.TrimSuffix(strings.ToLower(host), ".")
+	}
+	name = strings.TrimSuffix(strings.ToLower(name), ".")
+	if port == "80" || port == "443" {
+		if strings.Contains(name, ":") {
+			return "[" + name + "]"
+		}
+		return name
+	}
+	return net.JoinHostPort(name, port)
 }

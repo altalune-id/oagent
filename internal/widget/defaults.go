@@ -29,7 +29,8 @@ const (
 
 const (
 	sessionLife = 15 * time.Minute
-	ticketLife  = time.Minute
+	// NOTE: a ticket only opens anonymous sessions, and the epoch and both switches are read at each use.
+	ticketLife = 12 * time.Hour
 )
 
 // LogoutTimeout bounds a logout once it no longer follows the browser's request.

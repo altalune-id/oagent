@@ -122,7 +122,7 @@ func (f Files) Version(name string) string {
 	if !ok {
 		return ""
 	}
-	return a.version()
+	return a.Version()
 }
 
 // Handler serves f by URL path with cacheControl (immutable when ?v= is the file's version), else 404.
@@ -134,14 +134,15 @@ func (f Files) Handler(cacheControl string) http.Handler {
 			return
 		}
 		cc := cacheControl
-		if v := r.URL.Query().Get("v"); v != "" && v == a.version() {
+		if v := r.URL.Query().Get("v"); v != "" && v == a.Version() {
 			cc = "public, max-age=31536000, immutable"
 		}
 		a.Serve(w, r, cc)
 	})
 }
 
-func (a *Asset) version() string { return strings.Trim(a.plain.etag, `"`) }
+// Version is the content hash for a cache-busting ?v= query.
+func (a *Asset) Version() string { return strings.Trim(a.plain.etag, `"`) }
 
 // Serve writes a with cacheControl and its ETag, as brotli or gzip when the request accepts it.
 func (a *Asset) Serve(w http.ResponseWriter, r *http.Request, cacheControl string) {

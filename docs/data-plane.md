@@ -133,7 +133,7 @@ Returns `{id, thread_id, status, attempt, usage:{input_tokens, output_tokens, ca
 
 Answers `202` with the run.
 
-- **A live run** stops at once, and its stream ends with `RUN_ERROR` `cancelled`.
+- **A live run** stops at once, and its stream ends with `RUN_ERROR` `cancelled`. The partial reply is not stored: after a reload the thread holds the question alone.
 - **A run that already ended** is returned as it is, so cancel is safe to retry.
 
 ### `GET /threads/{thread}/messages?after=<seq>&limit=<n>`
@@ -159,7 +159,7 @@ A widget's browser code calls these. `{widget}` is the widget's public id.
 | Route                                                                                       | Credential                              | Notes                                                                                                                                                                           |
 | ------------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET {basePath}/api/v1/widget/{widget}/config`                                              | none                                    | `{enabled, anonymous, signed, config}`; a switched-off widget answers only `{"enabled": false}`. Cached 60 s, with an `ETag`                                                    |
-| `POST …/widget/{widget}/sessions`                                                           | an `Origin` on the widget's list        | Body `{visitor?, actor?, ticket?}`, at most 4 KiB. Answers `{token, expires_in, visitor, epoch, identity}` for an anonymous visitor; send `visitor` back to keep the same chats |
+| `POST …/widget/{widget}/sessions`                                                           | a listed `Origin`, or an embed ticket   | Body `{visitor?, actor?, ticket?}`, at most 4 KiB. Answers `{token, expires_in, visitor, epoch, identity}` for an anonymous visitor; send `visitor` back to keep the same chats |
 | `GET …/widget/{widget}/session`                                                             | `Authorization: Bearer <session token>` | Answers `{epoch, identity}` for the token's visitor. Issues no token and writes nothing                                                                                         |
 | `POST …/widget/{widget}/logout`                                                             | session token, or `{visitor}`           | `204`. Ends the anonymous visitor secret and cancels the visitor's running turns                                                                                                |
 | `POST {basePath}/api/v1/widget-tokens`                                                      | API key with `widget:mint`              | Called by your backend. Body `{widget, user}`; answers `{token, expires_in}` for a user you signed in. Personal keys are refused                                                |
@@ -177,7 +177,7 @@ A widget's browser code calls these. `{widget}` is the widget's public id.
 - **Tools** show only a state and the tool's visitor label, never a name, arguments, result or error:
   - `TOOL_CALL_START.toolCallName` is the running label, or `""` without one.
   - No `TOOL_CALL_ARGS` is sent. `TOOL_CALL_END` holds only the call id.
-  - `TOOL_CALL_RESULT.content` is the JSON string `{"state":"done"|"failed","label":"…"}`. `label` is the done label, or `""` without one; a failed call always has `""`.
+  - `TOOL_CALL_RESULT.content` is the JSON string `{"state":"done"|"failed"|"declined","label":"…"}`. `label` is the done label, or `""` without one; a failed or declined call always has `""`. `declined` is a call a person refused without a note of their own.
   - In stored messages, `function.name` is the running label, `arguments` is `""` and a tool message's `content` is the same JSON string.
   - The server sends no text of its own for a tool: the widget words each state.
 - **Ids:** a model provider may build a tool call id from the tool's name, so these routes send a digest of each call id and of each message id except the visitor's own. A call id is the same in the live stream, a replay, history and an approval's interrupt; answer an approval with the `interruptId` you were sent. `/api/v1/agents` sends the ids as they are.
@@ -194,6 +194,34 @@ Know what each credential does:
 - A turn already being accepted at the instant of a logout may still run; its visitor can no longer read it.
 - A key with `widget:mint` can act as any user id on the widgets it reaches. Keep it on a server only.
 - The origin list limits which sites browsers may use. It proves nothing about who calls.
+- A signed-in visitor is admitted from any origin: your own server vouches for them when it mints the token.
+
+## Putting the widget on a site
+
+`{origin}` is where oagent is served, with any base path. `{key}` is the widget's public id. With `widget.embedHost` set, the snippets below use the embed host. Your server still calls `POST {basePath}/api/v1/widget-tokens` on the main host: the embed host does not serve it.
+
+| Form             | Snippet                                                                                     |
+| ---------------- | ------------------------------------------------------------------------------------------- |
+| Script           | `<script async src="{origin}/widget/v1/loader.js" data-key="{key}"></script>`               |
+| Iframe by loader | the same, with `data-form="iframe"`                                                         |
+| In an element    | the same, with `data-target="#chat"`                                                        |
+| Signed-in users  | the same without `async`, with `data-manual`, then `window.oagentWidget.init({ getToken })` |
+| Page iframe      | `<iframe src="{origin}/embed/{key}" title="Chat" width="100%" height="640"></iframe>`       |
+| Direct link      | `{origin}/embed/{key}`: needs the widget's direct link switch and `widget.embedHost`        |
+
+- The page iframe and the direct link chat anonymously. The script and the iframe by loader also chat as signed-in users.
+- **`init`** shows one chat for each element; a second call returns the first one. A `target` that matches no element shows no chat and logs an error to the console: it never falls back to a floating chat.
+- **`data-manual`:** the loader starts nothing. Calls made before the bundle has loaded are queued; if it does not load, the `error` event fires and the console says why.
+- **`data-api`** names another server for the loader to use: https, or http on localhost.
+- **A host page with a Content Security Policy** allows `{origin}` in `script-src` and `connect-src` for the script, or in `script-src` and `frame-src` for the iframe by loader. The loader passes its own `nonce` on to the bundle.
+
+The server side:
+
+- `GET /widget/v1/loader.js` is cached for 5 minutes and `inline.js?v=<hash>` for a year, with any origin allowed.
+- `GET /embed/{key}` is not cached, and only the widget's sites may frame it: an empty list allows none. Opened on its own it answers `403` without the direct link. In cloud mode it answers `403` until `widget.embedHost` is set. A browser that sends no `Sec-Fetch-Dest` (Safari before 16.4) gets `403` too, unless the direct link is on.
+- With `widget.embedHost` set, that host serves only `/embed/`, `/widget/` and `/api/v1/widget/`, and no other host serves `/embed/`.
+- The page holds a ticket that opens anonymous sessions for 12 hours. It reloads itself in the last hour, while no reply is running, and keeps the draft.
+- A loader and a bundle or page one release apart work together: `init` and the frame's messages only gain fields, and each side ignores what it does not know.
 
 ## Example
 

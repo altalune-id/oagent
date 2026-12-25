@@ -1,0 +1,25 @@
+{
+  "name": "@oagent/widget",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "vite build && vite build --mode loader",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vitest run --coverage"
+  },
+  "dependencies": {
+    "vue": "catalog:"
+  },
+  "devDependencies": {
+    "@oagent/base": "workspace:*",
+    "@oagent/vitest-config": "workspace:*",
+    "@vitejs/plugin-vue": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "@vue/test-utils": "catalog:",
+    "happy-dom": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:",
+    "vue-tsc": "catalog:"
+  }
+}

@@ -4,11 +4,13 @@ package web
 import (
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 
 	"altalune.id/oagent/apperror"
 	"altalune.id/oagent/internal/web/layout"
 	"altalune.id/oagent/internal/web/middleware"
+	"altalune.id/oagent/weburl"
 )
 
 // Registrar mounts a domain's server-rendered routes; each domain's web.go implements it.
@@ -23,6 +25,9 @@ type ServerOpts struct {
 	Ingest     http.Handler // optional signed provider deliveries mounted at BasePath+"/hooks", with no session or CSRF check
 	MCPHandler http.Handler // optional MCP surface mounted at BasePath+"/mcp"
 	Console    http.Handler // optional console SPA mounted at BasePath+"/console"
+	Widget     http.Handler // optional widget scripts mounted at BasePath+"/widget", with no session
+	Embed      http.Handler // optional iframe page mounted at BasePath+"/embed", with no session
+	EmbedHost  string       // optional host[:port] that serves only the widget's paths, and alone serves Embed
 	// ConsoleRoutes are optional "METHOD /path" routes under BasePath+"/console", behind the cross-origin check, the session and its gate.
 	ConsoleRoutes map[string]http.Handler
 	Routes        []Registrar  // optional server-rendered routes; their mux also answers every unknown path
@@ -69,6 +74,14 @@ func NewServer(opts ServerOpts) http.Handler {
 		outer.Handle(mcp, opts.MCPHandler)
 		outer.Handle(mcp+"/", opts.MCPHandler)
 	}
+	if opts.Widget != nil {
+		widget := layout.Path(opts.BasePath, "/widget")
+		outer.Handle("GET "+widget+"/", http.StripPrefix(widget, opts.Widget))
+	}
+	if opts.Embed != nil {
+		embed := layout.Path(opts.BasePath, "/embed")
+		outer.Handle("GET "+embed+"/", http.StripPrefix(embed, opts.Embed))
+	}
 	withSession := chain(opts.Session, opts.SessionGate)
 	if opts.Console != nil {
 		console := layout.Path(opts.BasePath, "/console")
@@ -109,10 +122,32 @@ func NewServer(opts ServerOpts) http.Handler {
 		}
 		secured.ServeHTTP(w, r)
 	})
+	root = embedHost(opts.EmbedHost, opts.BasePath, root)
 	if opts.Gate != nil {
 		root = opts.Gate(root)
 	}
 	return middleware.Recoverer(opts.Log, opts.Unexpected, middleware.RequestID(root))
+}
+
+// SECURITY: the embed host shares nothing with the app, so no console page or cookie is ever on its origin.
+func embedHost(host, basePath string, next http.Handler) http.Handler {
+	if host == "" {
+		return next
+	}
+	host = weburl.HostName(host)
+	embed := layout.Path(basePath, "/embed") + "/"
+	own := []string{embed, layout.Path(basePath, "/widget") + "/", layout.Path(basePath, "/api/v1/widget") + "/"}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		served := !strings.HasPrefix(r.URL.Path, embed)
+		if weburl.HostName(r.Host) == host {
+			served = slices.ContainsFunc(own, func(prefix string) bool { return strings.HasPrefix(r.URL.Path, prefix) })
+		}
+		if !served {
+			http.NotFound(w, r)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func chain(outer, inner func(http.Handler) http.Handler) func(http.Handler) http.Handler {

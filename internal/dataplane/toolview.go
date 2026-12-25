@@ -16,6 +16,11 @@ const (
 	toolRunning = "running"
 	toolDone    = "done"
 	toolFailed  = "failed"
+	// NOTE: the visitor's own refusal, apart from every other failure.
+	toolDeclined = "declined"
+
+	// NOTE: what the runtime stores for a call a person declined with no note of their own.
+	declinedResult = "DENIED: rejected"
 
 	textRunFailed = "The run failed."
 )
@@ -53,6 +58,16 @@ func (h *Handler) labelsOf(ctx context.Context, r *run.Run) map[string]run.ToolL
 		h.d.Log.WarnContext(ctx, "dataplane: tool labels", "run", r.PublicID, "err", err.Error())
 	}
 	return labels
+}
+
+func endedAs(result string, failed bool) string {
+	switch {
+	case result == declinedResult:
+		return toolDeclined
+	case failed:
+		return toolFailed
+	}
+	return toolDone
 }
 
 // SECURITY: an allow list: a result is held until its checkpoint says how the call ended, and errors lose their internal codes.
@@ -109,10 +124,8 @@ func (h *Handler) settledCalls(ctx context.Context, r *run.Run) map[string]strin
 		if json.Unmarshal(sr.Body, &sm) != nil {
 			continue
 		}
-		out[sr.ToolUseID] = toolDone
-		if len(sm.Error) > 0 {
-			out[sr.ToolUseID] = toolFailed
-		}
+		text, _ := textOf(sm.Content)
+		out[sr.ToolUseID] = endedAs(text, len(sm.Error) > 0)
 	}
 	return out
 }
@@ -143,14 +156,18 @@ func (f *widgetFilter) Filter(e runtime.Event) []runtime.Event {
 			return f.release(ev.ToolCallID, state)
 		}
 	case *runtime.Checkpoint:
-		state := toolDone
 		var res struct {
-			Status string `json:"status"`
+			Status  string `json:"status"`
+			Content []struct {
+				Text string `json:"text"`
+			} `json:"content"`
 		}
-		if json.Unmarshal(ev.Result, &res) == nil && res.Status == "error" {
-			state = toolFailed
+		ok := json.Unmarshal(ev.Result, &res) == nil
+		text := ""
+		if ok && len(res.Content) == 1 {
+			text = res.Content[0].Text
 		}
-		return f.release(ev.ToolUseID, state)
+		return f.release(ev.ToolUseID, endedAs(text, ok && res.Status == "error"))
 	case *runtime.TextMessageStart:
 		cp := *ev
 		cp.MessageID = f.id(ev.MessageID)

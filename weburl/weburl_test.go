@@ -62,3 +62,19 @@ func TestReason_Text(t *testing.T) {
 		assert.Equal(t, want, reason.Text(), reason)
 	}
 }
+
+func TestHostName(t *testing.T) {
+	for host, want := range map[string]string{
+		"":                     "",
+		"App.Example.COM":      "app.example.com",
+		"app.example.com.":     "app.example.com",
+		"App.Example.com.:80":  "app.example.com",
+		"app.example.com:443":  "app.example.com",
+		"App.Example.com:8443": "app.example.com:8443",
+		"[::1]:443":            "[::1]",
+		"[::1]:8443":           "[::1]:8443",
+		"[::1]":                "[::1]",
+	} {
+		assert.Equal(t, want, weburl.HostName(host), host)
+	}
+}

@@ -189,6 +189,25 @@ func TestStartSession_TakesATicketInPlaceOfAListedOrigin(t *testing.T) {
 	assert.True(t, widget.IsTokenError(err), "a ticket from before the epoch bump: %v", err)
 }
 
+func TestStartSession_ALiveTicketHoldsNoSwitchOpen(t *testing.T) {
+	for name, off := range map[string]func(*widget.Settings){
+		"switched off":  func(s *widget.Settings) { s.Enabled = false },
+		"anonymous off": func(s *widget.Settings) { s.AllowAnonymous = false; s.AllowSigned = true },
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(true)
+			w := openWidget(t, f, nil)
+			ticket := f.ticket(t, w)
+			s := w.Settings
+			off(&s)
+			_, err := f.svc.Update(f.ctx, w.ID, s)
+			require.NoError(t, err)
+			_, err = start(f, w, widget.SessionRequest{Origin: "https://embed.example", Ticket: ticket})
+			assert.True(t, widget.IsNotFoundError(err), "%v", err)
+		})
+	}
+}
+
 func TestStartSession_RefusesBadInput(t *testing.T) {
 	f := newFixture(true)
 	w := openWidget(t, f, nil)

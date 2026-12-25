@@ -31,6 +31,7 @@ export function oagent() {
         '**/testdata/**',
         'internal/web/static/**',
         'internal/web/console/public/**',
+        'internal/web/widgetui/public/**',
         'internal/mcp/ui/assets/**',
         'docs/superpowers/**',
         '.superpowers/**',

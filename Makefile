@@ -96,8 +96,19 @@ ui-console: ui-base ## build the console SPA and embed it
 	@cp -R ui/console/.output/public/. internal/web/console/public/
 	node ui/scripts/compress.mts internal/web/console/public
 
+WIDGET_MAX_GZIP ?= 92160
+
+.PHONY: ui-widget
+ui-widget: ui-base ## build the chat widget, check its size and embed it
+	pnpm --filter @oagent/widget build
+	@size=$$(gzip -9 -c ui/widget/dist/inline.js | wc -c); if [ $$size -gt $(WIDGET_MAX_GZIP) ]; then echo "widget bundle is $$size bytes gzipped, over $(WIDGET_MAX_GZIP)"; exit 1; fi
+	@find internal/web/widgetui/public -mindepth 1 ! -name .gitkeep -delete
+	@grep -q __INLINE_VERSION__ ui/widget/dist/loader.js || { echo "widget loader lost the bundle version mark"; exit 1; }
+	@cp ui/widget/dist/inline.js ui/widget/dist/loader.js internal/web/widgetui/public/
+	node ui/scripts/compress.mts internal/web/widgetui/public
+
 .PHONY: ui
-ui: web ui-mcp ui-console ## build all embedded web assets
+ui: web ui-mcp ui-widget ui-console ## build all embedded web assets
 
 .PHONY: build-all
 build-all: ui ## build embedded web assets, then the oagent binary

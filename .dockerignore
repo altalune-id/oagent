@@ -21,6 +21,8 @@ ui/base/.output/
 ui/base/coverage/
 internal/web/console/public/*
 !internal/web/console/public/.gitkeep
+internal/web/widgetui/public/*
+!internal/web/widgetui/public/.gitkeep
 internal/mcp/ui/assets/app.html
 internal/web/static/app.css
 internal/web/static/password.js
