@@ -1054,3 +1054,16 @@ describe('a logo that cannot load', () => {
     expect(images().map(image => image.getAttribute('src'))).toEqual(['https://a.example/new.png']);
   });
 });
+
+describe('the frame after a logo cannot load', () => {
+  it('is measured again', async () => {
+    const server = fakeServer();
+    server.always('GET config', () => json({ enabled: true, anonymous: true, config: { logo_url: 'https://a.example/gone.png', launcher_text: 'Help' } }));
+    const frame = vi.fn();
+    await mount(server, { frame });
+    frame.mockClear();
+    $('img')!.dispatchEvent(new Event('error'));
+    await settle();
+    expect(frame).toHaveBeenCalledOnce();
+  });
+});

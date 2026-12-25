@@ -43,7 +43,11 @@ export function sanitizeConfig(config: Record<string, unknown>): Record<string, 
 }
 
 export function createApi(baseUrl: string, widget: string, fetcher: typeof fetch) {
-  const base = `${baseUrl.replace(/\/+$/, '')}/api/v1/widget/${encodeURIComponent(widget)}`;
+  let origin = baseUrl;
+  while (origin.endsWith('/')) {
+    origin = origin.slice(0, -1);
+  }
+  const base = `${origin}/api/v1/widget/${encodeURIComponent(widget)}`;
 
   async function request(method: string, path: string, init: Init = {}): Promise<Response> {
     const headers: Record<string, string> = { ...init.headers };

@@ -21,11 +21,12 @@ const props = defineProps<{
     signinHandlers: number,
     framed?: boolean,
     draft?: string,
+    logoLost?: boolean,
     renew?: (draft: string) => boolean,
   },
   look: Look,
 }>();
-const emit = defineEmits<{ open: [], close: [], signin: [] }>();
+const emit = defineEmits<{ open: [], close: [], signin: [], logoLost: [lost: boolean] }>();
 
 const Markdown = (markdownProps: { source: string }) => renderMarkdown(markdownProps.source);
 Markdown.props = ['source'];
@@ -43,11 +44,8 @@ const launcher = computed(() => floating.value && !props.view.open && !props.vie
 const busy = computed(() => status.value === 'streaming' || status.value === 'tool');
 const link = (name: string): string | undefined => state.value.config?.[name] as string | undefined;
 
-const lost = ref(false);
-watch(() => props.look.logo, () => {
-  lost.value = false;
-});
-const logo = computed(() => lost.value ? undefined : props.look.logo);
+watch(() => props.look.logo, () => emit('logoLost', false));
+const logo = computed(() => props.view.logoLost ? undefined : props.look.logo);
 const draft = ref('');
 watch(() => props.view.draft, (kept) => {
   draft.value ||= kept ?? '';
@@ -255,7 +253,7 @@ defineExpose({
       aria-expanded="false"
       @click="emit('open')"
     >
-      <img v-if="logo" :src="logo" alt="" referrerpolicy="no-referrer" @error="lost = true">
+      <img v-if="logo" :src="logo" alt="" referrerpolicy="no-referrer" @error="emit('logoLost', true)">
       <component :is="icon('message', 26)" v-else />
       {{ look.launcherText }}
     </button>
@@ -271,7 +269,7 @@ defineExpose({
     >
       <header class="head">
         <span class="mark">
-          <img v-if="logo" :src="logo" alt="" referrerpolicy="no-referrer" @error="lost = true">
+          <img v-if="logo" :src="logo" alt="" referrerpolicy="no-referrer" @error="emit('logoLost', true)">
           <component :is="icon('message', 18)" v-else />
         </span>
         <h2>{{ title }}</h2>

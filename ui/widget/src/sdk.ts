@@ -146,6 +146,7 @@ export function init(options: InitOptions): Widget & { viewport: (width: number)
     scheme: 'light' as Scheme,
     signinHandlers: 0,
     framed: !!frame,
+    logoLost: false,
     draft: undefined as string | undefined,
     renew: renew && ((text: string) => renew.due(draftOf(text))),
   });
@@ -238,6 +239,9 @@ export function init(options: InitOptions): Widget & { viewport: (width: number)
       onOpen: open,
       onClose: close,
       onSignin: () => emit('signin', {}),
+      onLogoLost: (lost: boolean) => {
+        view.logoLost = lost;
+      },
     }),
   });
 
@@ -290,7 +294,7 @@ export function init(options: InitOptions): Widget & { viewport: (width: number)
       const closed = floating.value && !view.open;
       const button = view.launcher && status !== 'unavailable' && (status !== 'loading' || !!chat.state.config);
       const state: FrameState['state'] = view.hidden || (closed && !button) ? 'hidden' : closed ? 'launcher' : 'panel';
-      return JSON.stringify([state, layout, side, edge, radius, launcherText, logo, view.locale]);
+      return JSON.stringify([state, layout, side, edge, radius, launcherText, logo, view.logoLost, view.locale]);
     }, (next) => {
       const [state, layout, side, edge, radius] = JSON.parse(next) as [FrameState['state'], string, string, number, number];
       frame({ state, layout, side, edge, radius, width: root.querySelector<HTMLElement>('.launcher')?.offsetWidth ?? 0 });
