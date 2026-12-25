@@ -277,7 +277,7 @@ func TestAPIResume_DecidesAsTheCallerWithNoKick(t *testing.T) {
 	require.NotNil(t, pending)
 	assert.Equal(t, []string{"call_1"}, pending.Open)
 	key := uuid.New()
-	require.NoError(t, dp.Decide(session.PrincipalInto(in, session.Principal{KeyID: key, Source: session.SourceAPIKey}), pending.ID, true, ""))
+	require.NoError(t, dp.Decide(session.PrincipalInto(in, session.Principal{KeyID: key, Source: session.SourceAPIKey}), pending.ID, true, "", uuid.Nil))
 	got, err := f.svcs.Approvals.Get(in, pending.ID)
 	require.NoError(t, err)
 	assert.Equal(t, approval.StatusApproved, got.Status)
@@ -288,4 +288,35 @@ func TestAPIResume_DecidesAsTheCallerWithNoKick(t *testing.T) {
 	none, err := dp.PendingForThread(in, th.ID)
 	require.NoError(t, err)
 	assert.Nil(t, none, "a decided thread waits on nothing")
+}
+
+func TestWidgetResume_RecordsTheVisitorAsTheDeciderViaWidget(t *testing.T) {
+	f := newAPIFixture(t)
+	ctx := t.Context()
+	o, err := org.NewOrg("org-w", "Org W", uuid.Nil)
+	require.NoError(t, err)
+	require.NoError(t, f.svcs.OrgStore.Save(tenant.WithOrg(ctx, o.ID), o))
+	prj, err := f.svcs.Projects.Create(ctx, project.CreateRequest{OrgID: o.ID, Slug: "main", Name: "Main"})
+	require.NoError(t, err)
+	ag, err := f.svcs.Agents.Create(ctx, agent.CreateRequest{OrgID: o.ID, ProjectID: prj.ID, Slug: "bot", Name: "Bot"})
+	require.NoError(t, err)
+	in := tenant.Into(ctx, tenant.Context{OrgID: o.ID, ProjectID: prj.ID})
+	th, r, _ := seedThread(in, t, f, prj.ID, ag.ID)
+	require.NoError(t, runApprovals{svcs: f.svcs}.Raise(in, run.RaiseApproval{
+		OrgID: o.ID, ProjectID: prj.ID, AgentID: ag.ID, RunID: r.ID, ThreadID: th.ID, ThreadKind: th.Kind, SnapshotHash: []byte{1},
+		Calls: []run.ApprovalCall{{ToolCallID: "call_1", InterruptID: "hook:beforeToolCall:call_1:oagent:approval", Server: "yasaku", Tool: "pay",
+			Args: []byte(`{"amount":1}`), ArgsHash: "h1", Keys: []string{"amount"}}},
+	}))
+	dp := dataPlaneApprovals{approvals: f.svcs.Approvals.WithKicker(&kickSpy{})}
+	pending, err := dp.PendingForThread(in, th.ID)
+	require.NoError(t, err)
+	visitor := uuid.New()
+
+	require.NoError(t, dp.Decide(in, pending.ID, true, "", visitor))
+
+	got, err := f.svcs.Approvals.Get(in, pending.ID)
+	require.NoError(t, err)
+	assert.Equal(t, approval.ViaWidget, got.DecidedVia)
+	assert.Equal(t, approval.DeciderEndUser, got.DecidedByKind)
+	assert.Equal(t, visitor.String(), got.DecidedByID)
 }

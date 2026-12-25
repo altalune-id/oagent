@@ -1309,6 +1309,102 @@ func (x *EndWidgetSessionsResponse) GetWidget() *Widget {
 	return nil
 }
 
+type CreatePreviewSessionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreatePreviewSessionRequest) Reset() {
+	*x = CreatePreviewSessionRequest{}
+	mi := &file_widget_v1_widget_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreatePreviewSessionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreatePreviewSessionRequest) ProtoMessage() {}
+
+func (x *CreatePreviewSessionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_widget_v1_widget_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreatePreviewSessionRequest.ProtoReflect.Descriptor instead.
+func (*CreatePreviewSessionRequest) Descriptor() ([]byte, []int) {
+	return file_widget_v1_widget_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *CreatePreviewSessionRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type CreatePreviewSessionResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Token         string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	ExpiresIn     int32                  `protobuf:"varint,2,opt,name=expires_in,json=expiresIn,proto3" json:"expires_in,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreatePreviewSessionResponse) Reset() {
+	*x = CreatePreviewSessionResponse{}
+	mi := &file_widget_v1_widget_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreatePreviewSessionResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreatePreviewSessionResponse) ProtoMessage() {}
+
+func (x *CreatePreviewSessionResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_widget_v1_widget_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreatePreviewSessionResponse.ProtoReflect.Descriptor instead.
+func (*CreatePreviewSessionResponse) Descriptor() ([]byte, []int) {
+	return file_widget_v1_widget_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *CreatePreviewSessionResponse) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+func (x *CreatePreviewSessionResponse) GetExpiresIn() int32 {
+	if x != nil {
+		return x.ExpiresIn
+	}
+	return 0
+}
+
 type GetWidgetUsageRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1318,7 +1414,7 @@ type GetWidgetUsageRequest struct {
 
 func (x *GetWidgetUsageRequest) Reset() {
 	*x = GetWidgetUsageRequest{}
-	mi := &file_widget_v1_widget_proto_msgTypes[16]
+	mi := &file_widget_v1_widget_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1330,7 +1426,7 @@ func (x *GetWidgetUsageRequest) String() string {
 func (*GetWidgetUsageRequest) ProtoMessage() {}
 
 func (x *GetWidgetUsageRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_widget_v1_widget_proto_msgTypes[16]
+	mi := &file_widget_v1_widget_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1343,7 +1439,7 @@ func (x *GetWidgetUsageRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWidgetUsageRequest.ProtoReflect.Descriptor instead.
 func (*GetWidgetUsageRequest) Descriptor() ([]byte, []int) {
-	return file_widget_v1_widget_proto_rawDescGZIP(), []int{16}
+	return file_widget_v1_widget_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetWidgetUsageRequest) GetId() string {
@@ -1365,7 +1461,7 @@ type GetWidgetUsageResponse struct {
 
 func (x *GetWidgetUsageResponse) Reset() {
 	*x = GetWidgetUsageResponse{}
-	mi := &file_widget_v1_widget_proto_msgTypes[17]
+	mi := &file_widget_v1_widget_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1377,7 +1473,7 @@ func (x *GetWidgetUsageResponse) String() string {
 func (*GetWidgetUsageResponse) ProtoMessage() {}
 
 func (x *GetWidgetUsageResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_widget_v1_widget_proto_msgTypes[17]
+	mi := &file_widget_v1_widget_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1390,7 +1486,7 @@ func (x *GetWidgetUsageResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWidgetUsageResponse.ProtoReflect.Descriptor instead.
 func (*GetWidgetUsageResponse) Descriptor() ([]byte, []int) {
-	return file_widget_v1_widget_proto_rawDescGZIP(), []int{17}
+	return file_widget_v1_widget_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GetWidgetUsageResponse) GetDay() string {
@@ -1534,7 +1630,13 @@ const file_widget_v1_widget_proto_rawDesc = "" +
 	"\x18EndWidgetSessionsRequest\x12\x1c\n" +
 	"\x02id\x18\x01 \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\x88\xe42\x01R\x02id\"F\n" +
 	"\x19EndWidgetSessionsResponse\x12)\n" +
-	"\x06widget\x18\x01 \x01(\v2\x11.widget.v1.WidgetR\x06widget\"5\n" +
+	"\x06widget\x18\x01 \x01(\v2\x11.widget.v1.WidgetR\x06widget\";\n" +
+	"\x1bCreatePreviewSessionRequest\x12\x1c\n" +
+	"\x02id\x18\x01 \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\x88\xe42\x01R\x02id\"S\n" +
+	"\x1cCreatePreviewSessionResponse\x12\x14\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\x12\x1d\n" +
+	"\n" +
+	"expires_in\x18\x02 \x01(\x05R\texpiresIn\"5\n" +
 	"\x15GetWidgetUsageRequest\x12\x1c\n" +
 	"\x02id\x18\x01 \x01(\tB\f\xbaH\t\xc8\x01\x01r\x04\x88\xe42\x01R\x02id\"\xb2\x01\n" +
 	"\x16GetWidgetUsageResponse\x12\x10\n" +
@@ -1558,8 +1660,7 @@ const file_widget_v1_widget_proto_rawDesc = "" +
 	"WidgetFont\x12\x1b\n" +
 	"\x17WIDGET_FONT_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10WIDGET_FONT_SITE\x10\x01\x12\x16\n" +
-	"\x12WIDGET_FONT_SYSTEM\x10\x022\xfc\n" +
-	"\n" +
+	"\x12WIDGET_FONT_SYSTEM\x10\x022\xe7\v\n" +
 	"\rWidgetService\x12\xdc\x01\n" +
 	"\tGetWidget\x12\x1b.widget.v1.GetWidgetRequest\x1a\x1c.widget.v1.GetWidgetResponse\"\x93\x01\xca\xf3\x18\x8e\x01\n" +
 	"\n" +
@@ -1571,7 +1672,8 @@ const file_widget_v1_widget_proto_rawDesc = "" +
 	"\fDeleteWidget\x12\x1e.widget.v1.DeleteWidgetRequest\x1a\x1f.widget.v1.DeleteWidgetResponse\"N\xca\xf3\x18J\n" +
 	"\rwidget_delete\x121Delete a widget by id; its snippet stops working.\x1a\x02id \x010\x01\x12\xe9\x01\n" +
 	"\x11EndWidgetSessions\x12#.widget.v1.EndWidgetSessionsRequest\x1a$.widget.v1.EndWidgetSessionsResponse\"\x88\x01\xca\xf3\x18\x83\x01\n" +
-	"\x13widget_end_sessions\x12dEnd every open chat session on a widget now; anonymous visitors lose their chat and start a new one.\x1a\x02id \x010\x01\x12\xc2\x01\n" +
+	"\x13widget_end_sessions\x12dEnd every open chat session on a widget now; anonymous visitors lose their chat and start a new one.\x1a\x02id \x010\x01\x12i\n" +
+	"\x14CreatePreviewSession\x12&.widget.v1.CreatePreviewSessionRequest\x1a'.widget.v1.CreatePreviewSessionResponse\"\x00\x12\xc2\x01\n" +
 	"\x0eGetWidgetUsage\x12 .widget.v1.GetWidgetUsageRequest\x1a!.widget.v1.GetWidgetUsageResponse\"k\xca\xf3\x18g\n" +
 	"\fwidget_usage\x12SGet how many anonymous replies a widget has used of today's cap; the day is in UTC.\x1a\x02idB\x8f\x01\n" +
 	"\rcom.widget.v1B\vWidgetProtoP\x01Z,altalune.id/oagent/gen/go/widget/v1;widgetv1\xa2\x02\x03WXX\xaa\x02\tWidget.V1\xca\x02\tWidget\\V1\xe2\x02\x15Widget\\V1\\GPBMetadata\xea\x02\n" +
@@ -1590,31 +1692,33 @@ func file_widget_v1_widget_proto_rawDescGZIP() []byte {
 }
 
 var file_widget_v1_widget_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_widget_v1_widget_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_widget_v1_widget_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_widget_v1_widget_proto_goTypes = []any{
-	(WidgetLayout)(0),                 // 0: widget.v1.WidgetLayout
-	(WidgetSide)(0),                   // 1: widget.v1.WidgetSide
-	(WidgetFont)(0),                   // 2: widget.v1.WidgetFont
-	(*WidgetPalette)(nil),             // 3: widget.v1.WidgetPalette
-	(*WidgetTheme)(nil),               // 4: widget.v1.WidgetTheme
-	(*WidgetTexts)(nil),               // 5: widget.v1.WidgetTexts
-	(*WidgetConfig)(nil),              // 6: widget.v1.WidgetConfig
-	(*Widget)(nil),                    // 7: widget.v1.Widget
-	(*WidgetDefaults)(nil),            // 8: widget.v1.WidgetDefaults
-	(*GetWidgetRequest)(nil),          // 9: widget.v1.GetWidgetRequest
-	(*GetWidgetResponse)(nil),         // 10: widget.v1.GetWidgetResponse
-	(*CreateWidgetRequest)(nil),       // 11: widget.v1.CreateWidgetRequest
-	(*CreateWidgetResponse)(nil),      // 12: widget.v1.CreateWidgetResponse
-	(*UpdateWidgetRequest)(nil),       // 13: widget.v1.UpdateWidgetRequest
-	(*UpdateWidgetResponse)(nil),      // 14: widget.v1.UpdateWidgetResponse
-	(*DeleteWidgetRequest)(nil),       // 15: widget.v1.DeleteWidgetRequest
-	(*DeleteWidgetResponse)(nil),      // 16: widget.v1.DeleteWidgetResponse
-	(*EndWidgetSessionsRequest)(nil),  // 17: widget.v1.EndWidgetSessionsRequest
-	(*EndWidgetSessionsResponse)(nil), // 18: widget.v1.EndWidgetSessionsResponse
-	(*GetWidgetUsageRequest)(nil),     // 19: widget.v1.GetWidgetUsageRequest
-	(*GetWidgetUsageResponse)(nil),    // 20: widget.v1.GetWidgetUsageResponse
-	nil,                               // 21: widget.v1.WidgetConfig.TextsEntry
-	(*timestamppb.Timestamp)(nil),     // 22: google.protobuf.Timestamp
+	(WidgetLayout)(0),                    // 0: widget.v1.WidgetLayout
+	(WidgetSide)(0),                      // 1: widget.v1.WidgetSide
+	(WidgetFont)(0),                      // 2: widget.v1.WidgetFont
+	(*WidgetPalette)(nil),                // 3: widget.v1.WidgetPalette
+	(*WidgetTheme)(nil),                  // 4: widget.v1.WidgetTheme
+	(*WidgetTexts)(nil),                  // 5: widget.v1.WidgetTexts
+	(*WidgetConfig)(nil),                 // 6: widget.v1.WidgetConfig
+	(*Widget)(nil),                       // 7: widget.v1.Widget
+	(*WidgetDefaults)(nil),               // 8: widget.v1.WidgetDefaults
+	(*GetWidgetRequest)(nil),             // 9: widget.v1.GetWidgetRequest
+	(*GetWidgetResponse)(nil),            // 10: widget.v1.GetWidgetResponse
+	(*CreateWidgetRequest)(nil),          // 11: widget.v1.CreateWidgetRequest
+	(*CreateWidgetResponse)(nil),         // 12: widget.v1.CreateWidgetResponse
+	(*UpdateWidgetRequest)(nil),          // 13: widget.v1.UpdateWidgetRequest
+	(*UpdateWidgetResponse)(nil),         // 14: widget.v1.UpdateWidgetResponse
+	(*DeleteWidgetRequest)(nil),          // 15: widget.v1.DeleteWidgetRequest
+	(*DeleteWidgetResponse)(nil),         // 16: widget.v1.DeleteWidgetResponse
+	(*EndWidgetSessionsRequest)(nil),     // 17: widget.v1.EndWidgetSessionsRequest
+	(*EndWidgetSessionsResponse)(nil),    // 18: widget.v1.EndWidgetSessionsResponse
+	(*CreatePreviewSessionRequest)(nil),  // 19: widget.v1.CreatePreviewSessionRequest
+	(*CreatePreviewSessionResponse)(nil), // 20: widget.v1.CreatePreviewSessionResponse
+	(*GetWidgetUsageRequest)(nil),        // 21: widget.v1.GetWidgetUsageRequest
+	(*GetWidgetUsageResponse)(nil),       // 22: widget.v1.GetWidgetUsageResponse
+	nil,                                  // 23: widget.v1.WidgetConfig.TextsEntry
+	(*timestamppb.Timestamp)(nil),        // 24: google.protobuf.Timestamp
 }
 var file_widget_v1_widget_proto_depIdxs = []int32{
 	3,  // 0: widget.v1.WidgetTheme.light:type_name -> widget.v1.WidgetPalette
@@ -1623,11 +1727,11 @@ var file_widget_v1_widget_proto_depIdxs = []int32{
 	0,  // 3: widget.v1.WidgetConfig.layout:type_name -> widget.v1.WidgetLayout
 	1,  // 4: widget.v1.WidgetConfig.side:type_name -> widget.v1.WidgetSide
 	4,  // 5: widget.v1.WidgetConfig.theme:type_name -> widget.v1.WidgetTheme
-	21, // 6: widget.v1.WidgetConfig.texts:type_name -> widget.v1.WidgetConfig.TextsEntry
+	23, // 6: widget.v1.WidgetConfig.texts:type_name -> widget.v1.WidgetConfig.TextsEntry
 	6,  // 7: widget.v1.Widget.config:type_name -> widget.v1.WidgetConfig
 	6,  // 8: widget.v1.Widget.effective_config:type_name -> widget.v1.WidgetConfig
-	22, // 9: widget.v1.Widget.created_at:type_name -> google.protobuf.Timestamp
-	22, // 10: widget.v1.Widget.updated_at:type_name -> google.protobuf.Timestamp
+	24, // 9: widget.v1.Widget.created_at:type_name -> google.protobuf.Timestamp
+	24, // 10: widget.v1.Widget.updated_at:type_name -> google.protobuf.Timestamp
 	6,  // 11: widget.v1.WidgetDefaults.config:type_name -> widget.v1.WidgetConfig
 	7,  // 12: widget.v1.GetWidgetResponse.widget:type_name -> widget.v1.Widget
 	8,  // 13: widget.v1.GetWidgetResponse.defaults:type_name -> widget.v1.WidgetDefaults
@@ -1638,22 +1742,24 @@ var file_widget_v1_widget_proto_depIdxs = []int32{
 	7,  // 18: widget.v1.UpdateWidgetResponse.widget:type_name -> widget.v1.Widget
 	8,  // 19: widget.v1.UpdateWidgetResponse.defaults:type_name -> widget.v1.WidgetDefaults
 	7,  // 20: widget.v1.EndWidgetSessionsResponse.widget:type_name -> widget.v1.Widget
-	22, // 21: widget.v1.GetWidgetUsageResponse.resets_at:type_name -> google.protobuf.Timestamp
+	24, // 21: widget.v1.GetWidgetUsageResponse.resets_at:type_name -> google.protobuf.Timestamp
 	5,  // 22: widget.v1.WidgetConfig.TextsEntry.value:type_name -> widget.v1.WidgetTexts
 	9,  // 23: widget.v1.WidgetService.GetWidget:input_type -> widget.v1.GetWidgetRequest
 	11, // 24: widget.v1.WidgetService.CreateWidget:input_type -> widget.v1.CreateWidgetRequest
 	13, // 25: widget.v1.WidgetService.UpdateWidget:input_type -> widget.v1.UpdateWidgetRequest
 	15, // 26: widget.v1.WidgetService.DeleteWidget:input_type -> widget.v1.DeleteWidgetRequest
 	17, // 27: widget.v1.WidgetService.EndWidgetSessions:input_type -> widget.v1.EndWidgetSessionsRequest
-	19, // 28: widget.v1.WidgetService.GetWidgetUsage:input_type -> widget.v1.GetWidgetUsageRequest
-	10, // 29: widget.v1.WidgetService.GetWidget:output_type -> widget.v1.GetWidgetResponse
-	12, // 30: widget.v1.WidgetService.CreateWidget:output_type -> widget.v1.CreateWidgetResponse
-	14, // 31: widget.v1.WidgetService.UpdateWidget:output_type -> widget.v1.UpdateWidgetResponse
-	16, // 32: widget.v1.WidgetService.DeleteWidget:output_type -> widget.v1.DeleteWidgetResponse
-	18, // 33: widget.v1.WidgetService.EndWidgetSessions:output_type -> widget.v1.EndWidgetSessionsResponse
-	20, // 34: widget.v1.WidgetService.GetWidgetUsage:output_type -> widget.v1.GetWidgetUsageResponse
-	29, // [29:35] is the sub-list for method output_type
-	23, // [23:29] is the sub-list for method input_type
+	19, // 28: widget.v1.WidgetService.CreatePreviewSession:input_type -> widget.v1.CreatePreviewSessionRequest
+	21, // 29: widget.v1.WidgetService.GetWidgetUsage:input_type -> widget.v1.GetWidgetUsageRequest
+	10, // 30: widget.v1.WidgetService.GetWidget:output_type -> widget.v1.GetWidgetResponse
+	12, // 31: widget.v1.WidgetService.CreateWidget:output_type -> widget.v1.CreateWidgetResponse
+	14, // 32: widget.v1.WidgetService.UpdateWidget:output_type -> widget.v1.UpdateWidgetResponse
+	16, // 33: widget.v1.WidgetService.DeleteWidget:output_type -> widget.v1.DeleteWidgetResponse
+	18, // 34: widget.v1.WidgetService.EndWidgetSessions:output_type -> widget.v1.EndWidgetSessionsResponse
+	20, // 35: widget.v1.WidgetService.CreatePreviewSession:output_type -> widget.v1.CreatePreviewSessionResponse
+	22, // 36: widget.v1.WidgetService.GetWidgetUsage:output_type -> widget.v1.GetWidgetUsageResponse
+	30, // [30:37] is the sub-list for method output_type
+	23, // [23:30] is the sub-list for method input_type
 	23, // [23:23] is the sub-list for extension type_name
 	23, // [23:23] is the sub-list for extension extendee
 	0,  // [0:23] is the sub-list for field type_name
@@ -1669,14 +1775,14 @@ func file_widget_v1_widget_proto_init() {
 	file_widget_v1_widget_proto_msgTypes[4].OneofWrappers = []any{}
 	file_widget_v1_widget_proto_msgTypes[8].OneofWrappers = []any{}
 	file_widget_v1_widget_proto_msgTypes[10].OneofWrappers = []any{}
-	file_widget_v1_widget_proto_msgTypes[17].OneofWrappers = []any{}
+	file_widget_v1_widget_proto_msgTypes[19].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_widget_v1_widget_proto_rawDesc), len(file_widget_v1_widget_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   19,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

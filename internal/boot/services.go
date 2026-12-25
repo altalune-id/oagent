@@ -321,7 +321,7 @@ func buildServices(k kernel.Kernel, cfg config.Config) *Services {
 	members.WithEffects(memberEffects(cfg, svcs)).WithDirectory(memberDirectory{users: users, orgs: orgs})
 	installer.WithTerms(svcs.Legal)
 	svcs.Widgets = widget.NewService(widget.NewStore(k.Pool, cfg.Postgres.Schema, cfg.Postgres.TablePrefix), uow, k.Reporter.Unexpected).
-		WithAgents(widgetAgents{agents: agents}).WithAuditor(auditor).WithSigningSecret(cfg.StateSecretUsable())
+		WithAgents(widgetAgents{agents: agents}).WithAuditor(auditor).WithSigningSecret(widgetSecret(cfg)).WithMeter(k.Meter).WithLogger(k.Log)
 	svcs.Memory = memoryService(svcs, cfg, uow, k.Reporter.Unexpected)
 	svcs.Agents.WithMemory(grantMemory{memory: svcs.Memory})
 	authn.WithSupport(auditor, newPublicIDs(svcs))

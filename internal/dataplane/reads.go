@@ -41,6 +41,40 @@ type runView struct {
 	ErrorCode  string     `json:"error_code,omitempty"`
 	StartedAt  time.Time  `json:"started_at"`
 	EndedAt    *time.Time `json:"ended_at"`
+	// Interrupts are the open approval interrupts of a run that waits on one.
+	Interrupts []run.Interrupt `json:"interrupts,omitempty"`
+}
+
+// SECURITY: a visitor's view of a run has no usage, cost or internal codes.
+type visitorRunView struct {
+	ID         string          `json:"id"`
+	ThreadID   string          `json:"thread_id"`
+	Status     string          `json:"status"`
+	StartedAt  time.Time       `json:"started_at"`
+	EndedAt    *time.Time      `json:"ended_at"`
+	Interrupts []run.Interrupt `json:"interrupts,omitempty"`
+}
+
+func (h *Handler) writeRun(w http.ResponseWriter, r *http.Request, c caller, status int, found *run.Run, threadKey string) {
+	v := viewOf(found, threadKey)
+	// SECURITY: an approval names its tool and arguments, so a visitor who may not decide it is not shown it.
+	shown := c.threads.Kind != run.ThreadKindWidget || scope.Grants(c.grants, scope.ApprovalDecide)
+	if found.Status == run.StatusAwaitingApproval && shown && h.d.Details != nil {
+		open, err := h.d.Details.Interrupts(c.ctx, found.ID)
+		if err != nil {
+			h.writeError(w, r, err)
+			return
+		}
+		v.Interrupts = open
+	}
+	if c.threads.Kind != run.ThreadKindWidget {
+		writeJSON(w, status, v)
+		return
+	}
+	writeJSON(w, status, visitorRunView{
+		ID: v.ID, ThreadID: v.ThreadID, Status: v.Status, StartedAt: v.StartedAt, EndedAt: v.EndedAt,
+		Interrupts: visitorInterrupts(c.threads.WidgetID, v.Interrupts),
+	})
 }
 
 func viewOf(r *run.Run, threadKey string) runView {
@@ -96,7 +130,7 @@ func (h *Handler) actorRun(c caller, runID string) (*run.Run, *run.Thread, error
 		}
 		return nil, nil, err
 	}
-	if th.Kind != c.threads.Kind {
+	if th.Kind != c.threads.Kind || th.WidgetID != c.threads.WidgetID {
 		return nil, nil, errRunNotFound
 	}
 	return found, th, nil
@@ -114,7 +148,7 @@ func (h *Handler) getRun(d door) http.HandlerFunc {
 			h.writeError(w, r, err)
 			return
 		}
-		writeJSON(w, http.StatusOK, viewOf(found, th.ExternalKey))
+		h.writeRun(w, r, c, http.StatusOK, found, th.ExternalKey)
 	}
 }
 
@@ -144,7 +178,7 @@ func (h *Handler) cancel(w http.ResponseWriter, r *http.Request, c caller, found
 		h.writeError(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusAccepted, viewOf(settled, th.ExternalKey))
+	h.writeRun(w, r, c, http.StatusAccepted, settled, th.ExternalKey)
 }
 
 type messageView struct {
@@ -184,8 +218,16 @@ func (h *Handler) getMessages(d door) http.HandlerFunc {
 			return
 		}
 		page := messagesPage{Messages: make([]messageView, 0, len(msgs)), Next: after}
-		for _, m := range msgs {
-			page.Messages = append(page.Messages, messageView{Seq: m.Seq, Status: string(m.Status), Message: m.AGUIBody()})
+		var visitor []json.RawMessage
+		if c.threads.Kind == run.ThreadKindWidget {
+			visitor = h.visitorBodies(c.ctx, c.threads.WidgetID, msgs)
+		}
+		for i, m := range msgs {
+			body := m.AGUIBody()
+			if visitor != nil {
+				body = visitor[i]
+			}
+			page.Messages = append(page.Messages, messageView{Seq: m.Seq, Status: string(m.Status), Message: body})
 			page.Next = m.Seq
 		}
 		writeJSON(w, http.StatusOK, page)

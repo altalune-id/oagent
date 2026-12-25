@@ -102,3 +102,26 @@ func (s *postgresStore) Usage(ctx context.Context, id uuid.UUID) (time.Time, int
 	}
 	return row.Day.UTC(), row.Runs, nil
 }
+
+// Revoked reports whether a visitor of the org on ctx logged out of the widget.
+func (s *postgresStore) Revoked(ctx context.Context, widgetID uuid.UUID, visitorHash string) (bool, error) {
+	tc, err := tenant.From(ctx)
+	if err != nil {
+		return false, err
+	}
+	t := s.revoked
+	stmt := postgres.SELECT(t.VisitorHash).FROM(t).WHERE(
+		t.WidgetID.EQ(postgres.UUID(widgetID)).AND(t.VisitorHash.EQ(postgres.String(visitorHash))).
+			AND(t.OrgID.EQ(postgres.UUID(tc.OrgID)))).LIMIT(1)
+	var row struct {
+		Hash string `alias:"widget_revoked_visitors.visitor_hash"`
+	}
+	err = db.ReadPrimary(ctx, s.pool, func(q qrm.DB) error { return stmt.QueryContext(ctx, q, &row) })
+	switch {
+	case db.IsNoRows(err):
+		return false, nil
+	case err != nil:
+		return false, fmt.Errorf("widget.postgres: Revoked: %w", err)
+	}
+	return true, nil
+}

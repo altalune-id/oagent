@@ -1,0 +1,224 @@
+package dataplane
+
+import (
+	"context"
+	"encoding/json"
+	"slices"
+
+	"github.com/google/uuid"
+
+	"altalune.id/oagent/internal/kernel/runtime"
+	"altalune.id/oagent/internal/run"
+	"altalune.id/oagent/scope"
+)
+
+const (
+	toolRunning = "running"
+	toolDone    = "done"
+	toolFailed  = "failed"
+
+	textRunFailed = "The run failed."
+)
+
+type toolState struct {
+	State string `json:"state"`
+	Label string `json:"label"`
+}
+
+// SECURITY: everything a visitor learns of a tool call; never its name, arguments, result or error.
+func toolView(label run.ToolLabel, state string) toolState {
+	switch state {
+	case toolRunning:
+		return toolState{State: state, Label: label.Running}
+	case toolDone:
+		return toolState{State: state, Label: label.Done}
+	}
+	return toolState{State: state}
+}
+
+// NOTE: AG-UI tool content is a string, so the state travels as JSON inside one.
+func (s toolState) content() json.RawMessage {
+	inner, _ := json.Marshal(s)
+	raw, _ := json.Marshal(string(inner))
+	return raw
+}
+
+// NOTE: labels come from the run's own agent version; a failed load only costs the labels.
+func (h *Handler) labelsOf(ctx context.Context, r *run.Run) map[string]run.ToolLabel {
+	if h.d.Details == nil {
+		return nil
+	}
+	labels, err := h.d.Details.ToolLabels(ctx, r.AgentVersionID)
+	if err != nil {
+		h.d.Log.WarnContext(ctx, "dataplane: tool labels", "run", r.PublicID, "err", err.Error())
+	}
+	return labels
+}
+
+// SECURITY: an allow list: a result is held until its checkpoint says how the call ended, and errors lose their internal codes.
+type widgetFilter struct {
+	labels func(runID string) map[string]run.ToolLabel
+	names  map[string]string
+	known  map[string]run.ToolLabel
+	held   []*runtime.ToolCallResult
+	// settled loads how the calls a run already checkpointed ended, by call id.
+	settled func(runID string) map[string]string
+	ended   map[string]string
+	// decides is whether the visitor may be shown an approval.
+	decides bool
+	widget  uuid.UUID
+}
+
+func (h *Handler) filterFor(c caller) Filter {
+	if c.threads.Kind != run.ThreadKindWidget {
+		return nil
+	}
+	runOf := func(runID string) *run.Run {
+		r, err := h.d.Store.RunByPublicID(c.ctx, runID)
+		if err != nil {
+			h.d.Log.WarnContext(c.ctx, "dataplane: tool labels", "run", runID, "err", err.Error())
+			return nil
+		}
+		return r
+	}
+	return &widgetFilter{
+		names: map[string]string{}, decides: scope.Grants(c.grants, scope.ApprovalDecide), widget: c.threads.WidgetID,
+		labels: func(runID string) map[string]run.ToolLabel {
+			if r := runOf(runID); r != nil {
+				return h.labelsOf(c.ctx, r)
+			}
+			return nil
+		},
+		settled: func(runID string) map[string]string {
+			if r := runOf(runID); r != nil {
+				return h.settledCalls(c.ctx, r)
+			}
+			return nil
+		},
+	}
+}
+
+func (h *Handler) settledCalls(ctx context.Context, r *run.Run) map[string]string {
+	stored, err := h.d.Store.StoredResults(ctx, r.ID)
+	if err != nil {
+		h.d.Log.WarnContext(ctx, "dataplane: stored results", "run", r.PublicID, "err", err.Error())
+	}
+	out := make(map[string]string, len(stored))
+	for _, sr := range stored {
+		var sm storedMessage
+		if json.Unmarshal(sr.Body, &sm) != nil {
+			continue
+		}
+		out[sr.ToolUseID] = toolDone
+		if len(sm.Error) > 0 {
+			out[sr.ToolUseID] = toolFailed
+		}
+	}
+	return out
+}
+
+// Filter implements Filter.
+func (f *widgetFilter) Filter(e runtime.Event) []runtime.Event {
+	switch ev := e.(type) {
+	case *runtime.RunStarted:
+		f.known = f.labels(ev.RunID)
+		if f.settled != nil {
+			f.ended = f.settled(ev.RunID)
+		}
+		return []runtime.Event{ev}
+	case *runtime.ToolCallStart:
+		f.names[ev.ToolCallID] = ev.ToolCallName
+		cp := *ev
+		cp.ToolCallName = toolView(f.known[ev.ToolCallName], toolRunning).Label
+		cp.ToolCallID, cp.ParentMessageID = f.id(ev.ToolCallID), f.id(ev.ParentMessageID)
+		return []runtime.Event{&cp}
+	case *runtime.ToolCallEnd:
+		cp := *ev
+		cp.ToolCallID = f.id(ev.ToolCallID)
+		return []runtime.Event{&cp}
+	case *runtime.ToolCallResult:
+		f.held = append(f.held, ev)
+		// NOTE: a call that already checkpointed is played again without one, so it is sent as it ended.
+		if state, ok := f.ended[ev.ToolCallID]; ok {
+			return f.release(ev.ToolCallID, state)
+		}
+	case *runtime.Checkpoint:
+		state := toolDone
+		var res struct {
+			Status string `json:"status"`
+		}
+		if json.Unmarshal(ev.Result, &res) == nil && res.Status == "error" {
+			state = toolFailed
+		}
+		return f.release(ev.ToolUseID, state)
+	case *runtime.TextMessageStart:
+		cp := *ev
+		cp.MessageID = f.id(ev.MessageID)
+		return append(f.releaseAll(), &cp)
+	case *runtime.TextMessageContent:
+		cp := *ev
+		cp.MessageID = f.id(ev.MessageID)
+		return []runtime.Event{&cp}
+	case *runtime.TextMessageEnd:
+		cp := *ev
+		cp.MessageID = f.id(ev.MessageID)
+		return []runtime.Event{&cp}
+	case *runtime.RunFinished:
+		return append(f.releaseAll(), f.finished(ev))
+	case *runtime.RunError:
+		return append(f.releaseAll(), visitorError(ev.Code))
+	}
+	return nil
+}
+
+func (f *widgetFilter) id(raw string) string { return visitorID(f.widget, raw) }
+
+// SECURITY: an outcome is an approval; it is rebuilt for a visitor who may decide it and refused to any other.
+func (f *widgetFilter) finished(ev *runtime.RunFinished) runtime.Event {
+	cp := *ev
+	cp.Result = nil
+	if len(cp.Outcome) == 0 {
+		return &cp
+	}
+	var outcome struct {
+		Type       string          `json:"type"`
+		Interrupts []run.Interrupt `json:"interrupts"`
+	}
+	if !f.decides || json.Unmarshal(cp.Outcome, &outcome) != nil {
+		return visitorError("awaiting_approval")
+	}
+	outcome.Interrupts = visitorInterrupts(f.widget, outcome.Interrupts)
+	cp.Outcome, _ = json.Marshal(outcome)
+	return &cp
+}
+
+func (f *widgetFilter) release(callID, state string) []runtime.Event {
+	i := slices.IndexFunc(f.held, func(r *runtime.ToolCallResult) bool { return r.ToolCallID == callID })
+	if i < 0 {
+		return nil
+	}
+	cp := *f.held[i]
+	f.held = slices.Delete(f.held, i, i+1)
+	cp.ToolCallID, cp.MessageID = f.id(callID), f.id(cp.MessageID)
+	cp.Content = toolView(f.known[f.names[callID]], state).content()
+	return []runtime.Event{&cp}
+}
+
+// NOTE: a result with no checkpoint is a stored one played again; it reads as done.
+func (f *widgetFilter) releaseAll() []runtime.Event {
+	var out []runtime.Event
+	for len(f.held) > 0 {
+		out = append(out, f.release(f.held[0].ToolCallID, toolDone)...)
+	}
+	return out
+}
+
+// SECURITY: only the codes the widget acts on pass; every other failure reads the same.
+func visitorError(code string) *runtime.RunError {
+	out := &runtime.RunError{Type: runtime.EventRunError, Message: textRunFailed}
+	switch code {
+	case "cancelled", "interrupted", "awaiting_approval", detachedCode:
+		out.Code = code
+	}
+	return out
+}

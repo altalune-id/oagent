@@ -13,6 +13,7 @@ import (
 
 	"altalune.id/oagent/apperror"
 	"altalune.id/oagent/internal/run"
+	"altalune.id/oagent/internal/widget"
 	"altalune.id/oagent/scope"
 )
 
@@ -46,9 +47,17 @@ func (h *Handler) postRuns(d door) http.HandlerFunc {
 }
 
 func (h *Handler) run(w http.ResponseWriter, r *http.Request, c caller) {
-	in, err := decodeInput(r)
+	limit := int64(maxBody)
+	if c.threads.Kind == run.ThreadKindWidget {
+		limit = maxVisitorBody
+	}
+	in, err := decodeInput(r, limit)
 	if err != nil {
 		h.writeError(w, r, err)
+		return
+	}
+	if c.threads.Kind == run.ThreadKindWidget && len(in.MessageID) > widget.MaxMessageIDLen {
+		h.writeError(w, r, invalid("messages.id", apperror.FieldTooLong))
 		return
 	}
 	h.keepReading(w, r)
@@ -58,7 +67,7 @@ func (h *Handler) run(w http.ResponseWriter, r *http.Request, c caller) {
 			h.writeError(w, r, err)
 			return
 		}
-		h.relay(w, r, stream, in.ThreadID)
+		h.relay(w, r, stream, in.ThreadID, h.filterFor(c))
 		return
 	}
 	if err := h.refusePending(c, in); err != nil {
@@ -67,7 +76,7 @@ func (h *Handler) run(w http.ResponseWriter, r *http.Request, c caller) {
 	}
 	stream, err := h.begin(c, r, in)
 	if replay, ok := errors.AsType[*settledReplay](err); ok {
-		if err := h.replay(c.ctx, w, in.ThreadID, replay.run.ThreadID, replay.run); err != nil {
+		if err := h.replay(c.ctx, w, in.ThreadID, replay.run.ThreadID, replay.run, h.filterFor(c)); err != nil {
 			h.d.Log.WarnContext(r.Context(), "dataplane: replay", "err", err.Error())
 		}
 		return
@@ -76,7 +85,7 @@ func (h *Handler) run(w http.ResponseWriter, r *http.Request, c caller) {
 		h.writeError(w, r, err)
 		return
 	}
-	h.relay(w, r, stream, in.ThreadID)
+	h.relay(w, r, stream, in.ThreadID, h.filterFor(c))
 }
 
 func (h *Handler) begin(c caller, r *http.Request, in turnInput) (*run.Sink, error) {
@@ -96,9 +105,9 @@ func (h *Handler) keepReading(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (h *Handler) relay(w http.ResponseWriter, r *http.Request, stream *run.Sink, threadID string) {
+func (h *Handler) relay(w http.ResponseWriter, r *http.Request, stream *run.Sink, threadID string, f Filter) {
 	streamHeaders(w)
-	if err := Relay(r.Context(), stream.Events(), NewSSEWriter(w), IDMap{ThreadID: threadID}, nil); err != nil {
+	if err := Relay(r.Context(), stream.Events(), NewSSEWriter(w), IDMap{ThreadID: threadID}, f); err != nil {
 		h.d.Log.DebugContext(r.Context(), "dataplane: stream ended early; the run goes on", "err", err.Error())
 	}
 }
@@ -156,7 +165,7 @@ func (h *Handler) open(c caller, in turnInput, key string) (*run.Sink, error) {
 		msg.ExternalMessageID, msg.RequestHash = run.IdempotencyPrefix+key, requestHash(in)
 	}
 	token := uuid.NewString()
-	claim, _, err := h.d.Store.ClaimAndAppend(c.ctx, thread.ID, token, h.d.LeaseTTL, msg, nil)
+	claim, _, err := h.d.Store.ClaimAndAppend(c.ctx, thread.ID, token, h.d.LeaseTTL, msg, c.quota)
 	switch {
 	case err != nil:
 		if dup, ok := errors.AsType[*run.DuplicateMessageError](err); ok {

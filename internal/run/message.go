@@ -175,6 +175,7 @@ const (
 const (
 	VisitorAnonymous = "anonymous"
 	VisitorSigned    = "signed"
+	VisitorPreview   = "preview"
 )
 
 // SECURITY: fails closed: any widget visitor but a signed one gets the visitor rules.

@@ -22,6 +22,12 @@ type ThreadScope struct {
 	Visitor  string
 }
 
+// VisitorIdentity names a widget visitor's identity; with Prefix every value starting with Value matches.
+type VisitorIdentity struct {
+	Kind, Value string
+	Prefix      bool
+}
+
 // Store persists threads' inboxes, leases, runs, checkpoints and snapshots; every method reads the tenant on ctx.
 type Store interface {
 	Reader
@@ -46,6 +52,8 @@ type Reader interface {
 	AnswerMessage(ctx context.Context, token string, threadID, msgID, runID uuid.UUID) error
 	// ThreadByKey loads the thread of agentID that scope's channel calls externalKey; only a widget scope also matches actor.
 	ThreadByKey(ctx context.Context, scope ThreadScope, agentID uuid.UUID, externalKey string, actor uuid.UUID) (*Thread, error)
+	// VisitorRuns reports whether the identity owns a thread of the widget, and lists its runs there that have not ended.
+	VisitorRuns(ctx context.Context, widgetID uuid.UUID, v VisitorIdentity) (known bool, open []uuid.UUID, err error)
 	RunByPublicID(ctx context.Context, publicID string) (*Run, error)
 	RunByID(ctx context.Context, id uuid.UUID) (*Run, error)
 	ThreadMessages(ctx context.Context, threadID uuid.UUID, afterSeq int64, limit int) ([]Message, error)

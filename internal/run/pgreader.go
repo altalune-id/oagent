@@ -240,6 +240,45 @@ func (s *postgresStore) threadByExternalKey(
 	return row.toThread(), nil
 }
 
+// VisitorRuns reads from the primary, so a logout sees the runs and chats a POST just committed.
+func (s *postgresStore) VisitorRuns(ctx context.Context, widgetID uuid.UUID, v VisitorIdentity) (bool, []uuid.UUID, error) {
+	tc, err := tenant.From(ctx)
+	if err != nil {
+		return false, nil, err
+	}
+	t, i, r := s.threads, s.identities, s.runs
+	value := i.Value.EQ(postgres.String(v.Value))
+	if v.Prefix {
+		value = postgres.LEFT(i.Value, postgres.Int(int64(len(v.Value)))).EQ(postgres.String(v.Value))
+	}
+	var open []postgres.Expression
+	for _, status := range Statuses() {
+		if !status.Terminal() {
+			open = append(open, postgres.String(string(status)))
+		}
+	}
+	from := t.INNER_JOIN(i, i.EndUserID.EQ(t.ActorEndUserID).AND(i.OrgID.EQ(t.OrgID)).AND(i.ProjectID.EQ(t.ProjectID))).
+		LEFT_JOIN(r, r.ThreadID.EQ(t.ID).AND(r.OrgID.EQ(t.OrgID)).AND(r.Status.IN(open...)))
+	stmt := postgres.SELECT(t.ID.AS("visitor.thread"), r.ID.AS("visitor.run")).FROM(from).WHERE(
+		t.WidgetID.EQ(postgres.UUID(widgetID)).AND(postgres.RawBool("threads.kind = 'widget'")).
+			AND(t.OrgID.EQ(postgres.UUID(tc.OrgID))).
+			AND(i.Kind.EQ(postgres.String(v.Kind))).AND(value))
+	var rows []struct {
+		Thread uuid.UUID  `alias:"visitor.thread"`
+		Run    *uuid.UUID `alias:"visitor.run"`
+	}
+	if err := db.ReadPrimary(ctx, s.pool, func(q qrm.DB) error { return stmt.QueryContext(ctx, q, &rows) }); err != nil {
+		return false, nil, fmt.Errorf("run.postgres: VisitorRuns: %w", err)
+	}
+	var out []uuid.UUID
+	for _, row := range rows {
+		if row.Run != nil {
+			out = append(out, *row.Run)
+		}
+	}
+	return len(rows) > 0, out, nil
+}
+
 // RunByPublicID loads a run of the org on ctx by its public id.
 func (s *postgresStore) RunByPublicID(ctx context.Context, publicID string) (*Run, error) {
 	tc, err := tenant.From(ctx)

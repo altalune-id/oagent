@@ -110,11 +110,43 @@ func IsCostLimitRequiredError(err error) bool {
 	return ok
 }
 
+// TokenReason is why a session token, ticket or visitor secret was refused; it labels the counters, never an answer.
+type TokenReason string
+
+// The causes of a TokenError.
+const (
+	TokenUnconfigured TokenReason = "unconfigured"
+	TokenMalformed    TokenReason = "malformed"
+	TokenSignature    TokenReason = "signature"
+	TokenType         TokenReason = "type"
+	TokenExpired      TokenReason = "expired"
+	TokenWidget       TokenReason = "widget"
+	TokenEpoch        TokenReason = "epoch"
+	TokenOff          TokenReason = "off"
+	TokenRevoked      TokenReason = "revoked"
+)
+
+// TokenError reports a refused widget credential; every reason answers alike.
+type TokenError struct{ Reason TokenReason }
+
+func (e *TokenError) Error() string { return "widget: credential refused: " + string(e.Reason) }
+
+// ToAppError maps TokenError to the unauthenticated code, without the reason.
+func (e *TokenError) ToAppError() *apperror.AppError {
+	return apperror.New(apperror.CodeUnauthenticated, "The chat session is not valid").WithCause(e)
+}
+
+// IsTokenError reports whether err's tree contains a *TokenError.
+func IsTokenError(err error) bool {
+	_, ok := errors.AsType[*TokenError](err)
+	return ok
+}
+
 // IsExpectedError reports whether err is a typed error a service returns as-is.
 func IsExpectedError(err error) bool {
 	_, app := errors.AsType[*apperror.AppError](err)
 	return app || IsNotFoundError(err) || IsAlreadyExistsError(err) || IsInvalidOriginError(err) || IsInvalidLinkError(err) ||
-		IsSigningSecretUnsetError(err) || IsCostLimitRequiredError(err)
+		IsSigningSecretUnsetError(err) || IsCostLimitRequiredError(err) || IsTokenError(err)
 }
 
 // ToAppError maps NotFoundError to its own code.

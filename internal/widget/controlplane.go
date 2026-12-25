@@ -7,10 +7,13 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"altalune.id/oagent/apperror"
 	widgetv1 "altalune.id/oagent/gen/go/widget/v1"
 	"altalune.id/oagent/gen/go/widget/v1/widgetv1connect"
 	"altalune.id/oagent/internal/kernel/authz"
+	"altalune.id/oagent/internal/kernel/session"
 	"altalune.id/oagent/internal/kernel/tenant"
+	"altalune.id/oagent/scope"
 )
 
 // WidgetService implements widget.v1.WidgetService; every id it takes and returns is a public id.
@@ -120,6 +123,32 @@ func (s *WidgetService) EndWidgetSessions(
 		return nil, err
 	}
 	return connect.NewResponse(&widgetv1.EndWidgetSessionsResponse{Widget: out}), nil
+}
+
+// CreatePreviewSession returns a session that previews the widget as the signed-in member.
+func (s *WidgetService) CreatePreviewSession(
+	ctx context.Context,
+	req *connect.Request[widgetv1.CreatePreviewSessionRequest],
+) (*connect.Response[widgetv1.CreatePreviewSessionResponse], error) {
+	ctx, ref, err := s.reachable(ctx, req.Msg.GetId())
+	if err != nil {
+		return nil, err
+	}
+	// SECURITY: a preview acts as a member, so only a person gets one; an API key never does.
+	p := session.PrincipalFrom(ctx)
+	if !p.IsPerson() {
+		return nil, apperror.New(apperror.CodeForbidden, "Only a signed-in member may preview a widget").
+			WithMeta(map[string]string{"permission": scope.RunCreate})
+	}
+	member, err := s.refs.UserPublicID(ctx, p.UserID)
+	if err != nil {
+		return nil, err
+	}
+	g, err := s.widgets.IssuePreview(ctx, ref.ID, member)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&widgetv1.CreatePreviewSessionResponse{Token: g.Token, ExpiresIn: g.ExpiresIn}), nil
 }
 
 // GetWidgetUsage returns what is used of a widget's daily cap today.

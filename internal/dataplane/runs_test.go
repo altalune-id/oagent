@@ -50,6 +50,15 @@ func (k keys) Authenticate(_ context.Context, c authn.Credential) (session.Princ
 
 type agents map[string]dataplane.AgentRef
 
+func (a agents) Published(_ context.Context, id uuid.UUID) (bool, error) {
+	for _, r := range a {
+		if r.ID == id {
+			return !r.Draft, nil
+		}
+	}
+	return false, nil
+}
+
 func (a agents) Resolve(_ context.Context, id string) (dataplane.AgentRef, bool, error) {
 	r, ok := a[id]
 	return r, ok, nil
@@ -101,6 +110,8 @@ type plane struct {
 	svc            *run.Service
 	eu             *endUsers
 	agents         *fakes.RunAgents
+	providers      *fakes.RunProviders
+	servers        *fakes.RunMCPServers
 	handler        *dataplane.Handler
 	org, project   uuid.UUID
 	agent, version uuid.UUID
@@ -124,13 +135,15 @@ func newPlane(t *testing.T, maxConcurrent int, opts ...func(*dataplane.Deps)) *p
 	p.agents = &fakes.RunAgents{Versions: map[uuid.UUID]*run.AgentVersion{p.version: {
 		ID: p.version, AgentID: p.agent, AgentPublicID: "AGENTpub", Version: 1, Model: "gpt-4o", ProviderID: provider,
 	}}}
+	p.providers = &fakes.RunProviders{Models: map[uuid.UUID]map[string]run.ResolvedModel{provider: {
+		"gpt-4o": {BaseURL: "https://llm.example.com/v1", APIKey: "sk-test"},
+	}}}
+	p.servers = &fakes.RunMCPServers{}
 	p.svc = run.NewService(p.store, fakes.Transactor{}, apperror.NewReporter(nil, false).Unexpected).
 		WithRuntime(p.rt).
 		WithAgents(p.agents).
-		WithProviders(&fakes.RunProviders{Models: map[uuid.UUID]map[string]run.ResolvedModel{provider: {
-			"gpt-4o": {BaseURL: "https://llm.example.com/v1", APIKey: "sk-test"},
-		}}}).
-		WithMCPServers(&fakes.RunMCPServers{}).
+		WithProviders(p.providers).
+		WithMCPServers(p.servers).
 		WithSnapshots(&fakes.SnapshotStore{})
 	p.runner = run.NewRunner(p.svc, p.store, run.RunnerOptions{
 		MaxConcurrent: maxConcurrent, Heartbeat: 20 * time.Millisecond, LeaseTTL: 2 * time.Hour, DrainTimeout: time.Second,
@@ -167,7 +180,7 @@ func newPlane(t *testing.T, maxConcurrent int, opts ...func(*dataplane.Deps)) *p
 			"FOREIGNpub": {ID: uuid.New(), OrgID: uuid.New(), ProjectID: uuid.New()},
 			"DRAFTpub":   {ID: uuid.New(), OrgID: p.org, ProjectID: p.project, Draft: true},
 		},
-		Names: names{}, EndUsers: p.eu, Store: p.store, Runner: p.runner, Canceller: p.svc,
+		Names: names{}, EndUsers: p.eu, Store: p.store, Runner: p.runner, Canceller: p.svc, Details: p.svc,
 		RuntimeReady: func() bool { return p.runtimeReady },
 		Unexpected:   apperror.NewReporter(nil, false).Unexpected,
 	}
@@ -645,6 +658,10 @@ func TestPOSTRuns_IdempotentRetryIsFreeOfChecks(t *testing.T) {
 }
 
 type brokenAgents struct{}
+
+func (brokenAgents) Published(context.Context, uuid.UUID) (bool, error) {
+	return false, errors.New("db down")
+}
 
 func (brokenAgents) Resolve(context.Context, string) (dataplane.AgentRef, bool, error) {
 	return dataplane.AgentRef{}, false, errors.New("db down")

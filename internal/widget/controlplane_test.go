@@ -27,6 +27,9 @@ func (r widgetRefs) OrgPublicID(context.Context, uuid.UUID) (string, error) { re
 func (r widgetRefs) ProjectPublicID(context.Context, uuid.UUID) (string, error) {
 	return r.project, nil
 }
+func (widgetRefs) UserPublicID(context.Context, uuid.UUID) (string, error) {
+	return "userpublicid000000001", nil
+}
 
 func newEdge() *edge {
 	f := newFixture(true)
@@ -124,6 +127,7 @@ func (e *edge) calls(ctx context.Context, widgetID string) map[string]error {
 	_, out["UpdateWidget"] = e.cp.UpdateWidget(ctx, connect.NewRequest(&widgetv1.UpdateWidgetRequest{Id: widgetID, Name: "Hack"}))
 	_, out["EndWidgetSessions"] = e.cp.EndWidgetSessions(ctx, connect.NewRequest(&widgetv1.EndWidgetSessionsRequest{Id: widgetID}))
 	_, out["GetWidgetUsage"] = e.cp.GetWidgetUsage(ctx, connect.NewRequest(&widgetv1.GetWidgetUsageRequest{Id: widgetID}))
+	_, out["CreatePreviewSession"] = e.cp.CreatePreviewSession(ctx, connect.NewRequest(&widgetv1.CreatePreviewSessionRequest{Id: widgetID}))
 	_, out["DeleteWidget"] = e.cp.DeleteWidget(ctx, connect.NewRequest(&widgetv1.DeleteWidgetRequest{Id: widgetID}))
 	return out
 }
@@ -172,6 +176,7 @@ func TestControlPlane_AKeyOfTheAgentReachesItsWidget(t *testing.T) {
 		ProjectIDs: []uuid.UUID{e.agent.ProjectID}, ResourceIDs: []uuid.UUID{e.agent.ID},
 	})
 	calls := e.calls(ctx, w.GetId())
+	assert.Error(t, calls["CreatePreviewSession"], "a key is no person to preview as")
 	for _, rpc := range []string{"GetWidget", "UpdateWidget", "EndWidgetSessions", "GetWidgetUsage", "DeleteWidget"} {
 		assert.NoError(t, calls[rpc], rpc)
 	}
@@ -183,4 +188,18 @@ func TestControlPlane_UnknownAgentAnswersAsAMissingWidget(t *testing.T) {
 	assert.Equal(t, &widget.NotFoundError{}, err)
 	_, err = e.cp.GetWidget(member(e.agent.OrgID), connect.NewRequest(&widgetv1.GetWidgetRequest{AgentId: e.agent.ID.String()}))
 	assert.Equal(t, &widget.NotFoundError{}, err)
+}
+
+func TestControlPlane_APreviewSessionActsAsTheMember(t *testing.T) {
+	e := newEdge()
+	w := e.create(t)
+
+	resp, err := e.cp.CreatePreviewSession(member(e.agent.OrgID), connect.NewRequest(&widgetv1.CreatePreviewSessionRequest{Id: w.GetId()}))
+
+	require.NoError(t, err)
+	assert.Equal(t, int32(900), resp.Msg.GetExpiresIn())
+	claims, err := e.svc.Verify(context.Background(), w.GetId(), resp.Msg.GetToken())
+	require.NoError(t, err)
+	assert.Equal(t, widget.VisitorPreview, claims.Kind)
+	assert.Equal(t, "person:userpublicid000000001", claims.Value)
 }

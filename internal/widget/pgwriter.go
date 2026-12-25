@@ -153,3 +153,30 @@ func (s *postgresStore) BumpEpoch(ctx context.Context, id uuid.UUID, now time.Ti
 	}
 	return w, nil
 }
+
+// Revoke records a logged-out visitor of a widget of the org on ctx.
+func (s *postgresStore) Revoke(ctx context.Context, w *Widget, visitorHash string, now time.Time) error {
+	tc, err := tenant.From(ctx)
+	if err != nil {
+		return err
+	}
+	if w.OrgID != tc.OrgID {
+		return &NotFoundError{}
+	}
+	t := s.revoked
+	stmt := t.INSERT(t.OrgID, t.ProjectID, t.WidgetID, t.VisitorHash, t.RevokedAt).
+		VALUES(w.OrgID, w.ProjectID, w.ID, visitorHash, now.UTC()).
+		ON_CONFLICT(t.WidgetID, t.VisitorHash).DO_NOTHING()
+	err = db.Write(ctx, s.pool, func(q qrm.DB) error {
+		_, err := stmt.ExecContext(ctx, q)
+		return err
+	})
+	if err != nil {
+		// NOTE: the widget can be deleted between the read and the insert.
+		if db.IsForeignKeyViolation(err) {
+			return &NotFoundError{}
+		}
+		return fmt.Errorf("widget.postgres: Revoke: %w", err)
+	}
+	return nil
+}

@@ -5,6 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"altalune.id/oagent/config"
 	"altalune.id/oagent/internal/agent"
 	"altalune.id/oagent/internal/widget"
 )
@@ -38,4 +39,12 @@ func (w widgetAgents) CostLimit(ctx context.Context, id uuid.UUID) (published bo
 		return false, 0, err
 	}
 	return true, vs[0].Config.MaxCostCents, nil
+}
+
+// SECURITY: widget tokens are signed with the configured secret or not at all, never with the random fallback of the cookies.
+func widgetSecret(cfg config.Config) string {
+	if !cfg.StateSecretUsable() {
+		return ""
+	}
+	return cfg.HTTP.StateSecret
 }

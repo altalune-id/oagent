@@ -2,11 +2,13 @@ package widget
 
 import (
 	"context"
+	"log/slog"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"go.opentelemetry.io/otel/metric"
 
 	"altalune.id/oagent/apperror"
 	"altalune.id/oagent/internal/kernel/audit"
@@ -24,17 +26,24 @@ type Usage struct {
 
 // Service is the widget application service: the driving port surfaces call.
 type Service struct {
-	store         Store
-	uow           db.Transactor
-	unexpected    apperror.UnexpectedFunc
-	agents        Agents
-	auditor       Auditor
-	signingSecret bool
+	store        Store
+	uow          db.Transactor
+	unexpected   apperror.UnexpectedFunc
+	agents       Agents
+	auditor      Auditor
+	codec        codec
+	usableSecret bool
+	log          *slog.Logger
+
+	minted, mintRefused, tokenRefused metric.Int64Counter
 }
+
+// WithLogger records each refused session mint on log; without it none is logged.
+func (s *Service) WithLogger(log *slog.Logger) *Service { s.log = log; return s }
 
 // NewService builds a Service over store; it refuses to switch any widget on until WithSigningSecret says it may.
 func NewService(store Store, uow db.Transactor, unexpected apperror.UnexpectedFunc) *Service {
-	return &Service{store: store, uow: uow, unexpected: unexpected}
+	return &Service{store: store, uow: uow, unexpected: unexpected, codec: newCodec("")}
 }
 
 // WithAgents lets anonymous widgets check their agent's published cost limit.
@@ -49,9 +58,9 @@ func (s *Service) WithAuditor(a Auditor) *Service {
 	return s
 }
 
-// WithSigningSecret says whether the server has a secret of its own to sign visitor sessions with.
-func (s *Service) WithSigningSecret(usable bool) *Service {
-	s.signingSecret = usable
+// WithSigningSecret signs visitor sessions with keys derived from secret; "" means the server has none of its own.
+func (s *Service) WithSigningSecret(secret string) *Service {
+	s.codec, s.usableSecret = newCodec(secret), secret != ""
 	return s
 }
 
@@ -105,7 +114,7 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, in Settings) (*Widge
 
 // SECURITY: a widget opens to the public only with its own signing secret, and to anonymous visitors only with a cost limit per run.
 func (s *Service) allowed(ctx context.Context, before Settings, w *Widget) error {
-	if w.Enabled && !before.Enabled && !s.signingSecret {
+	if w.Enabled && !before.Enabled && !s.usableSecret {
 		return &SigningSecretUnsetError{}
 	}
 	if !w.AllowAnonymous || (!w.Enabled && before.AllowAnonymous) {

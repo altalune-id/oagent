@@ -2,6 +2,42 @@ openapi: 3.1.0
 info:
   title: widget.v1
 paths:
+  /widget.v1.WidgetService/CreatePreviewSession:
+    post:
+      tags:
+        - widget.v1.WidgetService
+      summary: CreatePreviewSession
+      description: CreatePreviewSession returns a session that previews the widget as the signed-in member.
+      operationId: widget.v1.WidgetService.CreatePreviewSession
+      parameters:
+        - name: Connect-Protocol-Version
+          in: header
+          required: true
+          schema:
+            $ref: '#/components/schemas/connect-protocol-version'
+        - name: Connect-Timeout-Ms
+          in: header
+          schema:
+            $ref: '#/components/schemas/connect-timeout-header'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/widget.v1.CreatePreviewSessionRequest'
+        required: true
+      responses:
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/connect.error'
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/widget.v1.CreatePreviewSessionResponse'
   /widget.v1.WidgetService/CreateWidget:
     post:
       tags:
@@ -379,6 +415,30 @@ components:
          the Joda Time's [`ISODateTimeFormat.dateTime()`](
          http://joda-time.sourceforge.net/apidocs/org/joda/time/format/ISODateTimeFormat.html#dateTime()
          ) to obtain a formatter capable of generating timestamps in this format.
+    widget.v1.CreatePreviewSessionRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          title: id
+          description: |
+            oagent.public_id = true
+      title: CreatePreviewSessionRequest
+      required:
+        - id
+      additionalProperties: false
+    widget.v1.CreatePreviewSessionResponse:
+      type: object
+      properties:
+        token:
+          type: string
+          title: token
+        expiresIn:
+          type: integer
+          title: expires_in
+          format: int32
+      title: CreatePreviewSessionResponse
+      additionalProperties: false
     widget.v1.CreateWidgetRequest:
       type: object
       properties:
