@@ -79,7 +79,7 @@ func child(mode string, timeout time.Duration) extract.Child {
 		Env:         []string{childMode + "=" + mode, "GORACE=atexit_sleep_ms=0"},
 		Timeout:     timeout,
 		MaxOutput:   extract.MaxChildOutput,
-		MemoryLimit: 256 << 20,
+		MemoryLimit: extract.DefaultChildMemory,
 	}
 }
 
@@ -127,9 +127,11 @@ func TestChild_UnknownFieldsInTheResultAreRefused(t *testing.T) {
 
 func TestChild_GetsOnlyTheMemoryLimitAndTheGivenEnv(t *testing.T) {
 	t.Setenv("HOME", "/should/not/leak")
-	sections, err := child("env", 10*time.Second).Extract(context.Background(), extract.KindPDF, []byte("x"))
+	c := child("env", 10*time.Second)
+	c.MemoryLimit = 1 << 30
+	sections, err := c.Extract(context.Background(), extract.KindPDF, []byte("x"))
 	require.NoError(t, err)
-	assert.Equal(t, "GOMEMLIMIT=268435456 HOME=", sections[0].Text)
+	assert.Equal(t, "GOMEMLIMIT=1073741824 HOME=", sections[0].Text)
 }
 
 func TestChild_CallerCancelStopsIt(t *testing.T) {
