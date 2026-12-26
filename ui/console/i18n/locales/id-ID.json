@@ -1854,6 +1854,8 @@
   "widget.preview_desktop": "Desktop",
   "widget.preview_light": "Terang",
   "widget.preview_dark": "Gelap",
+  "widget.preview_expand": "Perbesar",
+  "widget.preview_phone_note": "Di ponsel, Gelembung, Panel samping, dan Halaman penuh memenuhi layar. Pilih Desktop untuk membandingkannya.",
   "widget.preview_no_run": "Anda bisa melihat tampilannya, tetapi tidak bisa mengirim pesan: peran Anda tidak boleh menjalankan agen.",
   "widget.preview_invalid": "Pratinjau menampilkan tampilan sah terakhir. Perbaiki: {fields}.",
   "widget.preview_field_color": "warna",

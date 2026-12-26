@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { WidgetConfigSchema, WidgetSchema } from '#gen/widget/v1/widget_pb';
 import links from '../../../../../internal/widget/testdata/links.json';
 import golden from '../../../../../internal/widget/testdata/public_config.json';
-import { memoryStorage, previewConfig, previewFetch, previewProblems } from './preview';
+import { desktopFrame, memoryStorage, phoneFrame, previewConfig, previewFetch, previewProblems } from './preview';
 import { formFrom } from './widgetForm';
 
 function form() {
@@ -91,5 +91,24 @@ describe('the preview\'s storage', () => {
     storage.clear();
     expect(storage.length).toBe(0);
     expect(localStorage.length).toBe(before);
+  });
+});
+
+describe('the preview\'s frame', () => {
+  it('fits a 1024 px page into a narrow card', () => {
+    expect(desktopFrame({ width: 512, height: 340 })).toEqual({ width: '1024px', height: '680px', transform: 'scale(0.5)', top: '0px' });
+  });
+
+  it('is the stage itself where a desktop page fits', () => {
+    expect(desktopFrame({ width: 1360, height: 700 })).toEqual({ width: '1360px', height: '700px', transform: 'scale(1)', top: '0px' });
+  });
+
+  it('keeps the shape of a page in a tall narrow stage, in the middle', () => {
+    expect(desktopFrame({ width: 256, height: 600 })).toEqual({ width: '1024px', height: '800px', transform: 'scale(0.25)', top: '200px' });
+  });
+
+  it('is never bigger than a phone or its stage', () => {
+    expect(phoneFrame({ width: 1360, height: 900 })).toEqual({ width: '390px', height: '844px' });
+    expect(phoneFrame({ width: 320, height: 500 })).toEqual({ width: '320px', height: '500px' });
   });
 });

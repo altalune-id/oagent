@@ -86,3 +86,53 @@ export function memoryStorage(): Storage {
     clear: () => items.clear(),
   };
 }
+
+// desktopFrame is the frame of a desktop page in a stage of that size: never narrower than 1024 px, shrunk to fit.
+export function desktopFrame(stage: { width: number, height: number }) {
+  const width = Math.max(1024, stage.width);
+  const scale = stage.width / width;
+  const height = Math.min(stage.height / scale, Math.max(stage.height, 800));
+  return { width: `${width}px`, height: `${height}px`, transform: `scale(${scale})`, top: `${(stage.height - height * scale) / 2}px` };
+}
+
+// phoneFrame is the frame of a phone in a stage of that size, at true size.
+export function phoneFrame(stage: { width: number, height: number }) {
+  return { width: `${Math.min(390, stage.width)}px`, height: `${Math.min(844, stage.height)}px` };
+}
+
+const gutter = 'clamp(16px, 6vw, 64px)';
+
+// previewSite draws a plain page for the chat to sit on; beside leaves room for a chat in the page.
+export function previewSite(doc: Document, dark: boolean, beside: boolean): HTMLElement {
+  const box = (css: string, ...children: HTMLElement[]) => {
+    const el = doc.createElement('div');
+    el.style.cssText = css;
+    el.append(...children);
+    return el;
+  };
+  const bar = (width: string, height: number, css = '') => box(`width: ${width}; height: ${height}px; border-radius: 6px; background: ${dark ? '#33383a' : '#d9dcde'}; ${css}`);
+  const site = box(
+    `position: absolute; inset: 0; overflow: hidden; box-sizing: border-box; padding: 24px ${gutter}; background: ${dark ? '#1d2022' : '#f4f5f6'}`,
+    box(`display: flex; gap: 16px; align-items: center; margin-bottom: ${beside ? 28 : 48}px`, bar('96px', 20, 'margin-inline-end: auto'), bar('56px', 10), bar('56px', 10), bar('56px', 10)),
+    box(
+      `overflow: hidden; ${beside ? 'width: max(0px, 100% - 520px)' : ''}`,
+      bar('min(420px, 90%)', 32, 'margin-bottom: 16px'),
+      bar('min(340px, 80%)', 12, 'margin-bottom: 10px'),
+      bar('min(300px, 70%)', 12, 'margin-bottom: 40px'),
+      box(`display: grid; gap: 20px; grid-template-columns: repeat(${beside ? 2 : 3}, 1fr); margin-bottom: 32px`, ...Array.from({ length: beside ? 2 : 3 }, () => bar('100%', 190))),
+      bar('60%', 12, 'margin-bottom: 10px'),
+      bar('52%', 12),
+    ),
+  );
+  site.dataset.previewSite = '';
+  site.setAttribute('aria-hidden', 'true');
+  return site;
+}
+
+// previewTarget is the page element a container chat lives in.
+export function previewTarget(doc: Document): HTMLElement {
+  const target = doc.createElement('div');
+  target.dataset.previewTarget = '';
+  target.style.cssText = `position: absolute; top: 60px; right: ${gutter}; bottom: clamp(0px, 6vw - 23px, 24px); width: min(480px, 100% - 2 * ${gutter})`;
+  return target;
+}
