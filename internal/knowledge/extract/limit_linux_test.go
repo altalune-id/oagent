@@ -53,7 +53,7 @@ func selfLimit(t *testing.T, gomemlimit string) uint64 {
 }
 
 func TestLimitSelf_SetsDataLimitFromGOMEMLIMIT(t *testing.T) {
-	assert.Equal(t, uint64(100<<20+headroom), selfLimit(t, strconv.Itoa(100<<20)))
+	assert.Equal(t, uint64(1<<30+headroom), selfLimit(t, strconv.Itoa(1<<30)))
 }
 
 func TestLimitSelf_LeavesTheLimitWhenUnsetOrZero(t *testing.T) {
