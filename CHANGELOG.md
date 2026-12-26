@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.9](https://github.com/altalune-id/oagent/compare/v0.1.8...v0.1.9) (2026-12-25)
+
+
+### Features
+
+* **marketing:** show website chat and OpenAI SDK support ([09deb60](https://github.com/altalune-id/oagent/commit/09deb6095ec4dea9cfa0ca9aefc9bf92f515eda8))
+* **runtime:** summarize the oldest messages of a long chat ([59308dc](https://github.com/altalune-id/oagent/commit/59308dcd79449fe1557a4e02573b9d212746bdf3))
+
 ## [0.1.8](https://github.com/altalune-id/oagent/compare/v0.1.7...v0.1.8) (2026-12-25)
 
 
