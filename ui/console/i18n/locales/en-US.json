@@ -1854,6 +1854,8 @@
   "widget.preview_desktop": "Desktop",
   "widget.preview_light": "Light",
   "widget.preview_dark": "Dark",
+  "widget.preview_expand": "Expand",
+  "widget.preview_phone_note": "On a phone, Bubble, Side panel and Full page all fill the screen. Switch to Desktop to compare them.",
   "widget.preview_no_run": "You can see the look, but not send messages: your role may not run agents.",
   "widget.preview_invalid": "The preview keeps the last valid look. Fix: {fields}.",
   "widget.preview_field_color": "colors",

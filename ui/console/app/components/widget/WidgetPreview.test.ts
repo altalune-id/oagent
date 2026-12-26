@@ -3,7 +3,7 @@ import { create, fromJson } from '@bufbuild/protobuf';
 import { flushPromises, mount } from '@vue/test-utils';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { WidgetConfigSchema, WidgetSchema, WidgetServerSchema } from '#gen/widget/v1/widget_pb';
+import { WidgetConfigSchema, WidgetLayout, WidgetSchema, WidgetServerSchema } from '#gen/widget/v1/widget_pb';
 import { setClient } from '#test/nuxt-globals';
 import { useAuthStore } from '~/stores/auth';
 import { useWidgetsStore } from '~/stores/widgets';
@@ -42,7 +42,10 @@ async function preview(props: { published?: boolean } = {}) {
     }
     return added;
   });
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(512);
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(340);
   const w = mount(WidgetPreview, { props: { form: formFrom(widget), published: true, ...props } });
+  await flushPromises();
   const script = appended.mock.calls[0]![0] as HTMLScriptElement;
   script.dispatchEvent(new Event('load'));
   await vi.advanceTimersByTimeAsync(400);
@@ -52,6 +55,14 @@ async function preview(props: { published?: boolean } = {}) {
 
 beforeEach(() => {
   setActivePinia(createPinia());
+  vi.stubGlobal('ResizeObserver', class {
+    constructor(private readonly changed: () => void) {}
+    observe() {
+      this.changed();
+    }
+
+    disconnect() {}
+  });
   vi.useFakeTimers();
   init.mockClear();
   handle.destroy.mockClear();
@@ -64,6 +75,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('widget preview', () => {
@@ -133,18 +145,93 @@ describe('widget preview', () => {
 
   it('gives a page element to the container layout', async () => {
     const next = formFrom(widget);
-    next.layout = 2 + 1;
+    next.layout = WidgetLayout.CONTAINER;
     const { w, doc, options } = await preview();
     await w.setProps({ form: next });
     await vi.advanceTimersByTimeAsync(400);
     expect(options().target).toBe(doc.querySelector('[data-preview-target]'));
   });
 
-  it('sizes the frame as a phone or a desktop', async () => {
+  it('shrinks a whole desktop page into the card, and shows a phone at true size', async () => {
     const { w } = await preview();
-    expect(w.get('iframe').classes()).toContain('max-w-[390px]');
-    await w.get('input[value="desktop"]').setValue(true);
-    expect(w.get('iframe').classes()).toContain('min-w-[640px]');
+    const style = w.get('iframe').attributes('style');
+    expect(style).toContain('width: 1024px');
+    expect(style).toContain('scale(0.5)');
+    expect(w.text()).not.toContain('widget.preview_phone_note');
+    await w.get('input[value="phone"]').setValue(true);
+    expect(w.get('iframe').attributes('style')).toContain('width: 390px');
+    expect(w.get('iframe').attributes('inert')).toBeUndefined();
+    expect(w.text()).toContain('widget.preview_phone_note');
+  });
+
+  it('opens over the page from the shrunk one, which takes no input, and closes back into it', async () => {
+    const { w, appended } = await preview();
+    const dialog = w.get('dialog').element as HTMLDialogElement;
+    const real = dialog.showModal.bind(dialog);
+    // NOTE: a browser refuses to show a dialog that is already open.
+    const showModal = vi.spyOn(dialog, 'showModal').mockImplementation(() => {
+      expect(dialog.open).toBe(false);
+      real();
+    });
+    const focus = vi.spyOn(w.get('button').element as HTMLElement, 'focus');
+    expect(w.get('iframe').attributes('inert')).toBeDefined();
+    await w.get('iframe').trigger('click');
+    expect(showModal).toHaveBeenCalledOnce();
+    expect(w.get('iframe').attributes('inert')).toBeUndefined();
+    expect(w.get('button').text()).toBe('common.close');
+    expect(focus).toHaveBeenCalledOnce();
+    await w.get('iframe').trigger('click');
+    expect(showModal).toHaveBeenCalledOnce();
+    await w.get('button').trigger('click');
+    await flushPromises();
+    expect(dialog.open).toBe(true);
+    expect(focus).toHaveBeenCalledTimes(2);
+    expect(w.get('button').text()).toBe('widget.preview_expand');
+    expect(w.get('iframe').attributes('inert')).toBeDefined();
+    expect(appended).toHaveBeenCalledOnce();
+    expect(init).toHaveBeenCalledOnce();
+  });
+
+  it('closes on the backdrop, but not on the card', async () => {
+    const { w } = await preview();
+    await w.get('button').trigger('click');
+    await w.get('section').trigger('click');
+    expect(w.get('button').text()).toBe('common.close');
+    await w.get('dialog').trigger('click');
+    await flushPromises();
+    expect(w.get('button').text()).toBe('widget.preview_expand');
+  });
+
+  it.each(['layout', 'side'] as const)('goes back to the desktop page when the %s changes', async (field) => {
+    const { w } = await preview();
+    await w.get('input[value="phone"]').setValue(true);
+    await w.setProps({ form: Object.assign(formFrom(widget), { [field]: 2 }) });
+    expect((w.get('input[value="desktop"]').element as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('puts a page behind the chat in the chosen scheme, except behind a full page', async () => {
+    const { w, doc } = await preview();
+    const site = () => doc.querySelectorAll<HTMLElement>('[data-preview-site]');
+    expect(site()).toHaveLength(1);
+    const light = site()[0]!.style.background;
+    await w.get('input[value="dark"]').setValue(true);
+    expect(site()).toHaveLength(1);
+    expect(site()[0]!.style.background).not.toBe(light);
+    const next = formFrom(widget);
+    next.layout = WidgetLayout.PAGE;
+    await w.setProps({ form: next });
+    await vi.advanceTimersByTimeAsync(400);
+    expect(site()).toHaveLength(0);
+  });
+
+  it('keeps the page of the last valid look while a value is refused', async () => {
+    const { w, doc } = await preview();
+    const next = formFrom(widget);
+    next.layout = WidgetLayout.PAGE;
+    next.light.accent = 'red';
+    await w.setProps({ form: next });
+    await w.get('input[value="dark"]').setValue(true);
+    expect(doc.querySelectorAll('[data-preview-site]')).toHaveLength(1);
   });
 
   it('shows the look without a session, and takes no input, for someone who may not run agents', async () => {
