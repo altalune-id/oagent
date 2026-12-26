@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.10](https://github.com/altalune-id/oagent/compare/v0.1.9...v0.1.10) (2026-12-26)
+
+
+### Features
+
+* **console:** show the widget preview as a whole page, with Expand ([e19fa8d](https://github.com/altalune-id/oagent/commit/e19fa8d9bf4e77d5e5616d0d70b0def3eba7df89))
+
 ## [0.1.9](https://github.com/altalune-id/oagent/compare/v0.1.8...v0.1.9) (2026-12-25)
 
 
